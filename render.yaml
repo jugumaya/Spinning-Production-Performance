@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: eurobangla-spinning-api
+    name: Spinning-Production-Performance-api
     runtime: python
     plan: free
     buildCommand: pip install -r backend/requirements.txt
