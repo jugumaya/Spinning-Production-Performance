@@ -1,25 +1,29 @@
-"""Idempotent forward reconciliation from legacy 0004_notification_settings to consolidated baseline parity.
+"""Idempotent forward reconciliation from legacy 0004_notification_settings to baseline parity.
 
-Revision ID: 0002_reconcile_production_manager_role
+Revision ID: 0002_reconcile_roles
 Revises: 0001_initial_migration
 Create Date: 2026-11-29 12:00:00.000000
 
 Purpose:
+- Uses a <=32-character revision ID (`0002_reconcile_roles`, 20 chars) so it fits natively
+  inside Alembic's standard `alembic_version.version_num VARCHAR(32)` column on both
+  existing Supabase databases and fresh empty PostgreSQL databases.
 - Safely reconciles existing Supabase/PostgreSQL databases that previously ran the legacy
-  multi-file migration chain up through `0004_notification_settings` (before `0005_production_manager_role`
-  and before consolidation into `0001_initial_migration`).
-- Once an existing database's schema baseline (10 tables) is verified and `alembic_version`
-  is stamped to `0001_initial_migration` (never blindly stamped to `head`), running
-  `alembic upgrade head` executes this forward migration idempotently to:
-  1. Verify all 10 required baseline tables exist without dropping or recreating any table/row.
-  2. Reconcile `users` (`supabase_user_id`, nullable `password_hash`, legacy role & role_title
-     normalization to `production_manager`, and `chk_users_role_allowed` constraint).
-  3. Reconcile `threshold_rules` (`selected_scope_json`, `scoped_rules_json`,
+  multi-file migration chain up through `0004_notification_settings` (before
+  `0005_production_manager_role` and before consolidation into `0001_initial_migration`).
+- Once an existing database's 10 baseline tables are verified and `alembic_version`
+  holds `0001_initial_migration`, running `alembic upgrade head` executes this forward
+  migration idempotently without dropping tables, duplicating columns, or losing data:
+  1. Verifies all 10 required baseline tables exist.
+  2. Reconciles `users` (`supabase_user_id`, nullable `password_hash`, legacy role &
+     `role_title` normalization to `production_manager`, and `chk_users_role_allowed`).
+  3. Reconciles `threshold_rules` (`selected_scope_json`, `scoped_rules_json`,
      `notification_settings_json`, and key migration from `notify_supervisors_approval_status`
      to `notify_managers_approval_status`).
-  4. Reconcile non-breaking column parity on `production_records` and `import_batches`.
-  5. Reconcile `app_notifications.recipient_role` legacy values and `'Production Managers'` server default.
-  6. Ensure all 14 analytical & Supabase auth mapping indexes exist idempotently.
+  4. Reconciles non-breaking column parity on `import_batches` and `production_records`.
+  5. Reconciles `app_notifications.recipient_role` legacy values and `'Production Managers'`
+     server default.
+  6. Ensures all 14 analytical & Supabase auth mapping indexes exist idempotently.
 - On fresh databases initialized from scratch, `0001_initial_migration` runs first and this
   revision executes cleanly as a non-destructive verification/no-op pass.
 """
@@ -30,7 +34,7 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-revision: str = "0002_reconcile_production_manager_role"
+revision: str = "0002_reconcile_roles"
 down_revision: Union[str, Sequence[str], None] = "0001_initial_migration"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -87,7 +91,7 @@ def upgrade() -> None:
     missing_tables = [tbl for tbl in BASELINE_TABLES if not inspector.has_table(tbl)]
     if missing_tables:
         raise RuntimeError(
-            "Cannot apply 0002_reconcile_production_manager_role because baseline tables are missing: "
+            "Cannot apply 0002_reconcile_roles because baseline tables are missing: "
             f"{', '.join(missing_tables)}. Run 0001_initial_migration on an uninitialized database instead "
             "of stamping an incomplete schema."
         )
@@ -247,12 +251,11 @@ def upgrade() -> None:
     # ------------------------------------------------------------------
     # 3. IMPORT BATCHES & PRODUCTION RECORDS: NON-BREAKING COLUMN PARITY
     # ------------------------------------------------------------------
-    if _ensure_column(
+    _ensure_column(
         inspector,
         "import_batches",
         sa.Column("original_columns_json", sa.Text(), nullable=True, server_default="[]"),
-    ):
-        pass
+    )
     _ensure_column(
         inspector,
         "import_batches",

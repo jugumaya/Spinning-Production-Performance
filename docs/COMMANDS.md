@@ -168,7 +168,7 @@ pip check
 
 2. **Test live PostgreSQL `SELECT 1` connectivity** **[SAFE / READ-ONLY]**:
    ```powershell
-   python -c "from backend.app.database.connection import check_database_connection; print('PostgreSQL connection OK:', check_database_connection())"
+   python -c "from backend.app.database.supabase_client import check_database_connection; print('PostgreSQL connection OK:', check_database_connection())"
    ```
    Expect `PostgreSQL connection OK: True`.
 
@@ -178,13 +178,13 @@ pip check
 
 > **DATABASE SAFETY WARNING:** Always verify `host` and `database` before running `alembic upgrade head`. Never run destructive commands (`alembic downgrade base`, `DROP SCHEMA`, `DROP TABLE`) on a shared or production Supabase database.
 
-1. **Inspect current migrations (`0001_initial_migration` -> `0002_reconcile_production_manager_role`)** **[SAFE / READ-ONLY]**:
+1. **Inspect current migrations (`0001_initial_migration` -> `0002_reconcile_roles`)** **[SAFE / READ-ONLY]**:
    ```powershell
    Get-ChildItem .\alembic\versions\*.py -Name
    alembic current
    alembic history --verbose
    ```
-   Expected chain: `0001_initial_migration` (`down_revision = None`) -> `0002_reconcile_production_manager_role (head)`.
+   Expected chain: `0001_initial_migration` (`down_revision = None`) -> `0002_reconcile_roles (head)`.
 
 2. **Preview generated SQL offline (optional)** **[SAFE / READ-ONLY]**:
    ```powershell
@@ -196,16 +196,16 @@ pip check
    alembic upgrade head
    alembic current
    ```
-   Expect `0002_reconcile_production_manager_role (head)`.
+   Expect `0002_reconcile_roles (head)`.
 
 4. **Existing already-initialized database transitioning from legacy revisions (e.g., `0004_notification_settings`)** **[RECONCILES `alembic_version` & UPGRADES SAFELY]**:
-   First verify all 10 tables exist in PostgreSQL (`information_schema.tables`), then stamp **only** the consolidated baseline (do **not** blindly stamp `head`) and run `alembic upgrade head` so `0002_reconcile_production_manager_role` verifies/applies `0005_production_manager_role` roles, constraints, defaults, and indexes without dropping tables or data:
+   First verify all 10 tables exist in PostgreSQL (`information_schema.tables`), then stamp **only** the consolidated baseline (do **not** blindly stamp `head`) and run `alembic upgrade head` so `0002_reconcile_roles` verifies/applies `0005_production_manager_role` roles, constraints, defaults, and indexes without dropping tables or data:
    ```powershell
    alembic stamp 0001_initial_migration
    alembic upgrade head
    alembic current
    ```
-   Expect `0002_reconcile_production_manager_role (head)` with all production records, user accounts, and configurations preserved.
+   Expect `0002_reconcile_roles (head)` with all production records, user accounts, and configurations preserved.
 
 ---
 

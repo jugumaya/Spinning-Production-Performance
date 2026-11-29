@@ -8,7 +8,7 @@ Architectural Role (Database Migration Layer):
 """
 
 import logging
-
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -73,7 +73,12 @@ def run_migrations_online() -> None:
 
     # Disable psycopg3 prepared statements when connected through Supabase PgBouncer transaction pooling.
     connect_args = {}
-    if settings.IS_SUPABASE_POOLER:
+    if settings.IS_SUPABASE_POOLER or os.getenv("DB_DISABLE_PREPARED_STATEMENTS", "true").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
         connect_args["prepare_threshold"] = None
 
     connectable = engine_from_config(
@@ -98,3 +103,4 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
+
