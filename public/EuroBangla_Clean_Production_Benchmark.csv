@@ -1,0 +1,22 @@
+production_order_id,log_date,stage_name,machine_id,shift_name,output_qty_kg,target_qty_kg,input_qty_kg,downtime_mins,batch_no,operator_name,yarn_count
+PO-2026-9001,2026-10-26,Blow Room,BR-01,Shift A,4960,5000,5150,12,BALE-901,Habibur Rahman,Cotton 30s
+PO-2026-9001,2026-10-26,Carding,CD-01,Shift A,1240,1250,1300,8,CARD-901,Mizanur Rahman,Cotton 30s
+PO-2026-9001,2026-10-26,Carding,CD-02,Shift A,1235,1250,1295,11,CARD-902,Selim Mia,Cotton 30s
+PO-2026-9001,2026-10-26,Drawing,DR-01,Shift A,2395,2400,2420,6,DRAW-901,Anisul Haque,Cotton 30s
+PO-2026-9001,2026-10-26,Drawing,DR-02,Shift A,2390,2400,2418,9,DRAW-902,Kamal Hossain,Cotton 30s
+PO-2026-9001,2026-10-26,Simplex,SX-01,Shift A,1192,1200,1205,5,ROV-901,Kabir Hossain,Cotton 30s
+PO-2026-9001,2026-10-26,Simplex,SX-02,Shift A,1188,1200,1202,8,ROV-902,Rafiqul Islam,Cotton 30s
+PO-2026-9001,2026-10-26,Ring Spinning,RF-01,Shift A,595,600,610,6,COP-901,Jahid Hasan,Cotton 30s
+PO-2026-9001,2026-10-26,Ring Spinning,RF-02,Shift A,592,600,608,9,COP-902,Faruk Hossain,Cotton 30s
+PO-2026-9001,2026-10-26,Ring Spinning,RF-03,Shift A,585,600,600,15,COP-903,Sohag Ali,Cotton 30s
+PO-2026-9001,2026-10-26,Ring Spinning,RF-04,Shift A,578,600,595,20,COP-904,Rubel Mia,Cotton 30s
+PO-2026-9001,2026-10-26,Winding,WN-01,Shift A,1145,1150,1165,8,CONE-901,Nazmul Haque,Cotton 30s
+PO-2026-9001,2026-10-26,Winding,WN-02,Shift A,1140,1150,1160,12,CONE-902,Tareq Aziz,Cotton 30s
+PO-2026-9002,2026-10-26,Blow Room,BR-01,Shift B,4950,5000,5140,10,BALE-902,Habibur Rahman,Cotton 30s
+PO-2026-9002,2026-10-26,Carding,CD-01,Shift B,1242,1250,1298,9,CARD-903,Mizanur Rahman,Cotton 30s
+PO-2026-9002,2026-10-26,Ring Spinning,RF-01,Shift B,588,600,602,10,COP-905,Jahid Hasan,Cotton 30s
+PO-2026-9002,2026-10-26,Ring Spinning,RF-02,Shift B,590,600,605,7,COP-906,Faruk Hossain,Cotton 30s
+PO-2026-9002,2026-10-26,Winding,WN-01,Shift B,1135,1150,1155,14,CONE-903,Nazmul Haque,Cotton 30s
+PO-2026-9003,2026-10-26,Ring Spinning,RF-01,Shift C,582,600,598,12,COP-907,Babul Akter,Cotton 30s
+PO-2026-9003,2026-10-26,Ring Spinning,RF-02,Shift C,585,600,600,10,COP-908,Shohel Rana,Cotton 30s
+PO-2026-9003,2026-10-26,Winding,WN-01,Shift C,1140,1150,1160,11,CONE-904,Nazmul Haque,Cotton 30s

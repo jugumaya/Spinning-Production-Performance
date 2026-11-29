@@ -1,0 +1,8 @@
+production_order_id,log_date,stage_name,machine_id,shift_name,output_qty_kg,target_qty_kg,input_qty_kg,downtime_mins,batch_no,operator_name,yarn_count
+PO-2026-TEST1,2026-10-26,Ring Spinning,RF-01,Shift A,590,600,605,10,TEST-B1,Jahid Hasan,30s Ne Combed
+PO-2026-TEST2,2026-10-26,Ring Spinning,RF-02,Shift A,-450,600,500,15,TEST-B2,Faruk Hossain,30s Ne Combed
+PO-2026-TEST3,2026-10-26,Carding,CD-01,Shift A,1200,0,1260,20,TEST-B3,Mizanur Rahman,30s Ne Combed
+PO-2026-TEST4,2026-10-26,,CD-02,Shift A,1180,1250,1240,15,TEST-B4,Selim Mia,30s Ne Combed
+PO-2026-TEST5,2026-10-26,Blow Room,BR-01,Shift A,5200,5000,4900,10,TEST-B5,Habibur Rahman,30s Ne Combed
+PO-2026-TEST6,2026-10-26,Ring Spinning,RF-01,Shift A,585,600,600,12,TEST-B6,Jahid Hasan,30s Ne Combed
+PO-2026-TEST7,invalid-date,Simplex,SX-01,Shift B,1150,1200,1170,18,TEST-B7,Kabir Hossain,30s Ne Combed

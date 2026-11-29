@@ -1,0 +1,439 @@
+/* ============================================================================
+ * EuroBangla IT Spinning Production Monitoring Platform — Global Stylesheet
+ * ============================================================================
+ * Built on Tailwind CSS v4 with corporate navy/blue design tokens, reusable
+ * `.eb-*` component primitives, subtle scrollbars, and browser-controlled
+ * print styles (delegating paper size and orientation to printer settings).
+ */
+@import "tailwindcss";
+
+/* --------------------------------------------------------------------------
+ * 1. Base Design Tokens & Typography Defaults
+ * -------------------------------------------------------------------------- */
+@layer base {
+  :root {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    --eb-canvas: #f8fafc;
+    --eb-surface: #ffffff;
+    --eb-surface-subtle: #f8fafc;
+    --eb-navy-deep: #0a1e3f;
+    --eb-navy-header: #0f294a;
+    --eb-navy-mid: #13325b;
+    --eb-navy-light: #1a3f73;
+    --eb-navy-border: #152e59;
+    --eb-accent: #2563eb;
+    --eb-accent-hover: #1d4ed8;
+    --eb-border: #e2e8f0;
+    --eb-text-primary: #0f172a;
+    --eb-text-secondary: #334155;
+    --eb-text-muted: #64748b;
+  }
+
+  code, kbd, samp, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 2. Shared Application Surface, Card, Table & Control Primitives
+ * -------------------------------------------------------------------------- */
+@layer components {
+  .eb-page-header {
+    @apply bg-white rounded-2xl border border-slate-200/80 px-5 py-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4;
+  }
+
+  .eb-page-title {
+    @apply text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-tight;
+  }
+
+  .eb-page-subtitle {
+    @apply text-xs text-slate-500 mt-0.5;
+  }
+
+  .eb-toolbar-card {
+    @apply bg-white rounded-2xl border border-slate-200/80 px-5 py-3 shadow-2xs;
+  }
+
+  .eb-section-card {
+    @apply bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden;
+  }
+
+  .eb-section-header {
+    @apply px-5 py-4 bg-[#0f294a] text-white flex items-center justify-between gap-3;
+  }
+
+  .eb-section-header-gradient {
+    @apply bg-linear-to-r from-[#0f294a] via-[#13325b] to-[#1a3f73] px-5 py-3.5 text-white;
+  }
+
+  .eb-section-title {
+    @apply text-base font-bold text-white tracking-tight;
+  }
+
+  .eb-kpi-card {
+    @apply bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs;
+  }
+
+  .eb-kpi-label {
+    @apply text-xs font-semibold text-slate-500;
+  }
+
+  .eb-kpi-value {
+    @apply text-2xl font-extrabold font-mono text-slate-900 tabular-nums mt-0.5;
+  }
+
+  .eb-kpi-subtext {
+    @apply text-[11px] font-medium text-slate-500 font-mono tabular-nums mt-0.5;
+  }
+
+  .eb-subcard {
+    @apply bg-slate-50 rounded-xl p-4 border border-slate-200/80;
+  }
+
+  .eb-table-head {
+    @apply bg-slate-100/90 border-b border-slate-200 text-xs font-bold text-slate-700;
+  }
+
+  .eb-btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer shadow-2xs;
+  }
+
+  .eb-btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-60 text-xs font-semibold text-slate-700 transition-colors cursor-pointer;
+  }
+
+  .eb-input {
+    @apply px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-slate-700 text-xs font-medium focus:outline-hidden focus:ring-1 focus:ring-blue-600 focus:border-blue-600;
+  }
+
+  .eb-modal-card {
+    @apply bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden;
+  }
+
+  .eb-modal-header {
+    @apply px-6 py-4 bg-[#0a1e3f] text-white flex items-center justify-between gap-4 border-b border-[#152e59];
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 3. Custom Subtle Scrollbars
+ * -------------------------------------------------------------------------- */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. Print Stylesheet (Browser & Printer Dialog Controlled Page Layout)
+ * --------------------------------------------------------------------------
+ * Triggers on window.print() / Ctrl+P / Cmd+P without forcing a fixed paper
+ * size so browser and printer preferences control paper format and margins.
+ */
+@media print {
+  /* Reset screen shadows and preserve brand/table background colors */
+  *, *::before, *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  html, body {
+    width: 100% !important;
+    min-width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 8.5pt !important;
+    line-height: 1.35 !important;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
+  }
+
+  #root, main {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  /* Hide web chrome: navigation, buttons, inputs, alerts, and `.no-print` blocks */
+  header,
+  nav,
+  button,
+  input,
+  select,
+  footer.no-print,
+  .no-print,
+  .sticky,
+  [role="tooltip"],
+  [role="alert"],
+  [role="status"],
+  [aria-live="polite"] {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  .print-only {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Report container & document identity banner */
+  .print-report-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  .print-document-header {
+    border-bottom: 2pt solid #0f172a !important;
+    padding-bottom: 3mm !important;
+    margin-bottom: 4mm !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-document-header h1 {
+    font-size: 14pt !important;
+    line-height: 1.2 !important;
+    color: #0f172a !important;
+    font-weight: 800 !important;
+    margin: 1mm 0 !important;
+  }
+
+  .print-meta-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 2mm !important;
+    font-size: 7.5pt !important;
+    margin-top: 2mm !important;
+    padding-top: 2mm !important;
+    border-top: 0.5pt solid #e2e8f0 !important;
+  }
+
+  /* Keep logical report blocks intact across page breaks */
+  .print-avoid-break,
+  .print-section {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  h1, h2, h3, h4,
+  .print-section-header {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    font-size: 9pt !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    margin-top: 3mm !important;
+    margin-bottom: 2mm !important;
+    border-bottom: 0.75pt solid #cbd5e1 !important;
+    padding-bottom: 1mm !important;
+  }
+
+  /* KPI cards & charts grid formatting */
+  .print-kpi-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 2.5mm !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    margin-bottom: 4mm !important;
+  }
+
+  .print-kpi-card {
+    border: 0.75pt solid #cbd5e1 !important;
+    background-color: #f8fafc !important;
+    padding: 2.5mm !important;
+    border-radius: 2pt !important;
+  }
+
+  .print-kpi-card .kpi-label {
+    font-size: 6.5pt !important;
+    text-transform: uppercase !important;
+    color: #475569 !important;
+    font-weight: 600 !important;
+  }
+
+  .print-kpi-card .kpi-value {
+    font-size: 11pt !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-variant-numeric: tabular-nums !important;
+    margin: 1mm 0 0.5mm 0 !important;
+  }
+
+  .print-kpi-card .kpi-subtext {
+    font-size: 6.5pt !important;
+    color: #64748b !important;
+  }
+
+  .print-charts-row {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 3mm !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    margin-bottom: 4mm !important;
+  }
+
+  .print-chart-card {
+    border: 0.75pt solid #cbd5e1 !important;
+    background: #ffffff !important;
+    padding: 2.5mm !important;
+    border-radius: 2pt !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-chart-card h3 {
+    font-size: 7.5pt !important;
+    font-weight: 700 !important;
+    margin: 0 0 1.5mm 0 !important;
+    padding-bottom: 1mm !important;
+    border-bottom: 0.5pt solid #e2e8f0 !important;
+    color: #1e293b !important;
+  }
+
+  .print-chart-canvas-container {
+    height: 140px !important;
+    max-height: 150px !important;
+    width: 100% !important;
+    position: relative !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-chart-canvas-container canvas {
+    max-width: 100% !important;
+    max-height: 140px !important;
+    display: block !important;
+  }
+
+  /* Data tables with repeating column headers across pages */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 7.5pt !important;
+    line-height: 1.25 !important;
+    margin-bottom: 3.5mm !important;
+    border: 0.75pt solid #cbd5e1 !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tbody {
+    display: table-row-group !important;
+  }
+
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  th {
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    font-size: 6.5pt !important;
+    letter-spacing: 0.04em !important;
+    padding: 2.5pt 4pt !important;
+    border: 0.5pt solid #cbd5e1 !important;
+    text-align: left !important;
+  }
+
+  th.text-right, td.text-right {
+    text-align: right !important;
+  }
+
+  td {
+    padding: 2.5pt 4pt !important;
+    border: 0.5pt solid #cbd5e1 !important;
+    color: #1e293b !important;
+    font-size: 7.5pt !important;
+  }
+
+  td.font-mono, th.font-mono {
+    font-family: 'JetBrains Mono', monospace !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  tbody tr:nth-child(even) td {
+    background-color: #f8fafc !important;
+  }
+
+  /* Executive approval signature block & confidentiality footer */
+  .print-signature-block {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    margin-top: 5mm !important;
+    padding-top: 3mm !important;
+    border-top: 1pt solid #94a3b8 !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6mm !important;
+    text-align: center !important;
+  }
+
+  .print-signature-item {
+    font-size: 7pt !important;
+  }
+
+  .print-signature-line {
+    border-top: 0.75pt solid #475569 !important;
+    margin-top: 10mm !important;
+    padding-top: 1.5mm !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+  }
+
+  .print-signature-sub {
+    font-size: 6.5pt !important;
+    color: #64748b !important;
+    margin-top: 0.5mm !important;
+  }
+
+  .print-watermark-footer {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    font-size: 6.5pt !important;
+    color: #64748b !important;
+    margin-top: 4mm !important;
+    padding-top: 2mm !important;
+    border-top: 0.5pt solid #e2e8f0 !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

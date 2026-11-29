@@ -1,0 +1,29 @@
+# Dependencies & Builds
+node_modules/
+build/
+dist/
+coverage/
+
+# Python Virtual Environments & Bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# Runtime Uploads
+database/uploads/*
+!database/uploads/.gitkeep
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
