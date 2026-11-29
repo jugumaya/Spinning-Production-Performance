@@ -178,33 +178,34 @@ pip check
 
 > **DATABASE SAFETY WARNING:** Always verify `host` and `database` before running `alembic upgrade head`. Never run destructive commands (`alembic downgrade base`, `DROP SCHEMA`, `DROP TABLE`) on a shared or production Supabase database.
 
-1. **Inspect consolidated migration (`0001_initial_migration`)** **[SAFE / READ-ONLY]**:
+1. **Inspect current migrations (`0001_initial_migration` -> `0002_reconcile_production_manager_role`)** **[SAFE / READ-ONLY]**:
    ```powershell
    Get-ChildItem .\alembic\versions\*.py -Name
    alembic current
    alembic history --verbose
    ```
-   Expected single revision: `0001_initial_migration (head)` (`down_revision = None`).
+   Expected chain: `0001_initial_migration` (`down_revision = None`) -> `0002_reconcile_production_manager_role (head)`.
 
 2. **Preview generated SQL offline (optional)** **[SAFE / READ-ONLY]**:
    ```powershell
    alembic upgrade head --sql
    ```
 
-3. **Fresh database: apply baseline migration to Supabase PostgreSQL** **[MODIFIES DATABASE]**:
+3. **Fresh database: apply baseline and reconciliation migrations to Supabase PostgreSQL** **[MODIFIES DATABASE]**:
    ```powershell
    alembic upgrade head
    alembic current
    ```
-   Expect `0001_initial_migration (head)`.
+   Expect `0002_reconcile_production_manager_role (head)`.
 
-4. **Existing already-initialized database: baseline without dropping or recreating tables** **[STAMPS `alembic_version` ONLY]**:
-   If your Supabase/PostgreSQL database already contains the complete 10-table schema from the previous multi-file migration chain, do **not** reset or drop tables—stamp `alembic_version` safely to the consolidated baseline:
+4. **Existing already-initialized database transitioning from legacy revisions (e.g., `0004_notification_settings`)** **[RECONCILES `alembic_version` & UPGRADES SAFELY]**:
+   First verify all 10 tables exist in PostgreSQL (`information_schema.tables`), then stamp **only** the consolidated baseline (do **not** blindly stamp `head`) and run `alembic upgrade head` so `0002_reconcile_production_manager_role` verifies/applies `0005_production_manager_role` roles, constraints, defaults, and indexes without dropping tables or data:
    ```powershell
    alembic stamp 0001_initial_migration
+   alembic upgrade head
    alembic current
    ```
-   Expect `0001_initial_migration (head)` with all production records, user accounts, and configurations untouched.
+   Expect `0002_reconcile_production_manager_role (head)` with all production records, user accounts, and configurations preserved.
 
 ---
 
@@ -320,3 +321,4 @@ if (Test-Path .\.env) { Select-String -Path .\.env -Pattern "service_role" }
 | `401 Invalid token` | `SUPABASE_URL` or clock mismatch | Match `SUPABASE_URL` to your Supabase project (`https://<ref>.supabase.co`) and confirm `SUPABASE_JWT_AUDIENCE="authenticated"`. |
 | `422` upload rejection | Missing one of 8 mandatory ERP columns | Match required headers from **Data Import -> Download Template** (`/api/import/template`). |
 | Port `8000` or `3000` in use | Lingering server process | `Get-NetTCPConnection -LocalPort 8000,3000 -State Listen` -> `Stop-Process -Id <PID> -Force`. |
+

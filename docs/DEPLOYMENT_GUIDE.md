@@ -40,7 +40,8 @@ Before deploying the backend or frontend, configure your production Supabase pro
    - `backend/app/database/supabase_client.py` automatically detects `pooler.supabase.com` (`IS_SUPABASE_POOLER`) and sets `connect_args["prepare_threshold"] = None` alongside `pool_pre_ping=True`, `pool_recycle=300`, `pool_size=5`, and `max_overflow=10` to prevent PgBouncer `DuplicatePreparedStatement` errors.
 
 2. **Schema & Optional Trigger Setup:**
-   - Migrations run automatically at Render startup via `alembic upgrade head` in `render.yaml` (`0001_initial_migration`). For existing production Supabase databases already running the complete 10-table schema from the legacy 5-file migration chain, run `alembic stamp 0001_initial_migration` once against the database before deploying so `alembic_version` aligns safely without altering existing tables or data.
+   - Migrations run automatically at Render startup via `alembic upgrade head` in `render.yaml` (`0001_initial_migration` -> `0002_reconcile_production_manager_role`).
+   - For existing production Supabase databases transitioning from the legacy 5-file migration chain (e.g., `alembic_version = '0004_notification_settings'`), first verify the 10 baseline tables exist, stamp ONLY the baseline (`alembic stamp 0001_initial_migration`, never blindly `stamp head`), and then run `alembic upgrade head` so `0002_reconcile_production_manager_role` safely reconciles roles, constraints, notification defaults, and indexes without altering or deleting existing data.
    - *(Optional Security Hardening)* Run the `trg_prevent_mutation_system_audit_logs` trigger SQL from `database/supabase_schema.sql` in the **Supabase SQL Editor** if you want PostgreSQL itself—in addition to the FastAPI HTTP `403` route gate—to block `UPDATE`/`DELETE` statements on `system_audit_logs`.
 
 3. **Supabase Auth URL Configuration:**
@@ -98,7 +99,7 @@ services:
    - `CORS_ORIGIN_REGEX`: `^https://.*\.vercel\.app$` (or tighten to your specific Vercel project subdomain pattern before public launch).
    - Verify all production safety flags remain **`"false"`**: `ENABLE_DEMO_SEED="false"`, `ENABLE_DEMO_RESET="false"`, `ENABLE_QA_IMPORT_TESTS="false"`.
 3. Trigger deploy and monitor logs for:
-   - `alembic upgrade head` reaching `0001_initial_migration (head)`
+   - `alembic upgrade head` reaching `0002_reconcile_production_manager_role (head)`
    - `FastAPI startup complete (env=production, backend=Supabase PostgreSQL, ...)`
    - Health check passing on `GET /api/health` (`HTTP 200`).
 
@@ -189,6 +190,8 @@ Run these checks immediately after Render and Vercel complete their initial depl
 | --- | --- | --- |
 | Browser shows `CORS policy: No 'Access-Control-Allow-Origin'` | Vercel URL missing from `CORS_ORIGINS` / `CORS_ORIGIN_REGEX`, or `APP_ENV=production` removed localhost origin. | Add exact `https://...` frontend origin (no trailing slash) to Render `CORS_ORIGINS` and redeploy. |
 | Frontend requests hit Vercel domain `/api/...` (404 HTML) | `VITE_API_BASE_URL` was missing when Vercel ran `npm run build`. | Set `VITE_API_BASE_URL` in Vercel Env Vars and trigger a fresh **Redeploy** (Vite bakes `VITE_*` at build time). |
+| Render startup fails with `Can't locate revision identified by '0004_notification_settings'` | Live Supabase `alembic_version` still references the pre-consolidation revision ID from the old 5-file chain. | Verify the 10 tables exist in Supabase SQL Editor, update `alembic_version` to `'0001_initial_migration'` (or run `alembic stamp 0001_initial_migration` locally), and redeploy Render so `alembic upgrade head` executes `0002_reconcile_production_manager_role` safely. |
 | Render startup fails on `alembic upgrade head` | Bad `DATABASE_URL`, missing `?sslmode=require`, or wrong PgBouncer username format (`postgres.<ref>`). | Verify pooler DSN format in Supabase Connect panel and test connection. |
 | `401` immediately after signing in | `SUPABASE_URL` mismatch between Render and Vercel, or `SUPABASE_JWT_SECRET` required for HS256 project. | Ensure `SUPABASE_URL` == `VITE_SUPABASE_URL` and configure `SUPABASE_JWT_SECRET` if JWT header `alg` is `HS256`. |
 | Original uploaded CSV/XLSX returns `404` after restart | Render free ephemeral filesystem wiped `database/uploads/` on container restart. | Mount a Render Persistent Disk to `database/uploads` or move raw file archiving to object storage. |
+
