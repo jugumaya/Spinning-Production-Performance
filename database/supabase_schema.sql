@@ -300,46 +300,4 @@ CREATE TRIGGER trg_prevent_mutation_system_audit_logs
 BEFORE UPDATE OR DELETE ON system_audit_logs
 FOR EACH ROW
 EXECUTE FUNCTION prevent_audit_log_mutation();
--- 1. Check Alembic version and all public tables (expect 10 app tables + alembic_version)
-SELECT version_num FROM alembic_version;
 
-SELECT table_name
-FROM information_schema.tables
-WHERE table_schema = 'public'
-ORDER BY table_name;
-
--- 2. Inspect column counts, types, nullability, and SQL defaults
-SELECT table_name, column_name, data_type, character_maximum_length, is_nullable, column_default
-FROM information_schema.columns
-WHERE table_schema = 'public'
-  AND table_name <> 'alembic_version'
-ORDER BY table_name, ordinal_position;
-
--- 3. Check constraints (verify chk_users_role_allowed and unique constraints)
-SELECT conrelid::regclass AS table_name, conname, contype, pg_get_constraintdef(oid) AS definition
-FROM pg_constraint
-WHERE conrelid::regclass::text IN (
-    'users','threshold_rules','import_batches','production_records',
-    'validation_quarantine_log','performance_exceptions','threshold_approval_requests',
-    'maintenance_incidents','app_notifications','system_audit_logs'
-)
-ORDER BY table_name, conname;
-
--- 4. Check all indexes (verify the 14 expected analytical & auth indexes)
-SELECT tablename, indexname, indexdef
-FROM pg_indexes
-WHERE schemaname = 'public'
-ORDER BY tablename, indexname;
-
--- 5. Check optional audit immutability trigger
-SELECT trigger_name, event_manipulation, action_statement
-FROM information_schema.triggers
-WHERE event_object_table = 'system_audit_logs';
-
--- Step 1: Verify zero invalid roles first (read-only)
-SELECT DISTINCT role FROM users WHERE role IS NULL OR role NOT IN ('admin', 'operator', 'production_manager');
-
--- Step 2: Run only if Step 1 returns 0 rows
-ALTER TABLE users
-ADD CONSTRAINT chk_users_role_allowed
-CHECK (role IN ('admin', 'operator', 'production_manager'));
