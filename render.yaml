@@ -24,6 +24,6 @@ services:
       - key: SUPABASE_JWT_SECRET
         sync: false
       - key: CORS_ORIGINS
-        sync: false
+        value: https://spinning-production-performance.vercel.app
       - key: CORS_ORIGIN_REGEX
-        value: ^https://.*\.vercel\.app$
+        value: ^https://spinning-production-performance\.vercel\.app$
