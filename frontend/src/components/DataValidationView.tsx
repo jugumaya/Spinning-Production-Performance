@@ -100,17 +100,111 @@ interface BatchAuditItem {
 
 const PAGE_SIZE = 10;
 
-const CATEGORY_LABELS: Record<ValidationErrorCode | string, string> = {
-  MISSING_FIELD: 'Missing Fields',
-  NEGATIVE_QTY: 'Negative Quantities',
-  INVALID_TARGET: 'Invalid Targets',
-  DUPLICATE_RECORD: 'Duplicate Records',
-  INCONSISTENT_WASTAGE: 'Negative Wastage',
-  INVALID_DATE: 'Invalid Dates',
-  INVALID_TYPE: 'Invalid Data Types',
-  INVALID_CATEGORY: 'Invalid Categories / Specs',
-  OUT_OF_RANGE: 'Out of Range Values'
-};
+const VALIDATION_CATEGORY_SPECS: ReadonlyArray<{
+  code: ValidationErrorCode;
+  label: string;
+  cardLabel?: string;
+  selectLabel?: string;
+  desc: string;
+  tone: 'slate' | 'rose' | 'amber';
+}> = [
+  {
+    code: 'MISSING_FIELD',
+    label: 'Missing Fields',
+    desc: 'Required ERP cells left empty or null',
+    tone: 'slate'
+  },
+  {
+    code: 'NEGATIVE_QTY',
+    label: 'Negative Quantities',
+    desc: 'Output, input, or downtime below zero',
+    tone: 'rose'
+  },
+  {
+    code: 'INVALID_TARGET',
+    label: 'Invalid Targets',
+    desc: 'Target quantity must be greater than 0 kg',
+    tone: 'slate'
+  },
+  {
+    code: 'DUPLICATE_RECORD',
+    label: 'Duplicate Records',
+    desc: 'Repeated date, machine, shift & stage key',
+    tone: 'slate'
+  },
+  {
+    code: 'INCONSISTENT_WASTAGE',
+    label: 'Negative Wastage',
+    desc: 'Recorded output exceeds raw material input',
+    tone: 'amber'
+  },
+  {
+    code: 'INVALID_DATE',
+    label: 'Invalid Dates',
+    desc: 'Production date fails YYYY-MM-DD format',
+    tone: 'slate'
+  },
+  {
+    code: 'INVALID_TYPE',
+    label: 'Invalid Data Types',
+    desc: 'Non-numeric value inside a numeric field',
+    tone: 'slate'
+  },
+  {
+    code: 'INVALID_CATEGORY',
+    label: 'Invalid Categories / Specs',
+    cardLabel: 'Invalid Categories',
+    selectLabel: 'Invalid Categories',
+    desc: 'Unrecognized stage, shift, or yarn count spec',
+    tone: 'amber'
+  },
+  {
+    code: 'OUT_OF_RANGE',
+    label: 'Out of Range Values',
+    cardLabel: 'Out of Range',
+    selectLabel: 'Out of Range Values',
+    desc: 'Downtime > 480 mins or extreme achievement',
+    tone: 'amber'
+  }
+];
+
+const CATEGORY_LABELS: Record<ValidationErrorCode | string, string> = Object.fromEntries(
+  VALIDATION_CATEGORY_SPECS.map((spec) => [spec.code, spec.label])
+);
+
+const NUMERIC_RAW_FIELDS = new Set<string>([
+  'output_qty_kg',
+  'target_qty_kg',
+  'input_qty_kg',
+  'downtime_mins'
+]);
+
+const SHIFT_OPTIONS = ['Shift A', 'Shift B', 'Shift C'] as const;
+
+const RevalidationDeltaBanner: React.FC<{
+  summary: BatchRevalidationResult;
+  eligible: boolean;
+}> = ({ summary, eligible }) => (
+  <div
+    className={`text-xs flex flex-wrap items-center justify-between gap-2 ${
+      eligible
+        ? 'p-2.5 rounded-lg bg-white border border-emerald-200/80'
+        : 'px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-900'
+    }`}
+  >
+    <div>
+      <span className={`font-bold ${eligible ? 'text-slate-900' : ''}`}>Latest Revalidation Delta:</span>{' '}
+      Resolved <strong className="font-mono text-emerald-700">{summary.resolved_errors}</strong> · Remaining{' '}
+      <strong className={`font-mono ${eligible ? 'text-slate-900' : 'text-rose-700'}`}>
+        {summary.remaining_errors}
+      </strong>{' '}
+      · Newly Detected <strong className="font-mono">{summary.newly_detected_errors}</strong>
+    </div>
+    <span className={`font-mono text-[11px] font-semibold ${eligible ? 'text-emerald-700' : ''}`}>
+      {eligible ? 'Eligible for KPI Processing' : 'Blocked Pending Remediation'}
+    </span>
+  </div>
+);
 
 // Extracts the original raw cell value (or composite key summary) for display in quarantine error badges.
 function resolveRawFieldValue(
@@ -346,10 +440,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            batch_id: pendingStagedImport.staged_batch_id || null,
-            released_by: currentUser?.name || 'Production Manager',
-            released_by_id: currentUser?.userId || 'USR-PM-01',
-            user_role: currentUser?.roleTitle || 'Production Manager'
+            batch_id: pendingStagedImport.staged_batch_id || null
           })
         }).catch(() => null);
         if (onRefreshData) {
@@ -380,7 +471,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     } finally {
       setIsProcessingStagedImport(false);
     }
-  }, [pendingStagedImport, onProcessStagedImport, onContinueToKpi, currentUser, onRefreshData, showToast]);
+  }, [pendingStagedImport, onProcessStagedImport, onContinueToKpi, onRefreshData, showToast]);
 
   // Clear pending auto-navigation timer if component unmounts before redirect fires.
   useEffect(() => {
@@ -504,23 +595,29 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     [scopedRecords]
   );
 
-  // Resolves the exact production record linked to a validation error by UUID first, then batch + row_index.
-  const findRecordForError = useCallback(
-    (err: ValidationError): ProductionRecord | undefined => {
-      if (err.record_id) {
-        const byId = scopedRecords.find((r) => r.id === err.record_id) || records.find((r) => r.id === err.record_id);
+  // Resolves a production record by UUID first, then row_index (optionally scoped by import_batch_id).
+  const resolveProductionRecord = useCallback(
+    (
+      rowIndex: number,
+      recordId?: string | null,
+      importBatchId?: string | null
+    ): ProductionRecord | undefined => {
+      if (recordId) {
+        const byId = scopedRecords.find((r) => r.id === recordId) || records.find((r) => r.id === recordId);
         if (byId) return byId;
       }
-      return (
-        scopedRecords.find(
-          (r) => r.row_index === err.row_index && (!err.import_batch_id || r.import_batch_id === err.import_batch_id)
-        ) ||
-        records.find(
-          (r) => r.row_index === err.row_index && (!err.import_batch_id || r.import_batch_id === err.import_batch_id)
-        )
-      );
+      const matchesRow = (r: ProductionRecord) =>
+        r.row_index === rowIndex && (!importBatchId || r.import_batch_id === importBatchId);
+      return scopedRecords.find(matchesRow) || records.find(matchesRow);
     },
     [scopedRecords, records]
+  );
+
+  // Resolves the exact production record linked to a validation error by UUID first, then batch + row_index.
+  const findRecordForError = useCallback(
+    (err: ValidationError): ProductionRecord | undefined =>
+      resolveProductionRecord(err.row_index, err.record_id, err.import_batch_id),
+    [resolveProductionRecord]
   );
 
   const scopedErrors = useMemo(() => {
@@ -533,17 +630,9 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
   }, [errors, selectedBatchId, scopedRecordIdSet, scopedRecordRowSet]);
 
   // Category counts (all 9 codes + Total) — dynamically calculated from actual error occurrences
-  const codeCounts: Record<ValidationErrorCode | string, number> = {
-    MISSING_FIELD: 0,
-    NEGATIVE_QTY: 0,
-    INVALID_TARGET: 0,
-    DUPLICATE_RECORD: 0,
-    INCONSISTENT_WASTAGE: 0,
-    INVALID_DATE: 0,
-    INVALID_TYPE: 0,
-    INVALID_CATEGORY: 0,
-    OUT_OF_RANGE: 0
-  };
+  const codeCounts: Record<ValidationErrorCode | string, number> = Object.fromEntries(
+    VALIDATION_CATEGORY_SPECS.map((spec) => [spec.code, 0])
+  );
   scopedErrors.forEach((err) => {
     if (codeCounts[err.code] !== undefined) {
       codeCounts[err.code]++;
@@ -660,7 +749,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
   };
 
   const filterShiftOptions = useMemo(() => {
-    const set = new Set<string>(['Shift A', 'Shift B', 'Shift C']);
+    const set = new Set<string>(SHIFT_OPTIONS);
     scopedRecords.forEach((r) => {
       if (r.shift_name) set.add(r.shift_name);
     });
@@ -827,6 +916,37 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     ];
   }, [isBatchValidated, onNavigateTab]);
 
+  // Resets Full Field Editor modal target state.
+  const closeEditModal = () => {
+    setEditingRowIndex(null);
+    setEditingRecordId(null);
+    setEditingBatchId(null);
+    setEditingFocusedError(null);
+  };
+
+  // Opens Soft Delete confirmation modal for the target row with optional prefilled reason.
+  const openDeleteModal = (
+    rowIndex: number,
+    recordId: string | null,
+    batchId: string | null,
+    initialReason = ''
+  ) => {
+    setDeletingRowIndex(rowIndex);
+    setDeletingRecordId(recordId);
+    setDeletingBatchId(batchId);
+    setDeletionReason(initialReason);
+    setDeleteFeedback(null);
+  };
+
+  // Resets Soft Delete confirmation modal state.
+  const closeDeleteModal = () => {
+    setDeletingRowIndex(null);
+    setDeletingRecordId(null);
+    setDeletingBatchId(null);
+    setDeletionReason('');
+    setDeleteFeedback(null);
+  };
+
   // Opens the Full Field Editor modal populated exclusively with the target record's raw values.
   const handleOpenEditModal = (
     rowIndex: number,
@@ -837,12 +957,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
       showToast('error', 'Your account cannot edit production records.');
       return;
     }
-    const rec =
-      (recordId
-        ? scopedRecords.find((r) => r.id === recordId) || records.find((r) => r.id === recordId)
-        : undefined) ||
-      scopedRecords.find((r) => r.row_index === rowIndex) ||
-      records.find((r) => r.row_index === rowIndex);
+    const rec = resolveProductionRecord(rowIndex, recordId);
 
     setEditingRowIndex(rec?.row_index ?? rowIndex);
     setEditingRecordId(rec?.id || recordId || null);
@@ -933,7 +1048,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
       const nextVal = String(editFormData[key] ?? '').trim();
       const prevVal = String(editInitialData[key] ?? '').trim();
       if (nextVal !== prevVal) {
-        if (['output_qty_kg', 'target_qty_kg', 'input_qty_kg', 'downtime_mins'].includes(key)) {
+        if (NUMERIC_RAW_FIELDS.has(key)) {
           if (nextVal === '') {
             (changedFields as any)[key] = '';
           } else {
@@ -984,10 +1099,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
             'success',
             `Record ${editingRecordId || `Row #${editingRowIndex}`} passed all validation rules and was logged to the Audit Tracker.`
           );
-          setEditingRowIndex(null);
-          setEditingRecordId(null);
-          setEditingBatchId(null);
-          setEditingFocusedError(null);
+          closeEditModal();
         } else {
           const remainingCnt = res.record?.validation_errors?.length ?? 1;
           setModalFeedback({
@@ -1038,10 +1150,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
           'success',
           `Row #${deletingRowIndex} soft-deleted, excluded from KPIs & exports, and recorded in Audit Tracker.`
         );
-        setDeletingRowIndex(null);
-        setDeletingRecordId(null);
-        setDeletingBatchId(null);
-        setDeletionReason('');
+        closeDeleteModal();
       } else {
         setDeleteFeedback(res.message || 'Failed to soft-delete record.');
       }
@@ -1066,10 +1175,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          batch_id: selectedBatchId || null,
-          edited_by: currentUser?.name || 'Production Manager',
-          edited_by_id: currentUser?.userId || 'USR-PM-01',
-          user_role: currentUser?.roleTitle || 'Production Manager'
+          batch_id: selectedBatchId || null
         })
       });
       const data = await res.json();
@@ -1133,10 +1239,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          batch_id: activeBatchId || null,
-          released_by: currentUser?.name || 'Production Manager',
-          released_by_id: currentUser?.userId || 'USR-PM-01',
-          user_role: currentUser?.roleTitle || 'Production Manager'
+          batch_id: activeBatchId || null
         })
       });
       const data = await res.json();
@@ -1157,80 +1260,57 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     }
   };
 
-  // Exports only validated, non-deleted records in the active scope to an Excel workbook and audits the download.
-  const handleDownloadCorrectedExcel = async () => {
+  // Exports only validated, non-deleted records in the active scope as Excel or CSV and audits the download.
+  const exportValidatedDataset = async (format: 'xlsx' | 'csv') => {
+    const isXlsx = format === 'xlsx';
+    const setLoading = isXlsx ? setIsExportingXlsx : setIsExportingCsv;
     if (!isBatchValidated || validRecordsCount === 0) {
       showToast(
         'warning',
-        'Complete remediation & revalidation of blocking errors before exporting a clean dataset.'
+        isXlsx
+          ? 'Complete remediation & revalidation of blocking errors before exporting a clean dataset.'
+          : 'Complete remediation & revalidation of blocking errors before exporting a clean CSV.'
       );
       return;
     }
-    setIsExportingXlsx(true);
+    setLoading(true);
     try {
-      const params = new URLSearchParams({
-        exported_by: currentUser?.name || 'Production Manager',
-        exported_by_id: currentUser?.userId || 'USR-PM-01',
-        user_role: currentUser?.roleTitle || 'Production Manager'
-      });
+      const params = new URLSearchParams();
       if (selectedBatchId) params.set('batch_id', selectedBatchId);
       if (dateRange.fromDate) params.set('start_date', dateRange.fromDate);
       if (dateRange.toDate) params.set('end_date', dateRange.toDate);
-
-      const res = await apiFetch(`/api/validation/export-xlsx?${params.toString()}`);
+      const query = params.toString();
+      const baseEndpoint = isXlsx ? '/api/validation/export-xlsx' : '/api/export-clean';
+      const res = await apiFetch(query ? `${baseEndpoint}?${query}` : baseEndpoint);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const fname = `EuroBangla_Validated_Production_${selectedBatchId || new Date().toISOString().slice(0, 10)}.xlsx`;
-      // Trigger Excel binary download via shared Blob download helper
-      downloadBlobFile(await res.blob(), fname);
+
+      const dateTag = selectedBatchId || new Date().toISOString().slice(0, 10);
+      if (isXlsx) {
+        const fname = `EuroBangla_Validated_Production_${dateTag}.xlsx`;
+        // Trigger Excel binary download via shared Blob download helper
+        downloadBlobFile(await res.blob(), fname);
+      } else {
+        const text = await res.text();
+        const fname = `EuroBangla_Clean_Production_${dateTag}.csv`;
+        // Trigger clean CSV download via shared text-to-Blob download helper
+        downloadTextFile(text, fname, 'text/csv;charset=utf-8;');
+      }
+
       if (onRefreshData) await onRefreshData();
       await loadBatchDetails(activeBatchId);
       showToast(
         'success',
-        `Downloaded corrected Excel (${validRecordsCount} validated records) and logged export to Audit Tracker.`
+        isXlsx
+          ? `Downloaded corrected Excel (${validRecordsCount} validated records) and logged export to Audit Tracker.`
+          : `Downloaded clean CSV (${validRecordsCount} validated records) and logged export to Audit Tracker.`
       );
     } catch (err: any) {
-      showToast('error', err?.message || 'Failed to download corrected Excel file.');
-    } finally {
-      setIsExportingXlsx(false);
-    }
-  };
-
-  // Exports only validated, non-deleted records in the active scope to a clean CSV file and audits the download.
-  const handleDownloadCorrectedCSV = async () => {
-    if (!isBatchValidated || validRecordsCount === 0) {
       showToast(
-        'warning',
-        'Complete remediation & revalidation of blocking errors before exporting a clean CSV.'
+        'error',
+        err?.message || (isXlsx ? 'Failed to download corrected Excel file.' : 'Failed to download clean CSV.')
       );
-      return;
-    }
-    setIsExportingCsv(true);
-    try {
-      const params = new URLSearchParams({
-        exported_by: currentUser?.name || 'Production Manager',
-        exported_by_id: currentUser?.userId || 'USR-PM-01',
-        user_role: currentUser?.roleTitle || 'Production Manager'
-      });
-      if (selectedBatchId) params.set('batch_id', selectedBatchId);
-      if (dateRange.fromDate) params.set('start_date', dateRange.fromDate);
-      if (dateRange.toDate) params.set('end_date', dateRange.toDate);
-
-      const res = await apiFetch(`/api/export-clean?${params.toString()}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
-      const fname = `EuroBangla_Clean_Production_${selectedBatchId || new Date().toISOString().slice(0, 10)}.csv`;
-      // Trigger clean CSV download via shared text-to-Blob download helper
-      downloadTextFile(text, fname, 'text/csv;charset=utf-8;');
-      if (onRefreshData) await onRefreshData();
-      await loadBatchDetails(activeBatchId);
-      showToast(
-        'success',
-        `Downloaded clean CSV (${validRecordsCount} validated records) and logged export to Audit Tracker.`
-      );
-    } catch (err: any) {
-      showToast('error', err?.message || 'Failed to download clean CSV.');
     } finally {
-      setIsExportingCsv(false);
+      setLoading(false);
     }
   };
 
@@ -1301,13 +1381,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
 
   // Active errors for ONLY the single record currently being edited
   const currentEditingRecord =
-    editingRowIndex !== null
-      ? (editingRecordId
-          ? scopedRecords.find((r) => r.id === editingRecordId) || records.find((r) => r.id === editingRecordId)
-          : undefined) ||
-        scopedRecords.find((r) => r.row_index === editingRowIndex) ||
-        records.find((r) => r.row_index === editingRowIndex)
-      : undefined;
+    editingRowIndex !== null ? resolveProductionRecord(editingRowIndex, editingRecordId) : undefined;
 
   const currentEditingErrors =
     editingRowIndex !== null
@@ -1342,13 +1416,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
 
   // Resolve the record targeted by the soft-delete confirmation modal
   const deletingRecord =
-    deletingRowIndex !== null
-      ? (deletingRecordId
-          ? scopedRecords.find((r) => r.id === deletingRecordId) || records.find((r) => r.id === deletingRecordId)
-          : undefined) ||
-        scopedRecords.find((r) => r.row_index === deletingRowIndex) ||
-        records.find((r) => r.row_index === deletingRowIndex)
-      : undefined;
+    deletingRowIndex !== null ? resolveProductionRecord(deletingRowIndex, deletingRecordId) : undefined;
 
   return (
     <div className="space-y-5">
@@ -1806,24 +1874,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
           </div>
 
           {revalidationSummary && (
-            <div className="p-2.5 rounded-lg bg-white border border-emerald-200/80 text-xs flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="font-bold text-slate-900">Latest Revalidation Delta:</span>{' '}
-                Resolved{' '}
-                <strong className="font-mono text-emerald-700">
-                  {revalidationSummary.resolved_errors}
-                </strong>{' '}
-                · Remaining{' '}
-                <strong className="font-mono text-slate-900">
-                  {revalidationSummary.remaining_errors}
-                </strong>{' '}
-                · Newly Detected{' '}
-                <strong className="font-mono">{revalidationSummary.newly_detected_errors}</strong>
-              </div>
-              <span className="font-mono text-[11px] text-emerald-700 font-semibold">
-                Eligible for KPI Processing
-              </span>
-            </div>
+            <RevalidationDeltaBanner summary={revalidationSummary} eligible />
           )}
         </div>
       )}
@@ -1881,7 +1932,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
         </div>
       </div>
 
-      {/* 4. Validation Summary (8 Metrics with Count & Short Description) */}
+      {/* 4. Validation Summary (9 Error Metrics + Total Errors) */}
       <div className="eb-section-card p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -1903,64 +1954,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-          {(
-            [
-              {
-                code: 'MISSING_FIELD',
-                label: 'Missing Fields',
-                desc: 'Required ERP cells left empty or null',
-                tone: 'slate'
-              },
-              {
-                code: 'NEGATIVE_QTY',
-                label: 'Negative Quantities',
-                desc: 'Output, input, or downtime below zero',
-                tone: 'rose'
-              },
-              {
-                code: 'INVALID_TARGET',
-                label: 'Invalid Targets',
-                desc: 'Target quantity must be greater than 0 kg',
-                tone: 'slate'
-              },
-              {
-                code: 'DUPLICATE_RECORD',
-                label: 'Duplicate Records',
-                desc: 'Repeated date, machine, shift & stage key',
-                tone: 'slate'
-              },
-              {
-                code: 'INCONSISTENT_WASTAGE',
-                label: 'Negative Wastage',
-                desc: 'Recorded output exceeds raw material input',
-                tone: 'amber'
-              },
-              {
-                code: 'INVALID_DATE',
-                label: 'Invalid Dates',
-                desc: 'Production date fails YYYY-MM-DD format',
-                tone: 'slate'
-              },
-              {
-                code: 'INVALID_TYPE',
-                label: 'Invalid Data Types',
-                desc: 'Non-numeric value inside a numeric field',
-                tone: 'slate'
-              },
-              {
-                code: 'INVALID_CATEGORY',
-                label: 'Invalid Categories',
-                desc: 'Unrecognized stage, shift, or yarn count spec',
-                tone: 'amber'
-              },
-              {
-                code: 'OUT_OF_RANGE',
-                label: 'Out of Range',
-                desc: 'Downtime > 480 mins or extreme achievement',
-                tone: 'amber'
-              }
-            ] as const
-          ).map((card) => {
+          {VALIDATION_CATEGORY_SPECS.map((card) => {
             const isSelected = selectedCategory === card.code;
             const count = codeCounts[card.code] || 0;
             const valueColor =
@@ -1982,7 +1976,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                     : 'border-slate-200 bg-slate-50/50 hover:bg-slate-50'
                 }`}
               >
-                <div className="text-xs font-semibold text-slate-700">{card.label}</div>
+                <div className="text-xs font-semibold text-slate-700">{card.cardLabel || card.label}</div>
                 <div className={`text-xl font-bold font-mono mt-1 tabular-nums ${valueColor}`}>
                   {count}
                 </div>
@@ -2067,15 +2061,11 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                 aria-label="Filter by error category"
               >
                 <option value="all">All Error Categories</option>
-                <option value="MISSING_FIELD">Missing Fields</option>
-                <option value="NEGATIVE_QTY">Negative Quantities</option>
-                <option value="INVALID_TARGET">Invalid Targets</option>
-                <option value="DUPLICATE_RECORD">Duplicate Records</option>
-                <option value="INCONSISTENT_WASTAGE">Negative Wastage</option>
-                <option value="INVALID_DATE">Invalid Dates</option>
-                <option value="INVALID_TYPE">Invalid Data Types</option>
-                <option value="INVALID_CATEGORY">Invalid Categories</option>
-                <option value="OUT_OF_RANGE">Out of Range Values</option>
+                {VALIDATION_CATEGORY_SPECS.map((cat) => (
+                  <option key={cat.code} value={cat.code}>
+                    {cat.selectLabel || cat.label}
+                  </option>
+                ))}
               </select>
 
               <MultiSelectStageFilter
@@ -2126,23 +2116,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
         )}
 
         {!isBatchValidated && revalidationSummary && (
-          <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-xs flex flex-wrap items-center justify-between gap-2 text-amber-900">
-            <div>
-              <span className="font-bold">Latest Revalidation Delta:</span> Resolved{' '}
-              <strong className="font-mono text-emerald-700">
-                {revalidationSummary.resolved_errors}
-              </strong>{' '}
-              · Remaining{' '}
-              <strong className="font-mono text-rose-700">
-                {revalidationSummary.remaining_errors}
-              </strong>{' '}
-              · Newly Detected{' '}
-              <strong className="font-mono">{revalidationSummary.newly_detected_errors}</strong>
-            </div>
-            <span className="font-mono text-[11px] font-semibold">
-              Blocked Pending Remediation
-            </span>
-          </div>
+          <RevalidationDeltaBanner summary={revalidationSummary} eligible={false} />
         )}
 
         {totalRecordsCount === 0 && scopedErrors.length === 0 ? (
@@ -2346,11 +2320,11 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                                 disabled={!canDeleteRecords}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setDeletingRowIndex(err.row_index);
-                                  setDeletingRecordId(rec?.id || err.record_id || null);
-                                  setDeletingBatchId(rec?.import_batch_id || err.import_batch_id || activeBatchId || null);
-                                  setDeletionReason('');
-                                  setDeleteFeedback(null);
+                                  openDeleteModal(
+                                    err.row_index,
+                                    rec?.id || err.record_id || null,
+                                    rec?.import_batch_id || err.import_batch_id || activeBatchId || null
+                                  );
                                 }}
                                 className="px-2 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
                                 title={`Soft-delete Row #${err.row_index}`}
@@ -2566,7 +2540,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
 
           <button
             type="button"
-            onClick={handleDownloadCorrectedExcel}
+            onClick={() => void exportValidatedDataset('xlsx')}
             disabled={isExportingXlsx || !isBatchValidated}
             className="px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-xl cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
           >
@@ -2576,7 +2550,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
 
           <button
             type="button"
-            onClick={handleDownloadCorrectedCSV}
+            onClick={() => void exportValidatedDataset('csv')}
             disabled={isExportingCsv || !isBatchValidated}
             className="eb-btn-secondary disabled:opacity-45 disabled:cursor-not-allowed"
           >
@@ -2854,14 +2828,13 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                         const rIdx = quickFixError.row_index;
                         const targetRec = findRecordForError(quickFixError);
                         setQuickFixError(null);
-                        setDeletingRowIndex(rIdx);
-                        setDeletingRecordId(targetRec?.id || quickFixError.record_id || null);
-                        setDeletingBatchId(targetRec?.import_batch_id || quickFixError.import_batch_id || activeBatchId || null);
-                        setDeletionReason(
+                        openDeleteModal(
+                          rIdx,
+                          targetRec?.id || quickFixError.record_id || null,
+                          targetRec?.import_batch_id || quickFixError.import_batch_id || activeBatchId || null,
                           quickFixJustification ||
                             `Confirmed duplicate entry conflicting with Row #${duplicateConflictingRecord?.row_index ?? 'original'}`
                         );
-                        setDeleteFeedback(null);
                       }}
                       className="w-full text-left p-3 border border-rose-200 bg-rose-50/60 hover:bg-rose-100/70 rounded-lg cursor-pointer flex items-center justify-between"
                     >
@@ -2898,9 +2871,11 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                         className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="">Select verified shift...</option>
-                        <option value="Shift A">{formatShiftLabel('Shift A')}</option>
-                        <option value="Shift B">{formatShiftLabel('Shift B')}</option>
-                        <option value="Shift C">{formatShiftLabel('Shift C')}</option>
+                        {SHIFT_OPTIONS.map((sh) => (
+                          <option key={sh} value={sh}>
+                            {formatShiftLabel(sh)}
+                          </option>
+                        ))}
                       </select>
                     ) : quickFixError.field === 'stage_name' ? (
                       <select
@@ -2918,9 +2893,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                     ) : (
                       <input
                         type={
-                          ['output_qty_kg', 'target_qty_kg', 'input_qty_kg', 'downtime_mins'].includes(
-                            quickFixError.field
-                          )
+                          NUMERIC_RAW_FIELDS.has(quickFixError.field)
                             ? 'number'
                             : quickFixError.field === 'log_date'
                             ? 'date'
@@ -2937,12 +2910,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                       type="button"
                       disabled={isApplyingQuickFix || !quickFixVerifiedValue.trim()}
                       onClick={() => {
-                        const isNumeric = [
-                          'output_qty_kg',
-                          'target_qty_kg',
-                          'input_qty_kg',
-                          'downtime_mins'
-                        ].includes(quickFixError.field);
+                        const isNumeric = NUMERIC_RAW_FIELDS.has(quickFixError.field);
                         const val = isNumeric
                           ? Number(quickFixVerifiedValue)
                           : quickFixVerifiedValue.trim();
@@ -2995,12 +2963,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setEditingRowIndex(null);
-                  setEditingRecordId(null);
-                  setEditingBatchId(null);
-                  setEditingFocusedError(null);
-                }}
+                onClick={closeEditModal}
                 className="p-1.5 rounded-xl text-blue-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 aria-label="Close editor"
               >
@@ -3187,9 +3150,11 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                     }`}
                   >
                     <option value="">-- Select Shift --</option>
-                    <option value="Shift A">{formatShiftLabel('Shift A')}</option>
-                    <option value="Shift B">{formatShiftLabel('Shift B')}</option>
-                    <option value="Shift C">{formatShiftLabel('Shift C')}</option>
+                    {SHIFT_OPTIONS.map((sh) => (
+                      <option key={sh} value={sh}>
+                        {formatShiftLabel(sh)}
+                      </option>
+                    ))}
                   </select>
                   {hasFieldError('shift_name') && (
                     <span className="text-[10px] text-rose-700 font-medium mt-0.5 block">
@@ -3373,12 +3338,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditingRowIndex(null);
-                    setEditingRecordId(null);
-                    setEditingBatchId(null);
-                    setEditingFocusedError(null);
-                  }}
+                  onClick={closeEditModal}
                   className="eb-btn-secondary"
                 >
                   Cancel
@@ -3453,13 +3413,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
               <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setDeletingRowIndex(null);
-                    setDeletingRecordId(null);
-                    setDeletingBatchId(null);
-                    setDeletionReason('');
-                    setDeleteFeedback(null);
-                  }}
+                  onClick={closeDeleteModal}
                   className="eb-btn-secondary"
                 >
                   Keep Record
@@ -3479,3 +3433,4 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     </div>
   );
 };
+
