@@ -23,7 +23,6 @@ from backend.app.models import (
     DBAppNotification,
     DBAuditEvent,
     DBImportBatch,
-    DBMaintenanceIncident,
     DBPerformanceException,
     DBProductionRecord,
     DBUser,
@@ -45,7 +44,6 @@ from backend.app.services.production_service import (
     _trunc_opt_str,
     _trunc_str,
     get_current_rules,
-    sync_maintenance_from_production,
 )
 from backend.app.services.validation_service import (
     EXPECTED_EXPORT_COLUMNS,
@@ -557,8 +555,6 @@ def process_upload_records(
             related_batch_id=new_batch_id,
         ))
     db.flush()
-    if not is_sandbox_batch:
-        sync_maintenance_from_production(db)
     db.commit()
 
     agg = compute_aggregates_from_records(batch_evaluated["records"])
@@ -737,7 +733,7 @@ def deactivate_active_dataset(db: Session, current_user: DBUser) -> Dict[str, An
 
 
 def delete_dataset_batch(db: Session, batch_id: str, current_user: DBUser) -> Dict[str, Any]:
-    """Permanently delete a batch, its records, exceptions, quarantine errors, derived maintenance logs, and stored file."""
+    """Permanently delete a batch, its records, exceptions, quarantine errors, and stored file."""
     b = db.query(DBImportBatch).filter_by(id=batch_id).first()
     if not b:
         raise HTTPException(status_code=404, detail=f"Import batch '{batch_id}' not found.")
@@ -763,10 +759,6 @@ def delete_dataset_batch(db: Session, batch_id: str, current_user: DBUser) -> Di
         ).delete(synchronize_session="fetch")
         db.query(DBPerformanceException).filter(
             DBPerformanceException.record_id.in_(rec_ids)
-        ).delete(synchronize_session="fetch")
-        maint_ids = [f"MAINT-PROD-{rid}"[:100] for rid in rec_ids]
-        db.query(DBMaintenanceIncident).filter(
-            DBMaintenanceIncident.id.in_(maint_ids)
         ).delete(synchronize_session="fetch")
         db.query(DBProductionRecord).filter(
             DBProductionRecord.import_batch_id == batch_id
@@ -1024,6 +1016,5 @@ def reset_sample_benchmark(db: Session) -> Dict[str, Any]:
         db.add(d_ex)
 
     db.flush()
-    sync_maintenance_from_production(db)
     db.commit()
     return {"success": True, "message": "Benchmark dataset restored successfully"}

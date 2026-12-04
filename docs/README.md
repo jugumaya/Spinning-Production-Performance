@@ -13,7 +13,7 @@ Canonical audit, structure, database, API, and cleanup documents live at the rep
 | :--- | :--- |
 | [../PROJECT_CODE_AUDIT.md](../PROJECT_CODE_AUDIT.md) | Complete code-level audit report: bugs/hooks fixed, security hardening, schema parity, and observed verification checks |
 | [../FILE_STRUCTURE_DOCUMENTATION.md](../FILE_STRUCTURE_DOCUMENTATION.md) | Complete current repository tree with layer-by-layer and MVC responsibilities |
-| [../DATABASE_TECHNICAL_DOCUMENTATION.md](../DATABASE_TECHNICAL_DOCUMENTATION.md) | Authoritative 10-table / 181-column / 14-index PostgreSQL schema, Alembic `0001_initial_migration`, triggers, and Supabase Auth UUID sync |
+| [../DATABASE_TECHNICAL_DOCUMENTATION.md](../DATABASE_TECHNICAL_DOCUMENTATION.md) | Authoritative 9-table / 164-column / 13-index PostgreSQL schema, Alembic `0001`–`0003`, triggers, and Supabase Auth UUID sync |
 | [../API_DOCUMENTATION.md](../API_DOCUMENTATION.md) | Complete REST API endpoint catalog across all 11 FastAPI routers and 51 route handlers |
 | [../CLEANUP_CHANGELOG.md](../CLEANUP_CHANGELOG.md) | Log of obsolete/duplicate markdown files and stale artifacts deleted during project cleanup |
 | [../CODE_CLEANUP_CHANGELOG.md](../CODE_CLEANUP_CHANGELOG.md) | File-by-file log of dead code, unused imports/props, duplicate helpers, and bug/security fixes |

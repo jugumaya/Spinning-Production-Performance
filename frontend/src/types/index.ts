@@ -1,6 +1,6 @@
 /**
  * Shared TypeScript domain contracts for spinning production records, Two-Tier validation
- * errors, KPI aggregates, threshold rules, maintenance incidents, notifications, and RBAC sessions.
+ * errors, KPI aggregates, threshold rules, performance exceptions, notifications, and RBAC sessions.
  */
 // ---------------- PRODUCTION LOG & KPI RECORD TYPES ----------------
 
@@ -507,63 +507,6 @@ export interface NotificationSettings {
 // Backward compatibility alias so legacy references resolve smoothly
 export type EmailNotification = AppNotification;
 export type EmailDeliveryStatus = 'Delivered' | 'Read' | 'Unread' | 'Acknowledged';
-
-// ---------------- MACHINE MAINTENANCE & DOWNTIME LOGGING TYPES ----------------
-
-export type DowntimeType = 'scheduled' | 'unscheduled';
-
-export type MaintenanceStatus = 'Scheduled' | 'In Progress' | 'Resolved';
-
-export type DowntimeReasonCategory = 
-  | 'Mechanical'
-  | 'Electrical'
-  | 'Pneumatic'
-  | 'Preventive / Routine'
-  | 'Operational / Cleaning'
-  | 'Raw Material / Jam';
-
-export interface DowntimeReasonCode {
-  code: string;
-  category: DowntimeReasonCategory;
-  name: string;
-  description: string;
-  default_type: DowntimeType;
-}
-
-export interface MaintenanceIncident {
-  id: string;
-  machine_id: string;
-  stage_name: SpinningStage | string;
-  shift_name: ShiftName | string;
-  log_date: string;
-  duration_mins: number;
-  downtime_type: DowntimeType;
-  reason_code: string;
-  reason_category: DowntimeReasonCategory | string;
-  description: string;
-  corrective_action?: string;
-  technician_name: string;
-  status: MaintenanceStatus;
-  production_order_id?: string;
-  estimated_output_loss_kg?: number;
-  created_at: string;
-  resolved_at?: string;
-}
-
-export interface MaintenanceSummary {
-  total_incidents: number;
-  total_downtime_mins: number;
-  scheduled_downtime_mins: number;
-  unscheduled_downtime_mins: number;
-  scheduled_percentage: number;
-  unscheduled_percentage: number;
-  mttr_mins: number;
-  in_progress_count: number;
-  resolved_count: number;
-  scheduled_count: number;
-  most_frequent_reason: string;
-  highest_downtime_machine: string;
-}
 
 // ---------------- RBAC & SECURITY AUDIT TYPES ----------------
 

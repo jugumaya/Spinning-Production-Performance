@@ -9,7 +9,7 @@ This guide explains the user-facing web application, navigation hierarchy, RBAC 
 
 ## 1. Navigation Hierarchy & Shell Components
 
-`frontend/src/App.tsx` manages a three-state application shell (`currentView`: `'landing' | 'login' | 'app'`) plus **11 canonical workspace tabs** (`VALID_TABS`):
+`frontend/src/App.tsx` manages a three-state application shell (`currentView`: `'landing' | 'login' | 'app'`) plus **10 canonical workspace tabs** (`VALID_TABS`):
 
 1. **`PublicLandingView.tsx`** — Branded EuroBangla IT overview portal highlighting the 6 spinning stages (`Blow Room` through `Winding`), Zero-ERP Mutation Guarantee, architecture flow, and **Access System Portal** button.
 2. **`LoginPage.tsx`** — Supabase Auth sign-in portal with:
@@ -19,7 +19,7 @@ This guide explains the user-facing web application, navigation hierarchy, RBAC 
    - Automatic `/api/auth/sync` call on success.
 3. **Persistent Workspace Chrome (`app` view):**
    - **`Header.tsx`**: Displays active user badge/role, system notification bell with live unread badge (`NotificationModal`), RBAC permission summary, Public Landing shortcut, and Logout button.
-   - **`Sidebar.tsx`**: Collapsible left Main Navigation bar displaying the Euro Bangla IT logo (`BrandLogo.tsx`) and listing the 11 canonical tabs, hiding privileged routes (`rules`, `audit`, `security`) when signed in as an `operator`.
+   - **`Sidebar.tsx`**: Collapsible left Main Navigation bar displaying the Euro Bangla IT logo (`BrandLogo.tsx`) and listing the 10 canonical tabs, hiding privileged routes (`rules`, `audit`, `security`) when signed in as an `operator`.
    - **`ActiveDatasetBar.tsx`**: Sticky top context bar allowing users to inspect which single batch is currently active, switch between validated batches or `"All Datasets"`, upload a new file, or clear/deactivate the active context (`POST /api/datasets/deactivate`).
    - **`AppFooter.tsx`**: Corporate footer displaying the Euro Bangla IT logo (`BrandLogo.tsx`), version, and governance disclaimer (company logos appear in Main Navigation and Footer rather than repeated in individual page headers).
 
@@ -38,7 +38,6 @@ UI capability flags come directly from FastAPI's `POST /api/auth/sync` / `GET /a
 | **Threshold Rules (`rules`)** | Direct Calibrate, Reset Defaults, Approve/Reject Requests | Read-Only Threshold Monitoring + Submit Change Requests | Hidden / Locked |
 | **Exception Tracker (`exceptions`)** | Assign, Add Notes, Transition Lifecycle, Bulk Update | Assign, Add Notes, Transition Lifecycle, Bulk Update | Read-Only Inspection |
 | **Machine Comparison (`comparison`)** | Same-Stage Benchmarking across 16 Plant Machines | Same-Stage Benchmarking across 16 Plant Machines | Read-Only View |
-| **Maintenance (`maintenance`)** | Create, Edit, Resolve, Delete Incidents + MTTR Analytics | Create, Edit, Resolve, Delete Incidents + MTTR Analytics | Read-Only View |
 | **Reports & Export (`reports`)** | Live Preview + Download PDF / XLSX / CSV + Print | Live Preview + Download PDF / XLSX / CSV + Print | Live Preview + Browser Print (Server export restricted) |
 | **Audit Tracker (`audit`)** | Full Immutable Ledger Read & Export | Full Immutable Ledger Read & Export | Hidden (`403` on API) |
 | **Security & RBAC (`security`)** | View Architecture, RBAC Matrix, Security Drills | View Architecture, RBAC Matrix, Security Drills | Hidden |
@@ -85,12 +84,10 @@ UI capability flags come directly from FastAPI's `POST /api/auth/sync` / `GET /a
 - Tracks anomalies generated on valid rows (`PERFORMANCE_ACHIEVEMENT` `PRF-01/02`, `EXCESSIVE_WASTAGE` `WST-01/02`, `HIGH_DOWNTIME` `DWN-01/02`) across severity (`critical`, `warning`) and status (`New Alert -> Under Investigation -> Action Taken -> Resolved`).
 - Supports assignee tagging, timestamped investigation notes (`PATCH /api/exceptions/{id}`), and bulk status transitions (`POST /api/exceptions/bulk-status`).
 
-### 3.7 Machine Comparison (`MachineComparisonSection.tsx`) & Maintenance (`MaintenanceView.tsx`)
-- **Machine Comparison:** Side-by-side same-stage machine comparison across efficiency, wastage %, output vs. target, and downtime across all 16 plant machines.
-- **Maintenance & MTTR:** Displays auto-synchronized `MAINT-PROD-*` incidents alongside manual `MAINT-*` repair logs, Doughnut & Bar downtime charts (`Scheduled` vs. `Unscheduled`), MTTR (`Unscheduled Mins / Incident Count`), ISO stoppage reason codes (`STANDARD_REASON_CODES`), and full CRUD modals.
+### 3.7 Machine Comparison (`MachineComparisonSection.tsx`)
+- **Machine Comparison:** Side-by-side same-stage machine comparison across efficiency, wastage %, output vs. target, and ERP production downtime (`production_records.downtime_mins`) across all 16 plant machines.
 
 ### 3.8 Notifications (`NotificationModal.tsx`), Audit Trail (`AuditTrackerView.tsx`) & Reports (`ReportsView.tsx`)
 - **Notification Hub (`NotificationModal.tsx`):** In-app alert inbox, mark-read / mark-all-read, Production Manager acknowledgment notes, threshold change request submission (`POST /api/threshold-requests`) and Admin approval review panel (`Approve`/`Reject`), notification activity log, and persisted 5-toggle notification preferences (`PUT /api/notifications/settings`). *(Outbound SMTP/email sending is not implemented; notifications are in-app only.)*
 - **Audit Tracker (`AuditTrackerView.tsx`):** Searchable, filterable, read-only timeline showing actor, role, client IP, before/after values, batch reference, and HTTP 403 immutability guarantee badge.
 - **Reports & Export (`ReportsView.tsx`):** Live server preview (`/api/reports/preview/{report_type}`) across all 10 report categories filtered by date range, spinning stage, shift, and keyword search, server-side binary downloads (`/api/reports/export/{report_type}?format=pdf|xlsx|csv`, where server PDFs use `_BlueWhitePdfDocument`), plus browser **Print (`Ctrl+P` / `window.print()`)** styled via `@media print` in `frontend/src/index.css` without fixed paper-size restrictions so the user's printer dialog controls format.
-

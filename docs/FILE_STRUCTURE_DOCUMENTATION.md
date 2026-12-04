@@ -16,8 +16,8 @@
 ├── CODE_CLEANUP_CHANGELOG.md                   # File-by-file record of bug fixes and dead-code removal
 ├── PROJECT_CODE_AUDIT.md                       # Complete project audit report & verification outcomes
 ├── FILE_STRUCTURE_DOCUMENTATION.md             # This verified directory structure & MVC/layer map
-├── DATABASE_TECHNICAL_DOCUMENTATION.md         # 10-table / 181-column / 14-index PostgreSQL schema & Alembic docs
-├── API_DOCUMENTATION.md                        # Complete FastAPI REST API catalog across all 11 routers
+├── DATABASE_TECHNICAL_DOCUMENTATION.md         # Active PostgreSQL schema (9 ORM tables) & Alembic docs
+├── API_DOCUMENTATION.md                        # Complete FastAPI REST API catalog across all 10 routers
 ├── MVC.md                                      # Mapping of codebase layers to Model-View-Controller architecture
 ├── README.md                                   # Repository overview, stack summary, and documentation index
 ├── frontend.md                                 # Detailed frontend SPA & component documentation
@@ -35,10 +35,12 @@
 ├── vite.config.ts                              # Vite 8 bundler, Tailwind CSS v4 plugin, and `/api` dev proxy (:8000)
 │
 ├── alembic/
-│   ├── env.py                                  # Alembic runtime importing all 10 ORM models via Base.metadata
+│   ├── env.py                                  # Alembic runtime importing all 9 active ORM models via Base.metadata
 │   ├── script.py.mako                          # Migration script template
 │   └── versions/
-│       └── 0001_initial_migration.py           # Consolidated 10-table, 181-column, 14-index schema, Supabase Auth mapping, scoped rules, notifications & chk_users_role_allowed
+│       ├── 0001_initial_migration.py           # Consolidated PostgreSQL schema baseline, Supabase Auth mapping, scoped rules, notifications & chk_users_role_allowed
+│       ├── 0002_reconcile_roles.py             # Idempotent forward role/notification/index reconciliation
+│       └── 0003_drop_maintenance_table.py      # Reversible removal of unused maintenance_incidents table & index
 │
 ├── backend/
 │   ├── .env.example                            # Backend-specific environment template
@@ -48,7 +50,7 @@
 │   ├── app/
 │   │   ├── __init__.py                         # Package docstring
 │   │   ├── main.py                             # FastAPI app factory, CORS middleware, lifespan bootstrap, error handlers
-│   │   ├── api/                                # Controller / HTTP Router Layer (11 routers)
+│   │   ├── api/                                # Controller / HTTP Router Layer (10 routers)
 │   │   │   ├── __init__.py                     # Exports `ALL_ROUTERS` registry
 │   │   │   ├── audit.py                        # `/api/audit-events` GET/POST + HTTP 403 mutation block
 │   │   │   ├── auth.py                         # `/api/auth/*` session, profile, login sync, logout, failure sim
@@ -56,7 +58,6 @@
 │   │   │   ├── data_import.py                  # `/api/import/*`, `/api/upload*`, `/api/imports*`, `/api/datasets/deactivate`, `/api/reset-sample`
 │   │   │   ├── exception.py                    # `/api/exceptions*` listing, status updates, bulk triage
 │   │   │   ├── health.py                       # `/api/health` public DB readiness probe
-│   │   │   ├── maintenance.py                  # `/api/maintenance*` downtime & MTTR incident CRUD
 │   │   │   ├── notification.py                 # `/api/notifications*` alert feed, read/ack, settings
 │   │   │   ├── reports.py                      # `/api/reports/preview/*`, `/export/*`, `/csv`
 │   │   │   ├── threshold.py                    # `/api/rules*`, `/api/threshold-requests*`
@@ -69,13 +70,12 @@
 │   │   ├── database/                           # Persistence Connection Layer
 │   │   │   ├── __init__.py                     # Exports `Base`, `SessionLocal`, `engine`
 │   │   │   └── supabase_client.py              # SQLAlchemy engine (`psycopg`, PgBouncer SSL, pool_pre_ping) & SessionLocal
-│   │   ├── models/                             # Model Layer — SQLAlchemy 2.x ORM Entities (10 tables)
-│   │   │   ├── __init__.py                     # Exports all 10 ORM classes & `Base`
+│   │   ├── models/                             # Model Layer — SQLAlchemy 2.x ORM Entities (9 tables)
+│   │   │   ├── __init__.py                     # Exports all 9 ORM classes & `Base`
 │   │   │   ├── audit.py                        # `DBAuditEvent` (`system_audit_logs`)
 │   │   │   ├── base.py                         # Declarative `Base` & UTC-normalizing `FlexibleUTCDateTime`
 │   │   │   ├── batch.py                        # `DBImportBatch` (`import_batches`), `DBValidationError` (`validation_quarantine_log`)
 │   │   │   ├── exception.py                    # `DBPerformanceException` (`performance_exceptions`)
-│   │   │   ├── maintenance.py                  # `DBMaintenanceIncident` (`maintenance_incidents`)
 │   │   │   ├── notification.py                 # `DBAppNotification` (`app_notifications`)
 │   │   │   ├── production.py                   # `DBProductionRecord` (`production_records`)
 │   │   │   ├── threshold.py                    # `DBConfigRule` (`threshold_rules`), `DBThresholdApprovalRequest`
@@ -89,7 +89,7 @@
 │   │   │   ├── production.py                   # `RawProductionRecordSchema`, `ProductionRecordSchema`
 │   │   │   ├── threshold.py                    # `StageWastageThresholdSchema`, `ScopedThresholdRuleSchema`, `ConfigurableRulesSchema`, `ThresholdApprovalRequestSchema`
 │   │   │   └── validation.py                   # `ValidationErrorSchema`
-│   │   ├── services/                           # Business Logic & Workflow Layer (14 modules)
+│   │   ├── services/                           # Business Logic & Workflow Layer (13 modules)
 │   │   │   ├── __init__.py
 │   │   │   ├── audit_service.py                # Audit filtering and server-attributed append-only persistence
 │   │   │   ├── auth_service.py                 # Session projection, login/logout audit recording
@@ -98,7 +98,6 @@
 │   │   │   ├── data_import_service.py          # File staging, upload ingestion, batch switching, deletion, reset
 │   │   │   ├── exception_service.py            # Exception filtering, lifecycle transitions, bulk triage
 │   │   │   ├── kpi_service.py                  # Pandas/NumPy ratio-of-sums KPI engine (zero-denom safe)
-│   │   │   ├── maintenance_service.py          # Maintenance ticket CRUD, MTTR summary, production-derived sync
 │   │   │   ├── notification_service.py         # Alert feed aggregation, read/ack, settings persistence
 │   │   │   ├── production_service.py           # Shared rules loader, recomputation, record/exception synchronization
 │   │   │   ├── report_service.py               # 10-report filtered builders + pure-Python PDF (`_BlueWhitePdfDocument`) / OpenPyXL XLSX / CSV renderers
@@ -119,7 +118,7 @@
 │
 ├── database/
 │   ├── seed_data.sql                           # Idempotent baseline seed SQL (config, RBAC users, audit init marker)
-│   └── supabase_schema.sql                     # Authoritative DDL-only schema + 14 indexes + optional audit trigger (`v2.4.0`)
+│   └── supabase_schema.sql                     # Authoritative DDL-only schema (9 tables, 13 indexes + optional audit trigger, `v2.5.0`)
 │
 ├── docs/                                       # Detailed Architecture, SRS, PRD, Setup, Security & Ops Guides (17 files)
 │
@@ -129,7 +128,7 @@
 │   ├── App.tsx                                 # Root SPA shell, Supabase session lifecycle, API loader & tab router
 │   ├── assets/images/                          # Local static imagery (avatar, yarn cones, spinning mill facility)
 │   ├── types/index.ts                          # Shared TypeScript interfaces matching backend JSON contracts
-│   ├── components/                             # 22 UI views, layout chrome, charts & modals
+│   ├── components/                             # 21 UI views, layout chrome, charts & modals
 │   │   ├── ActiveDatasetBar.tsx                # Active batch banner, quick batch switcher & date scope indicator
 │   │   ├── AppFooter.tsx                       # Application footer & branding
 │   │   ├── AuditTrackerView.tsx                # Immutable audit ledger viewer, filters & CSV/JSON export
@@ -143,7 +142,6 @@
 │   │   ├── Header.tsx                          # Top bar: active dataset badge, notification bell, user menu & sign-out
 │   │   ├── LoginPage.tsx                       # Supabase email/password sign-in & password recovery UI
 │   │   ├── MachineComparisonSection.tsx        # Same-stage multi-machine Chart.js benchmarking & metrics table
-│   │   ├── MaintenanceView.tsx                 # Machine downtime logs, MTTR telemetry & maintenance ticket CRUD
 │   │   ├── MultiSelectStageFilter.tsx         # Reusable spinning stage multi-select dropdown
 │   │   ├── NotificationModal.tsx               # Unread alerts feed, acknowledgments, threshold approvals & alert settings
 │   │   ├── PerformanceAnalysisView.tsx         # Shift/stage/yarn-count analytics, Chart.js graphs & production table
@@ -151,14 +149,13 @@
 │   │   ├── PublicLandingView.tsx               # Unauthenticated product showcase & sign-in gateway
 │   │   ├── ReportsView.tsx                     # 10-type report previewer + CSV/XLSX/PDF/Print export workbench
 │   │   ├── RulesConfigView.tsx                 # Global & scoped KPI thresholds editor (Admin) + monitoring & change proposal (Production Manager)
-│   │   └── Sidebar.tsx                         # Persistent 11-module navigation rail with RBAC badge hints
+│   │   └── Sidebar.tsx                         # Persistent 10-module navigation rail with RBAC badge hints
 │   └── utils/                                  # Frontend Client Utilities
 │       ├── api.ts                              # `apiUrl()` & `apiFetch()` attaching live Supabase Bearer JWT tokens
 │       ├── dateRange.ts                        # Client-side date window presets & validation helpers
 │       ├── download.ts                         # Blob download, `sanitizeSpreadsheetValue`, RFC 4180 `escapeCsvCell`
 │       ├── engine.ts                           # Client-side KPI/aggregate & filtering helpers matching backend ratios
 │       ├── machineComparison.ts                # Same-stage machine ranking & outlier helpers
-│       ├── maintenanceConstants.ts             # ISO stoppage reason codes & maintenance categories
 │       ├── spinningConstants.ts                # Canonical 6 stages, 3 shifts, 16 machines & label formatters
 │       └── supabaseClient.ts                   # Singleton `@supabase/supabase-js` client with session persistence
 │
@@ -177,4 +174,3 @@
 - **Model Layer:** `backend/app/models/*.py` (SQLAlchemy ORM table mappings), `backend/app/schemas/*.py` (Pydantic contracts), `database/*.sql`, and `alembic/versions/*.py`.
 - **View Layer:** `frontend/src/App.tsx`, `frontend/src/components/*.tsx`, `frontend/src/types/index.ts`, and `frontend/src/utils/*` communicating over HTTPS JSON + Bearer JWTs.
 - **Controller Layer:** `backend/app/api/*.py` (HTTP route handlers, query/body validation, RBAC guards) paired with `backend/app/services/*.py` (domain workflows, KPI aggregation, validation, persistence orchestration).
-

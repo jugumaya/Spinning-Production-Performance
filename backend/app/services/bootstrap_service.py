@@ -20,16 +20,14 @@ from backend.app.models import (
     DBAuditEvent,
     DBConfigRule,
     DBImportBatch,
-    DBMaintenanceIncident,
     DBProductionRecord,
     DBUser,
 )
 from backend.app.utils.constants import (
     DEFAULT_STAGE_WASTAGE_DICT,
-    INITIAL_MAINTENANCE_INCIDENTS_DATA,
     INITIAL_RAW_BENCHMARK,
 )
-from backend.app.utils.datetime_utils import as_utc_datetime, utc_now
+from backend.app.utils.datetime_utils import utc_now
 
 logger = logging.getLogger("eurobangla.bootstrap")
 
@@ -263,7 +261,7 @@ def ensure_schema_compatibility() -> None:
 def init_database_defaults() -> None:
     """Initialize essential threshold rules, auth accounts, and system metadata.
 
-    Operational production/maintenance/notification sample data is ONLY seeded when
+    Operational production/notification sample data is ONLY seeded when
     `ENABLE_DEMO_SEED=true` so fresh ERP databases remain cleanly empty until upload.
     """
     active_engine = get_active_engine()
@@ -303,30 +301,6 @@ def init_database_defaults() -> None:
             session.add(rule)
 
         if settings.ENABLE_DEMO_SEED:
-            if session.query(DBMaintenanceIncident).count() == 0:
-                for item in INITIAL_MAINTENANCE_INCIDENTS_DATA:
-                    session.add(
-                        DBMaintenanceIncident(
-                            id=item["id"],
-                            machine_id=item["machine_id"],
-                            stage_name=item["stage_name"],
-                            shift_name=item["shift_name"],
-                            log_date=item["log_date"],
-                            duration_mins=int(item["duration_mins"]),
-                            downtime_type=item["downtime_type"],
-                            reason_code=item["reason_code"],
-                            reason_category=item["reason_category"],
-                            description=item["description"],
-                            corrective_action=item.get("corrective_action", ""),
-                            technician_name=item.get("technician_name", "Maintenance Team"),
-                            status=item.get("status", "Resolved"),
-                            production_order_id=item.get("production_order_id", ""),
-                            estimated_output_loss_kg=float(item.get("estimated_output_loss_kg", 0.0)),
-                            created_at=as_utc_datetime(item.get("created_at")) or utc_now(),
-                            resolved_at=as_utc_datetime(item.get("resolved_at")),
-                        )
-                    )
-
             if session.query(DBProductionRecord).count() == 0:
                 existing_batch = session.query(DBImportBatch).filter_by(id="BATCH-INITIAL-01").first()
                 if not existing_batch:

@@ -1,12 +1,12 @@
 -- ============================================================================
 -- EuroBangla IT - Spinning Production Performance Monitoring & Exception Detection
 -- Authoritative Supabase PostgreSQL 15+ Reference DDL Schema
--- Version: 2.4.0 (Aligned 1:1 with backend/app/models/ &
---          alembic/versions/0001_initial_migration.py)
+-- Version: 2.5.0 (Aligned 1:1 with backend/app/models/ &
+--          alembic/versions/0003_drop_maintenance_table.py)
 --
 -- Note: In runtime deployments, schema creation & upgrades are managed via:
 --   alembic upgrade head
--- This SQL reference file matches the exact 10 tables and 14 indexes created
+-- This SQL reference file matches the exact 9 tables and 13 indexes managed
 -- by Alembic, plus an optional database-level audit immutability trigger.
 -- ============================================================================
 
@@ -195,31 +195,7 @@ CREATE TABLE IF NOT EXISTS threshold_approval_requests (
 );
 
 -- ============================================================================
--- 8. MACHINE MAINTENANCE & DOWNTIME INCIDENTS (MTTR ENGINE)
--- ============================================================================
-
-CREATE TABLE IF NOT EXISTS maintenance_incidents (
-    id VARCHAR(100) PRIMARY KEY,
-    machine_id VARCHAR(50) NOT NULL,
-    stage_name VARCHAR(50) NOT NULL,
-    shift_name VARCHAR(50) NOT NULL,
-    log_date VARCHAR(20) NOT NULL,
-    duration_mins INTEGER DEFAULT 0,
-    downtime_type VARCHAR(50) DEFAULT 'unscheduled',
-    reason_code VARCHAR(50) NOT NULL,
-    reason_category VARCHAR(100) NOT NULL,
-    description TEXT NOT NULL,
-    corrective_action TEXT DEFAULT '',
-    technician_name VARCHAR(100) DEFAULT 'TBD',
-    status VARCHAR(50) DEFAULT 'Resolved',
-    production_order_id VARCHAR(50) DEFAULT '',
-    estimated_output_loss_kg DOUBLE PRECISION DEFAULT 0.0,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    resolved_at TIMESTAMPTZ
-);
-
--- ============================================================================
--- 9. IN-APP NOTIFICATIONS & ACKNOWLEDGMENTS
+-- 8. IN-APP NOTIFICATIONS & ACKNOWLEDGMENTS
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS app_notifications (
@@ -240,7 +216,7 @@ CREATE TABLE IF NOT EXISTS app_notifications (
 );
 
 -- ============================================================================
--- 10. SYSTEM AUDIT LOGS (APPEND-ONLY LEDGER)
+-- 9. SYSTEM AUDIT LOGS (APPEND-ONLY LEDGER)
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS system_audit_logs (
@@ -263,7 +239,7 @@ CREATE TABLE IF NOT EXISTS system_audit_logs (
 );
 
 -- ============================================================================
--- 11. ANALYTICAL INDEXES (MATCHING ALEMBIC 0001_initial_migration)
+-- 10. ANALYTICAL INDEXES (13 ACTIVE — MATCHING ALEMBIC HEAD)
 -- ============================================================================
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_supabase_user_id ON users (supabase_user_id);
@@ -278,11 +254,10 @@ CREATE INDEX IF NOT EXISTS idx_exceptions_record ON performance_exceptions (reco
 CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON system_audit_logs (timestamp);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON system_audit_logs (user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_category ON system_audit_logs (category);
-CREATE INDEX IF NOT EXISTS idx_maintenance_machine_date ON maintenance_incidents (machine_id, log_date);
 CREATE INDEX IF NOT EXISTS idx_notifications_read ON app_notifications (read_status, created_at);
 
 -- ============================================================================
--- 12. OPTIONAL DATABASE-LEVEL AUDIT IMMUTABILITY TRIGGER (DEFENSE IN DEPTH)
+-- 11. OPTIONAL DATABASE-LEVEL AUDIT IMMUTABILITY TRIGGER (DEFENSE IN DEPTH)
 -- Note: FastAPI already blocks PUT/PATCH/DELETE on /api/audit-events/{id}
 -- with HTTP 403. Run this optional trigger in Supabase SQL Editor if you also
 -- want PostgreSQL itself to block manual UPDATE/DELETE on system_audit_logs.
@@ -300,4 +275,3 @@ CREATE TRIGGER trg_prevent_mutation_system_audit_logs
 BEFORE UPDATE OR DELETE ON system_audit_logs
 FOR EACH ROW
 EXECUTE FUNCTION prevent_audit_log_mutation();
-

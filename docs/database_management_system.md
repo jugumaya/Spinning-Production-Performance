@@ -3,7 +3,7 @@
 **Project Title:** Spinning Production Performance Monitoring, Analysis and Exception Detection System  
 **Organization:** Euro Bangla IT — Spinning Division  
 **Database Engine:** Supabase PostgreSQL 15+ via SQLAlchemy 2.x + Psycopg 3 (`psycopg[binary]`) + Alembic (`0001_initial_migration`)  
-**Verified Schema Parity:** `10` Tables · `181` Columns · `14` Indexes · `0` SQL DDL Foreign Keys (application-enforced logical references) · PostgreSQL RLS Not Enabled (FastAPI DB-RBAC enforced)  
+**Verified Schema Parity:** `9` Active ORM & DDL Tables (`164` Columns · `13` Indexes in `database/supabase_schema.sql`; unused `maintenance_incidents` removed via Alembic `0003_drop_maintenance_table`) · `0` SQL DDL Foreign Keys (application-enforced logical references) · PostgreSQL RLS Not Enabled (FastAPI DB-RBAC enforced)  
 **Cross-References:** See [model.md](./model.md) for SDLC & system models; see [diagram.md](./diagram.md) for DFDs, UML diagrams, and end-to-end technical workflows.
 
 ---
@@ -11,7 +11,7 @@
 ## 1. Introduction
 
 ### 1.1 Database Management System Overview
-A **Database Management System (DBMS)** provides structured storage, ACID transaction guarantees, concurrency control, indexing, and integrity enforcement over persistent operational data (PostgreSQL Global Development Group, 2024). In Euro Bangla IT's cotton ring spinning platform, the DBMS persists every uploaded ERP production batch, cell-level validation defect, remediated production record, ratio-of-sums KPI value, scoped threshold configuration, detected performance exception, machine maintenance incident, in-app alert, and immutable audit trail event.
+A **Database Management System (DBMS)** provides structured storage, ACID transaction guarantees, concurrency control, indexing, and integrity enforcement over persistent operational data (PostgreSQL Global Development Group, 2024). In Euro Bangla IT's cotton ring spinning platform, the DBMS persists every uploaded ERP production batch, cell-level validation defect, remediated production record, ratio-of-sums KPI value, scoped threshold configuration, detected performance exception, in-app alert, and immutable audit trail event.
 
 ### 1.2 Purpose of Database Management
 The analytical platform operates **independently alongside the factory's existing Spinning ERP** under a strict **Zero-ERP Mutation Guarantee**. It reads finalized shift production exports (`.csv`, `.xls`, `.xlsx`) and stores analytical governance state inside its own dedicated **Supabase PostgreSQL** database so that:
@@ -31,7 +31,7 @@ Verified from `backend/requirements.txt`, `backend/app/database/supabase_client.
 - **ORM & Query Layer:** SQLAlchemy `>=2.0.0,<2.2.0` (`declarative_base`, `SessionLocal`)
 - **Database Driver:** Psycopg 3 (`psycopg[binary]>=3.1.18,<3.4.0`, dialect `postgresql+psycopg://`)
 - **Schema Migration Engine:** Alembic `>=1.13.0,<2.0.0` (single consolidated baseline revision: `0001_initial_migration`, `down_revision = None`)
-- **Reference SQL Scripts:** `database/supabase_schema.sql` (authoritative DDL + 14 indexes + optional audit trigger) and `database/seed_data.sql` (idempotent baseline seeds)
+- **Reference SQL Scripts:** `database/supabase_schema.sql` (authoritative 9-table DDL + 13 indexes + optional audit trigger) and `database/seed_data.sql` (idempotent baseline seeds)
 
 ### 1.5 Supabase and PostgreSQL Overview
 **PostgreSQL** is an enterprise open-source object-relational DBMS supporting full ACID transactions, `TIMESTAMPTZ` timezone-aware timestamps, B-tree indexing, and `PL/pgSQL` procedural triggers. **Supabase** provides managed cloud PostgreSQL hosting, connection pooling (PgBouncer), and an independent **Supabase Auth** JWT identity provider (`/auth/v1`). In this codebase, Supabase Auth handles user sign-in/password recovery, while Supabase PostgreSQL is accessed exclusively by the FastAPI server tier.
@@ -55,7 +55,7 @@ Prior to introducing this web application, spinning production monitoring at Eur
 5. **Manual Spreadsheet Analysis:** Analysts open exported files in Microsoft Excel, manually reconcile inconsistent column headers (`Date` vs. `log_date`, `Machine` vs. `machine_id`), and insert manual formulas (`=Output/Target*100`, `=Input-Output`).
 6. **Production Performance Monitoring:** Management receives static weekly or end-of-day Excel summaries that lack interactive filtering by date range, stage, shift, or machine pair.
 7. **Identification of Data Inconsistencies:** Scale-tare glitches (`output > input`), zero/negative targets (`target <= 0`), malformed dates, and duplicate `(log_date, stage_name, machine_id, shift_name)` rows cause silent `#DIV/0!` errors or inflated yield metrics unless spotted manually row by row.
-8. **Manual Identification of Unusual Production Conditions:** Excessive fiber wastage or sudden machine downtime spikes (`> 45` or `> 75` mins) are noticed hours or days late, with no centralized exception triage status, review notes, or MTTR tracking.
+8. **Manual Identification of Unusual Production Conditions:** Excessive fiber wastage or sudden machine downtime spikes (`> 45` or `> 75` mins) are noticed hours or days late, with no centralized exception triage status, review notes, or historical trend tracking.
 
 ---
 
@@ -78,7 +78,7 @@ flowchart TB
     XLS -. "Pain: Untracked Manual Cell Edits<br/>No Audit Trail or Justification" .-> PROB2["Zero Provenance / Audit Gap"]
     XLS -. "Pain: Delayed Downtime &<br/>Wastage Spotting Across Shifts" .-> PROB3["Late Exception Discovery & Fiber Loss"]
 
-    XLS -->|"Ad-Hoc Email / Printouts"| MGMT["Mill Management<br/>(Delayed Visibility, No MTTR Trend)"]
+    XLS -->|"Ad-Hoc Email / Printouts"| MGMT["Mill Management<br/>(Delayed Visibility, No Downtime Trend)"]
 ```
 *Explanation:* In the AS-IS environment, finalized CSV/Excel exports leave the Spinning ERP and enter fragmented manual Excel analysis. Operators and production managers lack automated Tier-1/Tier-2 validation gates, causing physical anomalies (`output > input`), `#DIV/0!` errors, untracked cell overrides, and delayed downtime/wastage escalations before summaries reach management.
 
@@ -98,7 +98,7 @@ flowchart TB
         VAL --> KPI["3. KPI Calculation<br/>(Safe Ratio-of-Sums Engine)"]
         RULES["4. Threshold Configuration<br/>(Global + Scoped Rules + Approvals)"] --> EXC["5. Exception Detection<br/>(4-Stage Triage + In-App Alerts)"]
         KPI --> EXC
-        KPI --> MACH["6. Machine Analysis & Maintenance<br/>(16 Machines + MTTR)"]
+        KPI --> MACH["6. Machine Comparison & Downtime<br/>(16 Machines + Shift Breakdown)"]
         KPI --> DASH["7. Production Dashboard<br/>(Active Dataset Scope + Filters)"]
         EXC --> REP["8. Reports & Audit Trail<br/>(10 Reports: CSV/XLSX/PDF + Immutable Log)"]
         MACH --> REP
@@ -107,10 +107,10 @@ flowchart TB
 
     EXP -->|"Authorized File Upload"| IMP
     WebApp -. "STRICTLY BLOCKED:<br/>Zero ERP Writeback / Zero Direct DB Sync" .-> ERP
-    PM["Production Manager<br/>(Remediates, Triages, Logs Maintenance, Monitors Rules)"] <-->|"Supabase Auth + RBAC"| WebApp
+    PM["Production Manager<br/>(Remediates, Triages, Monitors Rules, Exports)"] <-->|"Supabase Auth + RBAC"| WebApp
     ADM["Admin<br/>(Configures Rules, Approves Thresholds, Audits, Reviews KPIs)"] <-->|"Supabase Auth + RBAC"| WebApp
 ```
-*Explanation:* In the TO-BE workflow, the Spinning ERP remains completely isolated (zero direct DB integration or writeback). Finalized CSV/Excel exports flow into the web platform's Data Import and Validation Lab gates, feeding verified ratio-of-sums KPIs, scoped threshold checking, 4-stage exception triage, machine MTTR comparisons, live dashboards, and multi-format executive reports for Operators, Production Managers, and Admins.
+*Explanation:* In the TO-BE workflow, the Spinning ERP remains completely isolated (zero direct DB integration or writeback). Finalized CSV/Excel exports flow into the web platform's Data Import and Validation Lab gates, feeding verified ratio-of-sums KPIs, scoped threshold checking, 4-stage exception triage, machine comparisons, live dashboards, and multi-format executive reports for Operators, Production Managers, and Admins.
 
 ---
 
@@ -122,11 +122,11 @@ flowchart TB
 | **Production Analysis** | Static Excel sheets requiring manual pivot tables per stage or date range. | Interactive React + Chart.js analytics across 6 spinning stages, multi-stage filters, date ranges, and active batch switching. |
 | **Data Validation** | Manual spot-checking; invalid rows silently remain inside averages. | Automated **Two-Tier Validation Gate** quarantining missing fields, bad dates, duplicate keys, `target <= 0`, and `output > input` mass-balance violations into `validation_quarantine_log` until resolved and released. |
 | **KPI Calculation** | Cell-by-cell Excel ratios prone to `#DIV/0!`, average-of-averages distortion, and `NaN` propagation. | Authoritative Pandas/NumPy **ratio-of-sums** KPIs (`SUM(output)/SUM(target)`, `(SUM(input)-SUM(output))/SUM(input)`) with safe-zero guards (`No Data Available`). |
-| **Machine-Wise Analysis** | Ad-hoc manual comparisons across tabs; inconsistent machine naming. | Dedicated `MachineComparisonSection` across 16 canonical machines (`BR-01..WN-02`) plus automated downtime reconciliation and MTTR (`maintenance_incidents`). |
+| **Machine-Wise Analysis** | Ad-hoc manual comparisons across tabs; inconsistent machine naming. | Dedicated `MachineComparisonSection` across 16 canonical machines (`BR-01..WN-02`) plus ERP production downtime analysis (`production_records.downtime_mins`). |
 | **Shift-Wise Analysis** | Mixed shift labels (`A`, `Morning`, `Shift-1`) causing lookup mismatches. | Canonical shift normalization (`Shift A`, `Shift B`, `Shift C`) with standardized display labels (`Shift A (Morning Shift)` etc.) and shift breakdown charts. |
 | **Exception Identification** | Late manual inspection after shift end; no severity tiers or review log. | Automated rule evaluation (`PRF-01/02`, `WST-01/02`, `DWN-01/02`), 4-stage exception lifecycle, review notes, and in-app notification counters (`app_notifications`). |
 | **Reporting** | Manual copy-paste into Word/Excel/PDF templates each week. | 10 dynamic report categories previewed and exported directly as CSV, multi-sheet OpenPyXL `.xlsx`, and US Letter landscape `%PDF-1.4` plus browser print. |
-| **Manual Effort** | High repetitive clerical effort cleaning headers, fixing formulas, and emailing tables. | Automated parsing, validation diagnostics, guided Quick-Fix swap (`output <-> input`), one-click clean export, and automated maintenance sync. |
+| **Manual Effort** | High repetitive clerical effort cleaning headers, fixing formulas, and emailing tables. | Automated parsing, validation diagnostics, guided Quick-Fix swap (`output <-> input`), and one-click clean export. |
 | **Data Consistency** | Unlogged overwrites destroy original values; no role boundaries. | Append-only `system_audit_logs` (`HTTP 403` immutability), `original_value` vs `corrected_value` history, mandatory edit/delete justifications, and server-side RBAC. |
 
 ---
@@ -145,7 +145,7 @@ React 19 Browser SPA (frontend/src/utils/api.ts)
                  ├── core/dependencies.py (get_db + DB RBAC check on `users`)
                  └── services/*.py (SQLAlchemy ORM queries & Pandas transforms)
                         └── database/supabase_client.py (Engine + SessionLocal)
-                               └── Supabase PgBouncer / PostgreSQL 15+ (10 Tables)
+                                └── Supabase PgBouncer / PostgreSQL 15+ (9 Active ORM Tables)
 ```
 
 ### 5.3 Frontend and Backend Interaction with the Database
@@ -160,7 +160,7 @@ Verified in `backend/app/core/config.py` and `backend/app/database/supabase_clie
 
 ### 5.5 Query Execution
 - **Active Scope Filtering (`backend/app/utils/dataset_scope.py` & `production_service.py`):** Queries apply `_kpi_eligible_record_filter()` (`is_valid == True`, `is_deleted == False`, belonging to a `validated` batch with `valid_rows > 0` and `invalid_rows == 0`, excluding `BATCH-TEST-*` sandbox batches) scoped by default to the single batch where `is_active_scope == True`.
-- **Selective Indexing:** 14 B-tree indexes accelerate batch scoping (`idx_prod_rec_batch`, `idx_validation_batch`), stage/shift/date aggregations (`idx_prod_rec_stage_shift_date`), validity filtering (`idx_prod_rec_validity`), exception triage (`idx_exceptions_status_sev`), maintenance lookups (`idx_maintenance_machine_date`), and audit timeline queries (`idx_audit_logs_timestamp`).
+- **Selective Indexing:** B-tree indexes in `database/supabase_schema.sql` accelerate batch scoping (`idx_prod_rec_batch`, `idx_validation_batch`), stage/shift/date aggregations (`idx_prod_rec_stage_shift_date`), validity filtering (`idx_prod_rec_validity`), exception triage (`idx_exceptions_status_sev`), and audit timeline queries (`idx_audit_logs_timestamp`).
 
 ### 5.6 Transaction Management
 `SessionLocal` in `supabase_client.py` configures `autocommit=False, autoflush=False`. Route handlers and services perform multi-table mutations atomically within the request session (`db.add(...)`, `db.flush()`, `db.commit()`), issuing `db.rollback()` on integrity or validation failures (for example, `IntegrityError` handling in `dependencies.py` and `validation_workflow_service.py`), and `get_db()` guarantees `db.close()` in `finally:`.
@@ -174,7 +174,7 @@ Verified in `backend/app/core/config.py` and `backend/app/database/supabase_clie
 ## 6. Database Design Models
 
 ### A. Conceptual Database Model
-At the conceptual level, Euro Bangla IT's analytical governance domain revolves around **ten core business concepts**:
+At the conceptual level, Euro Bangla IT's analytical governance domain revolves around **nine core business concepts**:
 1. **User Profile (`users`)** represents plant personnel (`Admin`, `Production Manager`, `Operator`) authorized to inspect or govern production metrics.
 2. **Import Batch (`import_batches`)** represents a single ERP spreadsheet ingestion event, including re-import/correction version lineage.
 3. **Production Record (`production_records`)** represents one machine-shift production observation within an Import Batch.
@@ -182,13 +182,12 @@ At the conceptual level, Euro Bangla IT's analytical governance domain revolves 
 5. **Threshold Rule Profile (`threshold_rules`)** holds factory-wide and scoped performance/wastage/downtime tolerances plus alert settings.
 6. **Threshold Approval Request (`threshold_approval_requests`)** represents a Production Manager's formal justification to adjust a tolerance threshold pending Admin decision.
 7. **Performance Exception (`performance_exceptions`)** captures a rule violation detected on a valid Production Record.
-8. **Maintenance Incident (`maintenance_incidents`)** captures scheduled, preventive, or unscheduled machine stoppages for MTTR analysis.
-9. **In-App Notification (`app_notifications`)** alerts production managers and admins about newly detected critical/warning exceptions or threshold requests.
-10. **System Audit Log (`system_audit_logs`)** forms an append-only ledger recording every user and system action.
+8. **In-App Notification (`app_notifications`)** alerts production managers and admins about newly detected critical/warning exceptions or threshold requests.
+9. **System Audit Log (`system_audit_logs`)** forms an append-only ledger recording every user and system action.
 
 ```mermaid
 flowchart LR
-    Title["Conceptual Database Model — Core Domain Entities & Business Relationships"]
+    Title["Conceptual Database Model — Active Core Domain Entities & Business Relationships"]
     style Title fill:none,stroke:none,font-weight:bold
     U["User Profile"] -->|"uploads"| B["Import Batch"]
     U -->|"submits / reviews"| TAR["Threshold Approval Request"]
@@ -197,12 +196,11 @@ flowchart LR
     B -->|"replaces / supersedes (lineage)"| B
     PR -->|"isolates cell defects in"| VQ["Validation Quarantine Issue"]
     PR -->|"triggers"| EX["Performance Exception"]
-    PR -->|"syncs downtime into"| MI["Maintenance Incident"]
     TR["Threshold Rule Profile"] -->|"governs evaluation of"| EX
     EX -->|"dispatches"| N["In-App Notification"]
     TAR -->|"dispatches"| N
 ```
-*Explanation:* The conceptual model maps the real textile governance lifecycle: authorized Users upload Import Batches containing Production Records, which undergo cell-level Quarantine checks, Threshold-driven Exception detection, Maintenance downtime synchronization, Notification alerting, and immutable Audit logging.
+*Explanation:* The conceptual model maps the real textile governance lifecycle: authorized Users upload Import Batches containing Production Records, which undergo cell-level Quarantine checks, Threshold-driven Exception detection, Notification alerting, and immutable Audit logging.
 
 ---
 
@@ -221,7 +219,6 @@ In the logical model, every entity exposes explicit Primary Keys (`PK`), Unique 
 - **`production_records`** (`PK: id`)
   - `1 : 0..*` with `validation_quarantine_log` via `validation_quarantine_log.record_id -> production_records.id`
   - `1 : 0..*` with `performance_exceptions` via `performance_exceptions.record_id -> production_records.id`
-  - `1 : 0..1` deterministic downtime sync with `maintenance_incidents` (`id = "MAINT-PROD-" + production_records.id` when `downtime_mins > 0`, while manual `MAINT-*` incidents exist independently without a record link)
 - **`threshold_rules`** (`PK: id`, singleton `'default'`)
   - Logically governs evaluation of `production_records` -> `performance_exceptions` and captures approved updates from `threshold_approval_requests`.
 - **`performance_exceptions`** (`PK: id`) and **`threshold_approval_requests`** (`PK: id`)
@@ -230,20 +227,19 @@ In the logical model, every entity exposes explicit Primary Keys (`PK`), Unique 
 ---
 
 ### C. Physical Database Model
-The physical PostgreSQL 15+ schema is defined equivalently in `database/supabase_schema.sql`, `alembic/versions/0001_initial_migration.py`, and `backend/app/models/*.py`:
-- **Tables:** `10` (`users`, `threshold_rules`, `import_batches`, `production_records`, `validation_quarantine_log`, `performance_exceptions`, `threshold_approval_requests`, `maintenance_incidents`, `app_notifications`, `system_audit_logs`)
-- **Total Columns:** `181`
+The physical PostgreSQL 15+ application models are defined in `backend/app/models/*.py` (`8` entity modules / `9` active ORM tables), aligned 1:1 with `database/supabase_schema.sql` (`v2.5.0`) and Alembic head `0003_drop_maintenance_table`:
+- **Active Application ORM & DDL Tables:** `9` (`users`, `threshold_rules`, `import_batches`, `production_records`, `validation_quarantine_log`, `performance_exceptions`, `threshold_approval_requests`, `app_notifications`, `system_audit_logs`) — **164 columns** across `9` tables (unused legacy `maintenance_incidents` removed via `0003_drop_maintenance_table`).
 - **Data Types Used:** `VARCHAR(n)`, `TEXT`, `INTEGER`, `DOUBLE PRECISION`, `BOOLEAN`, `TIMESTAMPTZ`
-- **Indexes:** `14` (`1` unique B-tree index `uq_users_supabase_user_id` + `13` non-unique analytical B-tree indexes)
+- **Indexes:** `13` defined in `database/supabase_schema.sql` (`1` unique B-tree index `uq_users_supabase_user_id` + `12` non-unique analytical B-tree indexes)
 - **Procedural Trigger (Optional Defense-in-Depth in `database/supabase_schema.sql`):** `trg_prevent_mutation_system_audit_logs` executing `prevent_audit_log_mutation()` (`BEFORE UPDATE OR DELETE ON system_audit_logs`).
 
-*(All 10 physical tables, column data types, nullability, defaults, constraints, and indexes are documented completely in **Sections 8 and 10** below.)*
+*(All 9 active physical ORM tables, column data types, nullability, defaults, constraints, and indexes are documented completely in **Sections 8 and 10** below.)*
 
 ---
 
 ## 7. Entity Relationship Diagram (ERD)
 
-The following Crow's Foot ER diagram matches the exact `10` tables and columns in `database/supabase_schema.sql`. Because the schema enforces logical links in FastAPI/SQLAlchemy without SQL DDL `FOREIGN KEY` constraints, logical links are labeled `Logical FK`.
+The following Crow's Foot ER diagram matches the `9` active application ORM tables and columns defined in `backend/app/models/*.py` and `database/supabase_schema.sql`. Because the schema enforces logical links in FastAPI/SQLAlchemy without SQL DDL `FOREIGN KEY` constraints, logical links are labeled `Logical FK`.
 
 ```mermaid
 erDiagram
@@ -347,19 +343,6 @@ erDiagram
         varchar reviewed_by
     }
 
-    maintenance_incidents {
-        varchar id PK
-        varchar machine_id
-        varchar stage_name
-        varchar shift_name
-        varchar log_date
-        integer duration_mins
-        varchar downtime_type
-        varchar reason_code
-        varchar status
-        varchar production_order_id
-    }
-
     app_notifications {
         varchar id PK
         varchar category
@@ -393,13 +376,12 @@ erDiagram
     import_batches ||--o{ system_audit_logs : "referenced_in (related_batch_id)"
     production_records ||--o{ validation_quarantine_log : "flags_cells (record_id)"
     production_records ||--o{ performance_exceptions : "triggers (record_id)"
-    production_records o|--o| maintenance_incidents : "syncs_downtime (MAINT-PROD-{id})"
     threshold_rules ||--o{ performance_exceptions : "evaluates_against"
     threshold_rules ||--o{ threshold_approval_requests : "calibrates"
     performance_exceptions ||--o{ app_notifications : "emits_alert (related_record_id)"
     threshold_approval_requests ||--o{ app_notifications : "emits_request_alert (related_record_id)"
 ```
-*Explanation:* Every Crow's Foot relationship reflects verified SQLAlchemy ORM and service query bindings: users upload batches (`1:N`), submit threshold requests (`1:N`), and generate audit entries (`1:N`); batches contain production rows (`1:N`) and quarantine logs (`1:N`); production rows trigger performance exceptions (`1:N`) and sync downtime incidents (`0..1:0..1` for `MAINT-PROD-*` keys); exceptions and threshold requests emit in-app notifications (`1:N`).
+*Explanation:* Every Crow's Foot relationship reflects verified SQLAlchemy ORM and service query bindings: users upload batches (`1:N`), submit threshold requests (`1:N`), and generate audit entries (`1:N`); batches contain production rows (`1:N`) and quarantine logs (`1:N`); production rows trigger performance exceptions (`1:N`); exceptions and threshold requests emit in-app notifications (`1:N`).
 
 ---
 
@@ -563,26 +545,6 @@ threshold_approval_requests(
     review_notes
 )
 
-maintenance_incidents(
-    id [PK],
-    machine_id,
-    stage_name,
-    shift_name,
-    log_date,
-    duration_mins,
-    downtime_type,
-    reason_code,
-    reason_category,
-    description,
-    corrective_action,
-    technician_name,
-    status,
-    production_order_id,
-    estimated_output_loss_kg,
-    created_at,
-    resolved_at
-)
-
 app_notifications(
     id [PK],
     category,
@@ -624,7 +586,7 @@ system_audit_logs(
 
 ## 9. Database Normalization
 
-Database normalization minimizes data redundancy and prevents insertion, update, and deletion anomalies by decomposing relations using functional dependencies (Codd, 1970; GeeksforGeeks, 2024). Below is an exact normalization walkthrough grounded in Euro Bangla IT's spinning dataset and actual 10-table PostgreSQL design.
+Database normalization minimizes data redundancy and prevents insertion, update, and deletion anomalies by decomposing relations using functional dependencies (Codd, 1970; GeeksforGeeks, 2024). Below is an exact normalization walkthrough grounded in Euro Bangla IT's spinning dataset and active 9-table PostgreSQL ORM design.
 
 ### 9.1 Unnormalized Form (UNF)
 In a raw, unnormalized ERP production + inspection log spreadsheet, a single row or sheet bundles upload metadata, shift metrics, multiple semicolon-separated validation defects, and multiple detected exceptions into repeating multi-valued cells:
@@ -664,17 +626,16 @@ In a raw, unnormalized ERP production + inspection log spreadsheet, a single row
 **Transformation (2NF):**
 - Move batch-level attributes depending only on `import_batch_id` into **`import_batches` (`PK: id`)**.
 - Keep row-level production measurements in **`production_records` (`PK: id`)** linked via `import_batch_id`.
-- Every single table in the physical schema uses a **single-attribute Primary Key (`id`)**, so partial dependency on a composite PK is structurally eliminated across all 10 tables.
+- Every single table in the physical schema uses a **single-attribute Primary Key (`id`)**, so partial dependency on a composite PK is structurally eliminated across all active tables.
 
 ---
 
 ### 9.4 Third Normal Form (3NF)
 **Rule:** Must satisfy 2NF, and no non-key attribute may be **transitively dependent** on the Primary Key (`PK -> NonKey_A -> NonKey_B`).
 
-**Transitive Dependencies Eliminated by the Implemented 10-Table Design:**
+**Transitive Dependencies Eliminated by the Implemented 9-Table Active ORM Design:**
 1. **`import_batches` vs. `users`:** `uploaded_by_id -> username, email, role, department` would create a transitive chain if user account profile details lived inside `import_batches` or `production_records`. Separating **`users`** removes account-profile transitive dependencies.
 2. **`performance_exceptions` vs. `threshold_rules`:** Threshold configuration defaults (`min_target_achievement_warning`, `max_downtime_critical_mins`) depend on `threshold_rules.id`, not on an individual `production_records.id` or `performance_exceptions.id`. Keeping rule configuration in **`threshold_rules`** and rule-change governance in **`threshold_approval_requests`** removes rule-baseline duplication across millions of shift rows.
-3. **`production_records` vs. `maintenance_incidents`:** Repair technician details (`technician_name`, `reason_code`, `reason_category`, `corrective_action`) depend on maintenance ticket `maintenance_incidents.id`, not on production batch rows.
 
 **Honest Physical Note on Denormalized Audit/Snapshot Columns:**
 Tables such as `system_audit_logs` (`user_name`, `user_role`), `import_batches` (`uploaded_by`, `user_role`), and `performance_exceptions` (`machine_id`, `stage_name`, `shift_name`, `threshold_value`) intentionally store point-in-time scalar snapshots alongside logical IDs (`user_id`, `record_id`). In analytical audit ledgers, preserving historical display values prevents retroactive alteration if a user's title or a factory threshold rule changes months later. Likewise, `production_records` persists pre-computed row KPIs (`target_achievement_pct`, `wastage_qty_kg`, `wastage_pct`, `efficiency_pct`) for fast row-level inspection while global/stage/shift KPIs are computed cleanly from base sums (`output_qty_kg`, `input_qty_kg`, `target_qty_kg`) in `kpi_service.py`.
@@ -688,13 +649,13 @@ Tables such as `system_audit_logs` (`user_name`, `user_role`), `import_batches` 
 - **`users`:** Candidate keys are `{id}`, `{supabase_user_id}`, `{username}`, and `{email}`. All functional dependencies have one of these unique superkeys as their determinant, satisfying **BCNF**.
 - **`threshold_rules`:** Single-row configuration entity keyed by `{id}` (`'default'`); `{id}` is the sole determinant of all scalar columns, satisfying **BCNF**.
 - **`validation_quarantine_log`:** Keyed by `{id}`; attributes describe the exact cell anomaly on `(record_id, field_name, error_code)`. Snapshot hints (`production_order_id`, `machine_id`) are retained intentionally for fast triage table filtering without extra joins.
-- **`maintenance_incidents`, `threshold_approval_requests`, `app_notifications`:** All non-trivial dependencies on core relational attributes are determined by their respective Primary Key `id`, satisfying BCNF on relational columns.
+- **`threshold_approval_requests`, `app_notifications`:** All non-trivial dependencies on core relational attributes are determined by their respective Primary Key `id`, satisfying BCNF on relational columns.
 
 ---
 
 ## 10. Data Dictionary
 
-Complete column-level specification verified directly against `database/supabase_schema.sql` (`10` tables, `181` columns).
+Complete column-level specification for the `9` active application ORM & DDL tables (`164` columns across `8` entity modules in `backend/app/models/`), verified 1:1 against `database/supabase_schema.sql`.
 
 ### 10.1 `users` (13 Columns) — `backend/app/models/user.py` (`DBUser`)
 | Column Name | Data Type | Key | Nullable | Default | Description & Relationships |
@@ -858,28 +819,7 @@ Complete column-level specification verified directly against `database/supabase
 | `reviewed_at` | `TIMESTAMPTZ` | — | Yes | `NULL` | UTC review decision timestamp. |
 | `review_notes` | `TEXT` | — | Yes | `NULL` | Reviewer approval or rejection note. |
 
-### 10.8 `maintenance_incidents` (17 Columns) — `backend/app/models/maintenance.py` (`DBMaintenanceIncident`)
-| Column Name | Data Type | Key | Nullable | Default | Description & Relationships |
-| :--- | :--- | :--- | :---: | :--- | :--- |
-| `id` | `VARCHAR(100)` | **PK** | No | — | Ticket ID (`MAINT-PROD-{record.id}` when auto-synced, or `MAINT-...`). |
-| `machine_id` | `VARCHAR(50)` | — | No | — | Machine identifier (indexed `idx_maintenance_machine_date`). |
-| `stage_name` | `VARCHAR(50)` | — | No | — | Spinning stage name. |
-| `shift_name` | `VARCHAR(50)` | — | No | — | Shift identifier. |
-| `log_date` | `VARCHAR(20)` | — | No | — | Stoppage date (`YYYY-MM-DD`). |
-| `duration_mins` | `INTEGER` | — | Yes | `0` | Downtime duration used in MTTR calculations. |
-| `downtime_type` | `VARCHAR(50)` | — | Yes | `'unscheduled'` | Classification: `scheduled` \| `unscheduled` \| `preventive`. |
-| `reason_code` | `VARCHAR(50)` | — | No | — | Standardized downtime reason code. |
-| `reason_category` | `VARCHAR(100)` | — | No | — | Failure category label. |
-| `description` | `TEXT` | — | No | — | Fault/maintenance event description. |
-| `corrective_action` | `TEXT` | — | Yes | `''` | Action taken to restore machine operation. |
-| `technician_name` | `VARCHAR(100)` | — | Yes | `'TBD'` | Assigned technician name. |
-| `status` | `VARCHAR(50)` | — | Yes | `'Resolved'` | Ticket state: `Open` \| `In Progress` \| `Scheduled` \| `Resolved`. |
-| `production_order_id` | `VARCHAR(50)` | — | Yes | `''` | Linked ERP order reference if synced from production. |
-| `estimated_output_loss_kg` | `DOUBLE PRECISION` | — | Yes | `0.0` | Estimated yarn output lost during stoppage. |
-| `created_at` | `TIMESTAMPTZ` | — | No | `NOW()` | UTC ticket creation timestamp. |
-| `resolved_at` | `TIMESTAMPTZ` | — | Yes | `NULL` | UTC ticket resolution timestamp. |
-
-### 10.9 `app_notifications` (14 Columns) — `backend/app/models/notification.py` (`DBAppNotification`)
+### 10.8 `app_notifications` (14 Columns) — `backend/app/models/notification.py` (`DBAppNotification`)
 | Column Name | Data Type | Key | Nullable | Default | Description & Relationships |
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | `id` | `VARCHAR(100)` | **PK** | No | — | Notification ID (`NOTIF-...`). |
@@ -897,7 +837,7 @@ Complete column-level specification verified directly against `database/supabase
 | `acknowledged_by` | `VARCHAR(100)` | — | Yes | `NULL` | Actor who acknowledged the notification. |
 | `metadata_json` | `TEXT` | — | Yes | `'{}'` | JSON structured metadata (`machine_id`, `stage_name`, `shift_name`). |
 
-### 10.10 `system_audit_logs` (16 Columns) — `backend/app/models/audit.py` (`DBAuditEvent`)
+### 10.9 `system_audit_logs` (16 Columns) — `backend/app/models/audit.py` (`DBAuditEvent`)
 | Column Name | Data Type | Key | Nullable | Default | Description & Relationships |
 | :--- | :--- | :--- | :---: | :--- | :--- |
 | `id` | `VARCHAR(100)` | **PK** | No | — | Audit event ID (`AUD-...`). |
@@ -923,8 +863,8 @@ Complete column-level specification verified directly against `database/supabase
 
 | Integrity / Security Dimension | Implemented Status in Codebase & Schema | Recommended Hardening / Future Improvement |
 | :--- | :--- | :--- |
-| **Entity Integrity** | **Implemented:** All 10 tables define non-null `PRIMARY KEY` columns (`id`) in SQLAlchemy models, Alembic migrations, and `database/supabase_schema.sql`. | Keep deterministic unique ID builders (`uuid4`/prefixed keys) to avoid collision under concurrent requests. |
-| **Referential Integrity** | **Implemented at Application Tier (`0` SQL DDL FKs):** `data_import_service.py` cascade-cleans linked `production_records`, `validation_quarantine_log`, `performance_exceptions`, and `MAINT-PROD-*` rows in one transaction when deleting a batch while preserving `system_audit_logs` intact. | If strict database-level orphan prevention is desired later, add deferred `FOREIGN KEY` constraints (`ON DELETE RESTRICT` / `SET NULL`)—excluding `system_audit_logs` so immutability triggers are never violated. |
+| **Entity Integrity** | **Implemented:** All active ORM tables (and all `10` DDL tables) define non-null `PRIMARY KEY` columns (`id`) in SQLAlchemy models, Alembic migrations, and `database/supabase_schema.sql`. | Keep deterministic unique ID builders (`uuid4`/prefixed keys) to avoid collision under concurrent requests. |
+| **Referential Integrity** | **Implemented at Application Tier (`0` SQL DDL FKs):** `data_import_service.py` cascade-cleans linked `production_records`, `validation_quarantine_log`, and `performance_exceptions` rows in one transaction when deleting a batch while preserving `system_audit_logs` intact. | If strict database-level orphan prevention is desired later, add deferred `FOREIGN KEY` constraints (`ON DELETE RESTRICT` / `SET NULL`)—excluding `system_audit_logs` so immutability triggers are never violated. |
 | **Domain Integrity** | **Implemented:** PostgreSQL column types (`DOUBLE PRECISION`, `INTEGER`, `BOOLEAN`, `TIMESTAMPTZ`), Pydantic v2 validators (`backend/app/schemas/`), `chk_users_role_allowed` (`role IN ('admin','production_manager','operator')`), and Tier 1/2 rules in `validation_service.py` (`YYYY-MM-DD`, canonical stages/shifts, `0 <= downtime_mins <= 480`, `output <= input`, `target > 0`). | Add SQL `CHECK` constraints (`downtime_mins BETWEEN 0 AND 480`) via a future Alembic migration for defense-in-depth. |
 | **Unique Constraints** | **Implemented:** `users.id` (PK), `users.username` (`UNIQUE`), `users.email` (`UNIQUE`), and `users.supabase_user_id` (`uq_users_supabase_user_id` unique index). Composite `(log_date, stage_name, machine_id, shift_name)` uniqueness within a batch is enforced by `validation_service.py` when `enforce_unique_shift_machine_stage=true`. | Consider partial unique SQL indexes on active non-deleted rows inside a batch if database-level duplicate blocking is desired. |
 | **Check Constraints** | **Partially Implemented (`users.role`):** Alembic `0001_initial_migration` adds `chk_users_role_allowed` restricting `users.role` to `('admin','production_manager','operator')`; status/severity checks run in Pydantic and `validation_service.py`. | Add PostgreSQL `CHECK` constraints on status/severity enumerations (`status IN (...)`) in a future Alembic revision. |
@@ -937,7 +877,7 @@ Complete column-level specification verified directly against `database/supabase
 
 ## 12. Database Workflow
 
-The diagram below traces only verified database read/write operations executed across FastAPI routers (`backend/app/api/*.py`), services (`backend/app/services/*.py`), and the 10 PostgreSQL tables (`database/supabase_schema.sql`).
+The diagram below traces only verified database read/write operations executed across FastAPI routers (`backend/app/api/*.py`), services (`backend/app/services/*.py`), and the 9 active PostgreSQL ORM tables (`backend/app/models/*.py`).
 
 ```mermaid
 flowchart TD
@@ -958,17 +898,15 @@ flowchart TD
 
     EXC -->|"INSERT / RECALCULATE alerts"| PEX[("performance_exceptions")]
     PEX -->|"INSERT high-severity alerts"| NOTIF[("app_notifications")]
-    PR -->|"Sync downtime_mins > 0<br/>(MAINT-PROD-{id})"| MAINT[("maintenance_incidents")]
 
-    PR -->|"5. Machine Analysis & Reports<br/>(GET /summary, /records, /reports/preview, /export)"| REP["Dashboard Charts &<br/>CSV / XLSX / PDF Exports"]
+    PR -->|"5. Machine Comparison & Reports<br/>(GET /summary, /records, /reports/preview, /export)"| REP["Dashboard Charts &<br/>CSV / XLSX / PDF Exports"]
     PEX --> REP
-    MAINT --> REP
 
     U -.->|"APPEND ONLY"| AUD[("system_audit_logs<br/>(HTTP 403 + Optional Trigger Lock)")]
     EXC -.->|"APPEND ONLY"| AUD
     REP -.->|"Log REPORT_EXPORTED"| AUD
 ```
-*Explanation:* Every stage maps strictly to actual database writes and reads in `data_import_service.py`, `validation_workflow_service.py`, `production_service.py`, `kpi_service.py`, `threshold_service.py`, `exception_service.py`, `maintenance_service.py`, `notification_service.py`, `report_service.py`, and `audit_service.py`. Only rows marked `is_valid=True, is_deleted=False` inside an active `validated` batch feed Dashboard KPIs, Machine Analysis, and Reports, while every operational mutation appends to `system_audit_logs`.
+*Explanation:* Every stage maps strictly to actual database writes and reads in `data_import_service.py`, `validation_workflow_service.py`, `production_service.py`, `kpi_service.py`, `threshold_service.py`, `exception_service.py`, `notification_service.py`, `report_service.py`, and `audit_service.py`. Only rows marked `is_valid=True, is_deleted=False` inside an active `validated` batch feed Dashboard KPIs, Machine Comparison, and Reports, while every operational mutation appends to `system_audit_logs`.
 
 ---
 
@@ -980,7 +918,6 @@ flowchart TD
 | 2 | *PostgreSQL Trigger Behavior & Integrity Reference* | PostgreSQL Global Development Group | https://www.postgresql.org/docs/current/triggers.html | Row-level `BEFORE UPDATE OR DELETE` trigger mechanics (`prevent_audit_log_mutation`) |
 | 3 | *Supabase Official Documentation — Auth, JWTs & Row-Level Security* | Supabase Inc. | https://supabase.com/docs/guides/auth | JWT verification (`auth.uid()`, `sub`), PgBouncer connection pooling, and RLS boundaries |
 | 4 | *SQLAlchemy 2.0 & Psycopg 3 Engine/Session Documentation* | SQLAlchemy Authors | https://docs.sqlalchemy.org/en/20/orm/session_basics.html | Explicit transaction boundaries (`autocommit=False`, `commit`/`rollback`) |
-| 5 | *Alembic Database Migrations Documentation* | SQLAlchemy Authors | https://alembic.sqlalchemy.org/en/latest/ | Consolidated PostgreSQL DDL baseline (`0001_initial_migration`) |
+| 5 | *Alembic Database Migrations Documentation* | SQLAlchemy Authors | https://alembic.sqlalchemy.org/en/latest/ | PostgreSQL DDL migrations (`0001_initial_migration` -> `0002_reconcile_roles` -> `0003_drop_maintenance_table`) |
 | 6 | *A Relational Model of Data for Large Shared Data Banks* / Normalization Principles | E. F. Codd (ACM) / GeeksforGeeks Database Normalization | https://www.geeksforgeeks.org/dbms/normal-forms-in-dbms/ | 1NF, 2NF, 3NF, BCNF functional dependency decomposition |
-| 7 | *Repository DDL & Technical Schema (`database/supabase_schema.sql`, `DATABASE_TECHNICAL_DOCUMENTATION.md`)* | Euro Bangla IT — Spinning Division | [../database/supabase_schema.sql](../database/supabase_schema.sql) | Authoritative 10 tables, 181 columns, 14 indexes, and audit trigger |
-
+| 7 | *Repository DDL & Technical Schema (`database/supabase_schema.sql`, `DATABASE_TECHNICAL_DOCUMENTATION.md`)* | Euro Bangla IT — Spinning Division | [../database/supabase_schema.sql](../database/supabase_schema.sql) | Authoritative PostgreSQL DDL (`9` active application tables, `13` indexes, and audit trigger) |

@@ -254,7 +254,7 @@ def delete_dataset_batch(
     - Request Source: `frontend/src/App.tsx` (`handleDeleteBatch`) from `DataImportView`
     - Parameters: Path `batch_id`
     - Router / Service: `data_import.py:delete_dataset_batch()` -> `data_import_service.delete_dataset_batch()`
-    - Database Interaction: Deletes `import_batches`, `production_records`, `validation_quarantine_log`, `performance_exceptions`, derived `maintenance_incidents`, stored upload file, and appends `BATCH_DELETED` to `system_audit_logs`
+    - Database Interaction: Deletes `import_batches`, `production_records`, `validation_quarantine_log`, `performance_exceptions`, stored upload file, and appends `BATCH_DELETED` to `system_audit_logs`
     - Response: `200 OK` `{ success: true, deleted_batch_id, next_active_batch_id }`
     - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator), `404 Not Found`
     """
@@ -303,7 +303,7 @@ def reset_sample_benchmark(
     - Request Source: Direct admin/demo CLI or `test_api.py`
     - Parameters / Payload: None
     - Router / Service: `data_import.py:reset_sample_benchmark()` -> `data_import_service.reset_sample_benchmark()`
-    - Database Interaction: Restores `BATCH-INITIAL-01` benchmark records and derived exceptions/maintenance
+    - Database Interaction: Restores `BATCH-INITIAL-01` benchmark records and derived exceptions
     - Response: `200 OK` `{ success: true, batch_id: 'BATCH-INITIAL-01' }`
     - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator or demo reset disabled)
     """

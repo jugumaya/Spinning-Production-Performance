@@ -16,7 +16,7 @@ flowchart TB
     end
 
     subgraph Client["Tier 1: Presentation & Client SPA (React 19 + Vite 8 + Tailwind v4)"]
-        UI["11 Workspace Tabs + Public Landing + Login"]
+        UI["10 Workspace Tabs + Public Landing + Login"]
         Charts["Chart.js 4 + react-chartjs-2 Visuals"]
         ClientExp["Client Graph Export (jsPDF / SheetJS xlsx) & Print CSS"]
         SupaClient["@supabase/supabase-js (Session & Refresh Coordinator)"]
@@ -32,7 +32,7 @@ flowchart TB
         AppCore["FastAPI App (backend/app/main.py)\nCORSMiddleware + Lifespan + Exception Handlers"]
         Sec["JWT Verification (core/security.py)\nES256/RS256 JWKS (300s Cache) & HS256"]
         RBAC["DB RBAC Guard (core/dependencies.py)\nadmin / operator / production_manager"]
-        Routers["11 Modular Routers\n(health, auth, dashboard, data_import, validation,\nexception, threshold, maintenance, notification, audit, reports)"]
+        Routers["10 Modular Routers\n(health, auth, dashboard, data_import, validation,\nexception, threshold, notification, audit, reports)"]
         ValSvc["Two-Tier Validation & Workflow\n(services/validation_service.py & validation_workflow_service.py)"]
         KPISvc["Pandas/NumPy Ratio-of-Sums Engine\n(services/kpi_service.py)"]
         RepSvc["CSV / OpenPyXL / Pure-Python PDF Engine\n(services/report_service.py)"]
@@ -41,7 +41,7 @@ flowchart TB
 
     subgraph DB["Tier 3: Supabase PostgreSQL 15+"]
         Pooler["PgBouncer / Session Pooler\n(sslmode=require, prepare_threshold=None)"]
-        PG[("10 Tables + 14 Indexes\n(Alembic 0001_initial_migration)")]
+        PG[("9 Active ORM & DDL Tables\n(13 Indexes · Alembic 0001 -> 0003)")]
     end
 
     ERP -- "Finalized Exports Only (Zero Write-Back)" --> UI
@@ -120,9 +120,9 @@ flowchart TD
     ZeroCheck -- "No" --> Partial["status = 'partially_validated'\nKPI Release Blocked (HTTP 400)"]
     Partial --> Lab
     ZeroCheck -- "Yes" --> Release["POST /api/validation/release-kpi\nstatus = 'validated', is_active_scope = true"]
-    Validated --> Engine["Ratio-of-Sums KPI Engine + Scoped Threshold Scan\n+ sync_maintenance_from_production()"]
+    Validated --> Engine["Ratio-of-Sums KPI Engine + Scoped Threshold Scan"]
     Release --> Engine
-    Engine --> Outputs["Dashboard KPIs · Performance Exceptions · Maintenance MTTR\nIn-App Alerts · CSV / XLSX / PDF Reports · Immutable Audit Log"]
+    Engine --> Outputs["Dashboard KPIs · Performance Exceptions · Downtime Telemetry\nIn-App Alerts · CSV / XLSX / PDF Reports · Immutable Audit Log"]
 ```
 
 ### 3.1 Key Isolation & Consistency Mechanisms
@@ -131,9 +131,7 @@ flowchart TD
    - Queries default to the single batch marked `is_active_scope == True` (and KPI-eligible: `status == "validated"`, `invalid_rows == 0`, `valid_rows > 0`), preventing historical batches from silently merging unless the caller explicitly requests `batch_id=ALL` or a specific `batch_id`, or `batch_id=__NONE__` when cleared.
 2. **QA Sandbox Isolation (`BATCH-TEST-*`):**
    - Sandbox datasets generated via `POST /api/import/test-action` (`ENABLE_QA_IMPORT_TESTS=true`) are filtered out of production queries, cannot be activated (`400`), and cannot be released to KPIs (`400`).
-3. **Cross-Module Maintenance Synchronization (`sync_maintenance_from_production`):**
-   - Clean, non-deleted production rows with `downtime_mins > 0` automatically create or update `maintenance_incidents` records keyed deterministically by `MAINT-PROD-{record.id}`, preserving manual maintenance records (`MAINT-*`) alongside production-derived ones.
-4. **Immutable Audit Ledger (`backend/app/api/audit.py`):**
+3. **Immutable Audit Ledger (`backend/app/api/audit.py`):**
    - Every upload, edit, soft deletion, threshold update, exception status transition, login/logout, notification ack, and report export appends to `system_audit_logs` with server-extracted client IP.
    - `PUT`, `PATCH`, and `DELETE` requests to `/api/audit-events/{id}` unconditionally raise `HTTP 403 AUDIT_IMMUTABILITY_ENFORCED`.
 
@@ -141,7 +139,7 @@ flowchart TD
 
 ## 4. Database Architecture Summary
 
-- **10 Tables · 181 Columns · 14 Indexes** managed by the consolidated Alembic baseline (`0001_initial_migration`) on **Supabase PostgreSQL 15+**.
+- **9 Active ORM Entities** (within the preserved **10-Table · 181-Column · 14-Index** baseline PostgreSQL DDL managed by Alembic `0001_initial_migration` on **Supabase PostgreSQL 15+**).
 - **Zero SQL DDL Foreign Keys:** Logical identifiers (`import_batch_id`, `record_id`, `user_id`, `parent_batch_id`, `related_batch_id`) connect tables at the ORM query and service transaction level without PostgreSQL FK DDL constraints.
 - **No PostgreSQL RLS Policies:** Security and tenancy isolation reside strictly in the FastAPI JWT + DB-RBAC tier; direct anonymous PostgREST table access is not used by the frontend.
 
@@ -165,7 +163,7 @@ The platform provides **two complementary export paths**:
 
 | Capability | Status | Details in Current Codebase |
 | --- | --- | --- |
-| React 19 SPA + Chart.js + Tailwind v4 | **Implemented** | All 11 workspace views, modals, landing & login views active |
+| React 19 SPA + Chart.js + Tailwind v4 | **Implemented** | All 10 workspace views, modals, landing & login views active |
 | Supabase Auth + FastAPI JWKS/HS256 RBAC | **Implemented** | `security.py`, `dependencies.py`, `supabaseClient.ts` |
 | Two-Tier Validation + Validation Lab + KPI Gate | **Implemented** | `validation_service.py`, `validation_workflow_service.py`, `validation.py`, `DataValidationView.tsx` |
 | Ratio-of-Sums KPI & Scoped Rules Engine | **Implemented** | `kpi_service.py`, `threshold.py`, `threshold_service.py`, `Stage||Shift||Machine` keys |

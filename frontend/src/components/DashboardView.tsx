@@ -29,7 +29,6 @@ import type {
   ConfigurableRules,
   ImportBatch,
   KPIAggregates,
-  MaintenanceIncident,
   PerformanceException,
   ProductionRecord,
   SpinningStage,
@@ -65,7 +64,6 @@ interface DashboardViewProps {
   auditEvents?: AuditEvent[];
   notifications?: AppNotification[];
   thresholdApprovalRequests?: ThresholdApprovalRequest[];
-  maintenanceIncidents?: MaintenanceIncident[];
   rules?: ConfigurableRules;
   currentUser?: UserSession;
   activeBatchId?: string | null;
@@ -1032,6 +1030,5 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     </div>
   );
 };
-
 
 

@@ -1,7 +1,7 @@
 # REST API Documentation (`API_DOCUMENTATION.md`)
 
 **Project:** Spinning Production Performance Monitoring, Analysis and Exception Detection System (Euro Bangla IT – Spinning Division)  
-**Server:** Python FastAPI (`backend/app/main.py`) — **11 routers**, **56 endpoint handlers** (**62 HTTP route bindings** including alias methods).  
+**Server:** Python FastAPI (`backend/app/main.py`) — **10 routers**, **52 endpoint handlers** (**57 HTTP route bindings** including alias methods).  
 **Interactive Docs:** `/docs` (Swagger UI) and `/redoc` (ReDoc).
 
 ---
@@ -53,7 +53,7 @@
 | `GET` | `/api/imports/{batch_id}/original-file` | `get_current_user` | Streams untouched uploaded source file with sanitized `Content-Disposition`. |
 | `POST` | `/api/imports/{batch_id}/activate` | `get_current_user` | Switches shared active dataset scope (`is_active_scope=true`) to target batch. |
 | `POST` | `/api/datasets/deactivate` | `get_current_user` | Clears active dataset pointer across batches for clean empty-state dashboards. |
-| `DELETE` | `/api/imports/{batch_id}` | `require_production_manager_or_admin` | Deletes batch, records, quarantine errors, exceptions, derived maintenance logs, and staged file while preserving `system_audit_logs` immutably. |
+| `DELETE` | `/api/imports/{batch_id}` | `require_production_manager_or_admin` | Deletes batch, records, quarantine errors, exceptions, and staged file while preserving `system_audit_logs` immutably. |
 | `GET` | `/api/imports/{batch_id}/staged-data` | `get_current_user` | Reloads staged rows and header diagnostics from disk for pending batches. |
 | `GET` | `/api/imports/{batch_id}` | `get_current_user` | Returns full batch inspection details, active/deleted rows, errors, and batch audit history. |
 | `POST` | `/api/reset-sample` | `require_production_manager_or_admin` | Resets sample benchmark dataset when `ENABLE_DEMO_RESET` is enabled. |
@@ -88,15 +88,7 @@
 | `POST` | `/api/threshold-requests` | `require_production_manager_or_admin` | Submits a pending threshold change proposal (`production_manager` / `admin`) and notifies administrators. |
 | `PATCH` / `PUT` | `/api/threshold-requests/{id}` | `require_admin` | Admin-only approval or rejection of a threshold proposal; approvals update `threshold_rules` and trigger recalculation. |
 
-### 2.8 Machine Maintenance (`backend/app/api/maintenance.py` — prefix `/api/maintenance`)
-| Method | Path | Auth / RBAC | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/maintenance` | `get_current_user` | Lists maintenance incidents, MTTR & downtime summary, and standard reason codes. |
-| `POST` | `/api/maintenance` | `require_production_manager_or_admin` | Creates a maintenance incident and emits an audit event. |
-| `PATCH` / `PUT` | `/api/maintenance/{id}` | `require_production_manager_or_admin` | Updates incident status, corrective action, technician, or duration (`0..1440` mins). |
-| `DELETE` | `/api/maintenance/{id}` | `require_production_manager_or_admin` | Deletes a maintenance incident and records an audit event. |
-
-### 2.9 Notifications (`backend/app/api/notification.py` — prefix `/api/notifications`)
+### 2.8 Notifications (`backend/app/api/notification.py` — prefix `/api/notifications`)
 | Method | Path | Auth / RBAC | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/notifications/settings` | `get_current_user` | Returns persisted alert and sound notification preferences. |
@@ -106,14 +98,14 @@
 | `POST` | `/api/notifications/mark-all-read` | `get_current_user` | Marks all notifications read. |
 | `PATCH` / `PUT` | `/api/notifications/{id}/acknowledge` | `require_production_manager_or_admin` | Acknowledges a critical alert with floor action notes. |
 
-### 2.10 Immutable Audit Trail (`backend/app/api/audit.py` — prefix `/api/audit-events`)
+### 2.9 Immutable Audit Trail (`backend/app/api/audit.py` — prefix `/api/audit-events`)
 | Method | Path | Auth / RBAC | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/audit-events` | `require_audit_reader` | Queries immutable audit events (`category`, `status`, `user_id`, `start_date`, `end_date`). |
 | `POST` | `/api/audit-events` | `get_current_user` | Appends a server-attributed audit entry with extracted client IP. |
 | `DELETE` / `PUT` / `PATCH` | `/api/audit-events/{id}` | `get_current_user` | Always raises HTTP `403 AUDIT_IMMUTABILITY_ENFORCED`. |
 
-### 2.11 Reports & Exports (`backend/app/api/reports.py` — prefix `/api/reports`)
+### 2.10 Reports & Exports (`backend/app/api/reports.py` — prefix `/api/reports`)
 | Method | Path | Auth / RBAC | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/reports/preview/{report_type}` | `get_current_user` (`require_audit_reader` for `audit_tracker`) | Returns filtered preview JSON (`from_date`, `to_date`, `granularity`, `stage_name`/`stage_names`, `shift_name`, `search`, `batch_id`). |

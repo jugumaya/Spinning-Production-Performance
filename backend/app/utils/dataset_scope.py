@@ -1,7 +1,7 @@
 """Active dataset batch-scoping helpers isolating single-batch, combined, and empty selections.
 
 Data-Flow Role:
-- Called across `/api/summary`, `/api/records`, `/api/exceptions`, `/api/maintenance`,
+- Called across `/api/summary`, `/api/records`, `/api/exceptions`,
   `/api/rules`, and `/api/reports/*` so every dashboard chart, KPI, and table reflects the
   user's active batch (`is_active_scope == True`) or explicit `batch_id` selector without
   accidentally mixing sandbox test runs (`BATCH-TEST-*`) or superseded uploads.

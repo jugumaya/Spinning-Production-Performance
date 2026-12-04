@@ -1,9 +1,7 @@
 /**
- * Same-stage machine benchmarking utilities, shift-level KPI aggregations,
- * and maintenance downtime reconciliation helpers.
+ * Same-stage machine benchmarking utilities and shift-level KPI aggregations.
  */
 import {
-  MaintenanceIncident,
   PerformanceException,
   ProductionRecord
 } from '../types/index.ts';
@@ -62,9 +60,8 @@ export interface MachineComparisonMetrics {
   unscheduledDowntime: number | null;
   unclassifiedDowntime: number | null;
   recordDowntimeRaw: number | null;
-  downtimeReconciledFromMaintenance: boolean;
   hasDowntimeBreakdown: boolean;
-  downtimeBreakdownSource: 'records' | 'maintenance' | 'unclassified' | 'none';
+  downtimeBreakdownSource: 'records' | 'unclassified' | 'none';
   runCount: number;
   shiftCount: number;
   achievementPct: number | null;
@@ -177,14 +174,6 @@ export function filterExceptionsByDateRange(
   return exceptions.filter(e => e && isWithinDateRange(e.log_date, dateRange));
 }
 
-export function filterMaintenanceByDateRange(
-  incidents?: MaintenanceIncident[] | null,
-  dateRange?: DateRangeFilter
-): MaintenanceIncident[] | null {
-  if (!Array.isArray(incidents)) return null;
-  return incidents.filter(inc => inc && isWithinDateRange(inc.log_date, dateRange));
-}
-
 export function getAvailableDateBounds(records: ProductionRecord[] = []): {
   minDate: string;
   maxDate: string;
@@ -205,12 +194,11 @@ export function getAvailableDateBounds(records: ProductionRecord[] = []): {
   };
 }
 
-/** Build a stage-sorted deduplicated catalog of machines from records, aggregates, alerts, and maintenance logs. */
+/** Build a stage-sorted deduplicated catalog of machines from records, aggregates, and alerts. */
 export function buildMachineList(
   records: ProductionRecord[] = [],
   machinesData: any[] = [],
   exceptions?: PerformanceException[] | null,
-  maintenanceIncidents?: MaintenanceIncident[] | null,
   options?: { includeCanonical?: boolean }
 ): MachineListItem[] {
   const map = new Map<string, MachineListItem>();
@@ -255,18 +243,6 @@ export function buildMachineList(
         map.set(id, {
           machine_id: id,
           stage_name: (ex.stage_name || '').trim() || 'Unknown Stage'
-        });
-      }
-    });
-  }
-
-  if (Array.isArray(maintenanceIncidents)) {
-    maintenanceIncidents.forEach(inc => {
-      const id = (inc?.machine_id || '').trim();
-      if (!isInvalidMachineId(id) && !map.has(id)) {
-        map.set(id, {
-          machine_id: id,
-          stage_name: (inc.stage_name || '').trim() || 'Unknown Stage'
         });
       }
     });
@@ -344,14 +320,13 @@ function createEmptyShiftMetrics(): Record<CanonicalShiftName, ShiftMetricBreakd
 }
 
 /**
- * Aggregate production KPIs, shift breakdowns, active exceptions, and reconciled
- * scheduled/unscheduled/unclassified downtime totals for a single machine.
+ * Aggregate production KPIs, shift breakdowns, active exceptions, and production
+ * downtime totals for a single machine.
  */
 export function computeMachineMetrics(
   machineId: string,
   records: ProductionRecord[] = [],
   exceptions?: PerformanceException[] | null,
-  maintenanceIncidents?: MaintenanceIncident[] | null,
   machineList: MachineListItem[] = [],
   options?: ComputeMachineMetricsOptions
 ): MachineComparisonMetrics {
@@ -378,7 +353,6 @@ export function computeMachineMetrics(
       unscheduledDowntime: null,
       unclassifiedDowntime: null,
       recordDowntimeRaw: null,
-      downtimeReconciledFromMaintenance: false,
       hasDowntimeBreakdown: false,
       downtimeBreakdownSource: 'none',
       runCount: 0,
@@ -542,21 +516,15 @@ export function computeMachineMetrics(
     }
   });
 
-  // Downtime Reconciliation:
+  // Production Downtime Aggregation:
   // Total Downtime === Scheduled Downtime + Unscheduled Downtime + Unclassified Downtime
-  const filteredIncidents = filterMaintenanceByDateRange(maintenanceIncidents, dateRange);
-  const machineIncidents = (filteredIncidents || []).filter(
-    inc => inc.machine_id === machineId && (!stageName || !inc.stage_name || inc.stage_name === stageName)
-  );
-
   const recordDowntimeRaw = hasAnyDowntime ? Math.round(downtimeSum) : null;
   let scheduledDowntime: number | null = null;
   let unscheduledDowntime: number | null = null;
   let unclassifiedDowntime: number | null = null;
   let downtime: number | null = null;
   let hasDowntimeBreakdown = false;
-  let downtimeBreakdownSource: 'records' | 'maintenance' | 'unclassified' | 'none' = 'none';
-  let downtimeReconciledFromMaintenance = false;
+  let downtimeBreakdownSource: 'records' | 'unclassified' | 'none' = 'none';
 
   if (hasRecordDowntimeBreakdown) {
     hasDowntimeBreakdown = true;
@@ -565,27 +533,6 @@ export function computeMachineMetrics(
     unscheduledDowntime = Math.round(recordUnscheduledSum);
     const classifiedSum = scheduledDowntime + unscheduledDowntime;
     const baseTotal = recordDowntimeRaw ?? 0;
-    const reconciledTotal = Math.max(baseTotal, classifiedSum);
-    unclassifiedDowntime = reconciledTotal - classifiedSum;
-    downtime = scheduledDowntime + unscheduledDowntime + unclassifiedDowntime;
-  } else if (machineIncidents.length > 0) {
-    hasDowntimeBreakdown = true;
-    downtimeBreakdownSource = 'maintenance';
-    scheduledDowntime = Math.round(
-      machineIncidents
-        .filter(inc => inc.downtime_type === 'scheduled')
-        .reduce((sum, inc) => sum + Math.max(0, parseNumericValue(inc.duration_mins) ?? 0), 0)
-    );
-    unscheduledDowntime = Math.round(
-      machineIncidents
-        .filter(inc => inc.downtime_type === 'unscheduled')
-        .reduce((sum, inc) => sum + Math.max(0, parseNumericValue(inc.duration_mins) ?? 0), 0)
-    );
-    const classifiedSum = scheduledDowntime + unscheduledDowntime;
-    const baseTotal = recordDowntimeRaw ?? 0;
-    if (classifiedSum > baseTotal) {
-      downtimeReconciledFromMaintenance = true;
-    }
     const reconciledTotal = Math.max(baseTotal, classifiedSum);
     unclassifiedDowntime = reconciledTotal - classifiedSum;
     downtime = scheduledDowntime + unscheduledDowntime + unclassifiedDowntime;
@@ -627,7 +574,6 @@ export function computeMachineMetrics(
     unscheduledDowntime,
     unclassifiedDowntime,
     recordDowntimeRaw,
-    downtimeReconciledFromMaintenance,
     hasDowntimeBreakdown,
     downtimeBreakdownSource,
     runCount,

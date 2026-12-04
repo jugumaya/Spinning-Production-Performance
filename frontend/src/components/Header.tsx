@@ -69,7 +69,6 @@ export const Header: React.FC<HeaderProps> = ({
                 {activeTab === 'rules' && 'Threshold Configuration'}
                 {activeTab === 'exceptions' && 'Exception Detection'}
                 {activeTab === 'comparison' && 'Machine Analysis'}
-                {activeTab === 'maintenance' && 'Maintenance Analysis'}
                 {activeTab === 'reports' && 'Reports & Export'}
                 {(activeTab === 'audit' || activeTab === 'security' || activeTab === 'notifications') && 'Audit Tracker & Activity Log'}
               </span>

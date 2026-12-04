@@ -391,4 +391,3 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Non-destructive downgrade: preserve production roles, columns, and indexes on existing data."""
     pass
-

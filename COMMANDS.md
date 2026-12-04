@@ -178,34 +178,34 @@ pip check
 
 > **DATABASE SAFETY WARNING:** Always verify `host` and `database` before running `alembic upgrade head`. Never run destructive commands (`alembic downgrade base`, `DROP SCHEMA`, `DROP TABLE`) on a shared or production Supabase database.
 
-1. **Inspect current migrations (`0001_initial_migration` -> `0002_reconcile_roles`)** **[SAFE / READ-ONLY]**:
+1. **Inspect current migrations (`0001_initial_migration` -> `0002_reconcile_roles` -> `0003_drop_maintenance_table`)** **[SAFE / READ-ONLY]**:
    ```powershell
    Get-ChildItem .\alembic\versions\*.py -Name
    alembic current
    alembic history --verbose
    ```
-   Expected chain: `0001_initial_migration` (`down_revision = None`) -> `0002_reconcile_roles (head)`.
+   Expected chain: `0001_initial_migration` (`down_revision = None`) -> `0002_reconcile_roles` -> `0003_drop_maintenance_table (head)`.
 
 2. **Preview generated SQL offline (optional)** **[SAFE / READ-ONLY]**:
    ```powershell
    alembic upgrade head --sql
    ```
 
-3. **Fresh database: apply baseline and reconciliation migrations to Supabase PostgreSQL** **[MODIFIES DATABASE]**:
+3. **Fresh database: apply baseline, reconciliation, and cleanup migrations to Supabase PostgreSQL** **[MODIFIES DATABASE]**:
    ```powershell
    alembic upgrade head
    alembic current
    ```
-   Expect `0002_reconcile_roles (head)`.
+   Expect `0003_drop_maintenance_table (head)`.
 
 4. **Existing already-initialized database transitioning from legacy revisions (e.g., `0004_notification_settings`)** **[RECONCILES `alembic_version` & UPGRADES SAFELY]**:
-   First verify all 10 tables exist in PostgreSQL (`information_schema.tables`), then stamp **only** the consolidated baseline (do **not** blindly stamp `head`) and run `alembic upgrade head` so `0002_reconcile_roles` verifies/applies `0005_production_manager_role` roles, constraints, defaults, and indexes without dropping tables or data:
+   First verify the baseline tables exist in PostgreSQL (`information_schema.tables`), then stamp **only** the consolidated baseline (do **not** blindly stamp `head`) and run `alembic upgrade head` so `0002_reconcile_roles` verifies/applies `0005_production_manager_role` roles, constraints, defaults, and indexes, and `0003_drop_maintenance_table` drops only the unused `maintenance_incidents` table without altering production data:
    ```powershell
    alembic stamp 0001_initial_migration
    alembic upgrade head
    alembic current
    ```
-   Expect `0002_reconcile_roles (head)` with all production records, user accounts, and configurations preserved.
+   Expect `0003_drop_maintenance_table (head)` with all production records, user accounts, and configurations preserved.
 
 ---
 
@@ -289,7 +289,7 @@ Open `http://localhost:3000`. React communicates directly with FastAPI via `VITE
 3. **Full Import -> Quarantine -> Release Flow**:
    - Upload CSV/XLS/XLSX in **Data Import** (`/api/upload-file/stage` -> `/api/upload`).
    - Open **Validation Lab**, apply **Fix**, **Edit**, or soft **Delete** with mandatory justification, run **Revalidate**, and click **Release to KPI Engine** (`/api/validation/release-kpi`).
-   - Verify KPIs, multi-stage filtering, all 16 plant machines, maintenance CRUD, and **Reports & Export** previews/downloads (`PDF`, `.xlsx`, `CSV`).
+   - Verify KPIs, multi-stage filtering, all 16 plant machines, production downtime metrics, and **Reports & Export** previews/downloads (`PDF`, `.xlsx`, `CSV`).
 
 ---
 
@@ -321,4 +321,3 @@ if (Test-Path .\.env) { Select-String -Path .\.env -Pattern "service_role" }
 | `401 Invalid token` | `SUPABASE_URL` or clock mismatch | Match `SUPABASE_URL` to your Supabase project (`https://<ref>.supabase.co`) and confirm `SUPABASE_JWT_AUDIENCE="authenticated"`. |
 | `422` upload rejection | Missing one of 8 mandatory ERP columns | Match required headers from **Data Import -> Download Template** (`/api/import/template`). |
 | Port `8000` or `3000` in use | Lingering server process | `Get-NetTCPConnection -LocalPort 8000,3000 -State Listen` -> `Stop-Process -Id <PID> -Force`. |
-

@@ -4,7 +4,6 @@ from backend.app.models.audit import DBAuditEvent
 from backend.app.models.base import Base, FlexibleUTCDateTime
 from backend.app.models.batch import DBImportBatch, DBValidationError
 from backend.app.models.exception import DBPerformanceException
-from backend.app.models.maintenance import DBMaintenanceIncident
 from backend.app.models.notification import DBAppNotification
 from backend.app.models.production import DBProductionRecord
 from backend.app.models.threshold import DBConfigRule, DBThresholdApprovalRequest
@@ -20,7 +19,6 @@ __all__ = [
     "DBPerformanceException",
     "DBConfigRule",
     "DBThresholdApprovalRequest",
-    "DBMaintenanceIncident",
     "DBAppNotification",
     "DBAuditEvent",
 ]

@@ -30,7 +30,7 @@ APPROVED_ROLES = {"admin", "operator", "production_manager"}
 # Role authorized for full application administration, threshold configuration, and approvals.
 ADMIN_ROLES = {"admin"}
 
-# Roles allowed to manage production performance, exceptions, validations, maintenance, reports, and audit reads.
+# Roles allowed to manage production performance, exceptions, validations, reports, and audit reads.
 PRIVILEGED_ROLES = {"admin", "production_manager"}
 
 

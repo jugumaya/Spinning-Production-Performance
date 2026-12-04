@@ -47,7 +47,6 @@ from backend.app.services.production_service import (
     _trunc_opt_str,
     _trunc_str,
     get_current_rules,
-    sync_maintenance_from_production,
 )
 from backend.app.services.validation_service import (
     build_composite_key,
@@ -178,8 +177,6 @@ def edit_production_record(
         actor_id=edited_by_id,
         user_role=user_role,
     )
-    if not is_sandbox_rec:
-        sync_maintenance_from_production(db)
 
     now_utc = utc_now()
     validation_result_label = "Valid" if rec.is_valid else "Invalid (Errors Remaining)"
@@ -343,8 +340,6 @@ def soft_delete_record_by_index(
         actor_id=actor_id,
         user_role=actor_role,
     )
-    if not is_sandbox_rec:
-        sync_maintenance_from_production(db)
 
     audit = DBAuditEvent(
         id=f"AUD-{uuid.uuid4().hex[:8].upper()}",
@@ -458,8 +453,6 @@ def revalidate_batch_records(
         actor_id=edited_by_id,
         user_role=user_role,
     )
-    if not is_sandbox_batch:
-        sync_maintenance_from_production(db)
 
     scoped_records = [r for r in all_records if (not batch_id or r.import_batch_id == batch_id)]
     post_err_keys = set()
@@ -773,7 +766,6 @@ def release_batch_to_kpi(
         actor_id=released_by_id,
         user_role=user_role,
     )
-    sync_maintenance_from_production(db)
 
     audit = DBAuditEvent(
         id=f"AUD-{uuid.uuid4().hex[:8].upper()}",

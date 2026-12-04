@@ -83,7 +83,7 @@ Because no automated browser/UI test framework (Vitest/Playwright/Cypress) is cu
 1. **Unauthenticated Boot:** Open `http://localhost:3000` -> confirm `PublicLandingView` renders; click **Access System Portal** -> `LoginPage`.
 2. **Remember Me Toggle:** Uncheck **Remember Me**, log in, close browser tab/window (or clear `sessionStorage`), reopen `http://localhost:3000` -> `shouldClearEphemeralSessionOnBoot()` clears the ephemeral session and prompts for sign-in.
 3. **Password Recovery Flow:** Click **Forgot password?**, submit email -> Supabase recovery email -> follow redirect URL (`?type=recovery` or `#type=recovery`) -> verify password update form completes.
-4. **Role UI Boundaries:** Log in as **Operator** -> confirm **Audit Trail**, **Security & RBAC**, **Threshold Config**, and governance mutations in **Validation Lab / Exception Tracker / Maintenance** are hidden/locked; confirm **Production Manager** sees Validation Lab, Exceptions, Maintenance, Reports, Audit Trail, and read-only Threshold monitoring + change requests (`HTTP 403` on `PUT /api/rules`); confirm **Admin** sees all administrative rule/approval controls.
+4. **Role UI Boundaries:** Log in as **Operator** -> confirm **Audit Trail**, **Security & RBAC**, **Threshold Config**, and governance mutations in **Validation Lab / Exception Tracker** are hidden/locked; confirm **Production Manager** sees Validation Lab, Exceptions, Reports, Audit Trail, and read-only Threshold monitoring + change requests (`HTTP 403` on `PUT /api/rules`); confirm **Admin** sees all administrative rule/approval controls.
 
 ### 2.2 Import -> Quarantine -> KPI Release Verification
 1. Upload `public/EuroBangla_Validation_Test_Sample.csv` in **Data Import**.
@@ -95,12 +95,11 @@ Because no automated browser/UI test framework (Vitest/Playwright/Cypress) is cu
    - **Revalidate** -> **Release to KPI Engine** (`/api/validation/release-kpi`).
    - Confirm KPIs update immediately on **Dashboard**, **KPI Calculation & Analysis**, and **Machine Comparison**.
 
-### 2.3 Thresholds, Exceptions, Maintenance & Exports
+### 2.3 Thresholds, Exceptions & Exports
 1. In **Threshold Rules**, adjust a stage/shift/machine scope, save, and verify exception counters update automatically.
 2. As **Production Manager**, submit a **Threshold Approval Request** (`POST /api/threshold-requests`) -> check **NotificationModal** -> review/approve exclusively as **Admin** (`PATCH /api/threshold-requests/{id}`).
 3. Transition an exception in **Exception Tracker** (`New Alert -> Under Investigation -> Action Taken -> Resolved`), confirm review note persistence, and test bulk status update.
-4. In **Maintenance**, confirm auto-synced `MAINT-PROD-*` rows match production records with `downtime_mins > 0`, then create, edit, and delete a manual incident (`MAINT-*`).
-5. In **Reports & Export**, test dynamic preview (`production`, `wastage_analysis`, `audit_tracker`, etc.) and download **PDF**, **XLSX**, and **CSV** files, plus browser `Ctrl+P` / **Print** (`@media print` in `frontend/src/index.css` using browser printer settings).
+4. In **Reports & Export**, test dynamic preview (`production`, `wastage_analysis`, `downtime`, `audit_tracker`, etc.) and download **PDF**, **XLSX**, and **CSV** files, plus browser `Ctrl+P` / **Print** (`@media print` in `frontend/src/index.css` using browser printer settings).
 6. In **Audit Tracker**, inspect all logged actions, client IPs, and confirm read-only immutability.
 
 ---

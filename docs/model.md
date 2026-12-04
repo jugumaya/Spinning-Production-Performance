@@ -15,9 +15,9 @@ The **Spinning Production Performance Monitoring, Analysis and Exception Detecti
 From the verified codebase (`backend/app/` and `frontend/src/`), the platform automates:
 - **Two-Step ERP Ingestion (`POST /api/upload-file/stage` -> `POST /api/upload`)** with untouched raw file archival (`database/uploads/`), Replace/Append dataset modes, and isolated QA Sandbox testing (`BATCH-TEST-*`).
 - **Two-Tier Data Validation & Validation Lab** combining Tier 1 structural/type validation with Tier 2 physical mass-balance checks (`output_qty_kg <= input_qty_kg`) and composite key uniqueness, isolating defective rows into `validation_quarantine_log` for guided Quick Fix, inline Edit, Soft Deletion, batch Revalidation, and KPI Release (`POST /api/validation/release-kpi`).
-- **Safe-Math Ratio-of-Sums KPI Engine (`backend/app/services/kpi_service.py`)** calculating Target Achievement %, Net Fiber Wastage (kg), Fiber Wastage %, Spinning Yield %, and Mean Time To Repair (MTTR) guarded against zero denominators.
+- **Safe-Math Ratio-of-Sums KPI Engine (`backend/app/services/kpi_service.py`)** calculating Target Achievement %, Net Fiber Wastage (kg), Fiber Wastage %, and Spinning Yield % guarded against zero denominators.
 - **Scoped Threshold Configuration & Approval Governance (`threshold_rules`, `threshold_approval_requests`)** supporting plant-wide and `Stage||Shift||Machine` scoped limits.
-- **Rule-Based Exception Detection (`performance_exceptions`)**, **Maintenance MTTR Tracking (`maintenance_incidents`)**, **In-App Notifications (`app_notifications`)**, **Append-Only Audit Logging (`system_audit_logs`)**, and **10 Dynamic Report Categories** exported as CSV, multi-sheet XLSX, and `%PDF-1.4` PDF.
+- **Rule-Based Exception Detection (`performance_exceptions`)**, **In-App Notifications (`app_notifications`)**, **Append-Only Audit Logging (`system_audit_logs`)**, and **10 Dynamic Report Categories** exported as CSV, multi-sheet XLSX, and `%PDF-1.4` PDF.
 
 ### 1.2 Project Objectives
 1. Enforce non-invasive **Zero-ERP Mutation** by consuming read-only ERP CSV/Excel exports without opening write connections to transactional ERP databases.
@@ -33,8 +33,8 @@ Software engineering methodologies define how requirements are elicited, modeled
 ### 1.4 Project Development Lifecycle
 Across the repository artifacts (`docs/PROJECT_PROPOSAL.md`, `alembic/versions/0001_initial_migration.py`, `backend/tests/test_api.py`, `PROJECT_CODE_AUDIT.md`, and `CODE_CLEANUP_CHANGELOG.md`), the system spans seven core lifecycle activities:
 1. **Domain & Requirements Analysis:** Textile spinning process mapping, Zero-ERP boundary definition, and IEEE 29148 requirements specification (`docs/SRS.md`, `docs/PRD.md`).
-2. **Database & API Design:** 10-table PostgreSQL schema (`database/supabase_schema.sql`), consolidated Alembic baseline migration (`0001_initial_migration`), and REST contract specification (`API_DOCUMENTATION.md`).
-3. **Incremental Implementation:** Layer-based FastAPI backend (`11` routers, `14` domain services, `9` ORM model files, `7` schema modules) and React 19 + TypeScript SPA (`App.tsx` + `22` components).
+2. **Database & API Design:** PostgreSQL schema (`database/supabase_schema.sql`, with 9 active application ORM & DDL tables), Alembic migrations (`0001_initial_migration` -> `0002_reconcile_roles` -> `0003_drop_maintenance_table`), and REST contract specification (`API_DOCUMENTATION.md`).
+3. **Incremental Implementation:** Layer-based FastAPI backend (`10` routers, `13` domain services, `8` ORM entity files / `9` active models, `7` schema modules) and React 19 + TypeScript SPA (`App.tsx` + `21` components).
 4. **Verification & Security Hardening:** Automated PostgreSQL integration tests (`17` tests in `backend/tests/test_api.py`), TypeScript strict checks (`tsc --noEmit`), Vite bundling, and JWT/RBAC hardening.
 5. **Refactoring & Code Cleanup:** Decoupling monolithic backend handlers into layer-based modules and synchronizing code with technical documentation (`CLEANUP_CHANGELOG.md`, `PROJECT_CODE_AUDIT.md`).
 6. **Deployment Blueprinting:** Environment standardization (`.env.example`, `vercel.json`, `render.yaml`, `docs/DEPLOYMENT_GUIDE.md`).
@@ -82,7 +82,7 @@ Low as the sole delivery model—while the **database invariants** and **Zero-ER
 flowchart TD
     Title["Waterfall Model — Linear Sequential SDLC"]
     style Title fill:none,stroke:none,font-weight:bold
-    P1["1. Requirements Analysis<br/>(SRS, Zero-ERP Scope, KPI Formulas)"] --> P2["2. System & DB Design<br/>(10-Table Schema, REST Contracts)"]
+    P1["1. Requirements Analysis<br/>(SRS, Zero-ERP Scope, KPI Formulas)"] --> P2["2. System & DB Design<br/>(9-Table Schema, REST Contracts)"]
     P2 --> P3["3. Implementation<br/>(FastAPI Routers/Services + React Views)"]
     P3 --> P4["4. Verification & Testing<br/>(pytest Integration Suite + Type Check)"]
     P4 --> P5["5. Deployment<br/>(Supabase + Render + Vercel)"]
@@ -105,7 +105,7 @@ Cross-functional teams slice functionality into vertical user stories (e.g., "Qu
 
 #### Advantages
 - Rapid feedback from production managers on KPI cards, shift labels, and report formats.
-- Early delivery of usable modules (Dashboard & Import working before Maintenance or Reports).
+- Early delivery of usable modules (Dashboard & Import working before Validation or Reports).
 - Embraces changing factory requirements (e.g., adding `Stage||Shift||Machine` scoped rules).
 
 #### Disadvantages
@@ -144,7 +144,7 @@ The **Iterative Model** builds an initial working core of the entire system earl
 1. Initial Scope & Baseline Architecture -> 2. Iteration Planning -> 3. Design & Build Refinement -> 4. Evaluation & Verification -> 5. Repeat Until Acceptance Criteria Are Met.
 
 #### Working Procedure
-Developers establish a complete end-to-end skeleton (e.g., Auth -> Import -> PostgreSQL -> Dashboard), then revisit existing subsystems across cycles—for instance, replacing legacy single-file routing with 11 layer-based FastAPI routers and consolidating schema/auth/role governance into `0001_initial_migration`.
+Developers establish a complete end-to-end skeleton (e.g., Auth -> Import -> PostgreSQL -> Dashboard), then revisit existing subsystems across cycles—for instance, replacing legacy single-file routing with 10 layer-based FastAPI routers and consolidating schema/auth/role governance into `0001_initial_migration`.
 
 #### Advantages
 - Architectural risks (like Supabase PgBouncer `prepare_threshold=None` or JWKS key verification) are resolved early.
@@ -170,7 +170,7 @@ flowchart LR
     I1 --> E1["Evaluate & Test<br/>(Edge Cases & Math)"]
     E1 --> I2["Iteration 2: Governance & Auth<br/>(0001_initial_migration + RBAC + Audit)"]
     I2 --> E2["Evaluate & Harden<br/>(JWT / Validation Lab)"]
-    E2 --> I3["Iteration 3: Modular Refactor & QA<br/>(11 Routers / 14 Services / 17 Pytest)"]
+    E2 --> I3["Iteration 3: Modular Refactor & QA<br/>(10 Routers / 13 Services / 17 Pytest)"]
     I3 --> Final["Production-Ready Release"]
 ```
 *Explanation:* Rather than abandoning prior code, each iteration revisits and strengthens the running system across schema fidelity, security boundaries, and modular code quality.
@@ -183,10 +183,10 @@ flowchart LR
 The **Incremental Model** decomposes the complete system into independent functional increments (modules) that are designed, implemented, tested, and delivered sequentially until the full feature set is operational.
 
 #### Main Phases
-1. System Requirements & Partitioning -> 2. Increment 1 (Core Ingestion & Dashboard) -> 3. Increment 2 (Validation & KPIs) -> 4. Increment 3 (Thresholds & Exceptions) -> 5. Increment N (Maintenance, Audit & Reports).
+1. System Requirements & Partitioning -> 2. Increment 1 (Core Ingestion & Dashboard) -> 3. Increment 2 (Validation & KPIs) -> 4. Increment 3 (Thresholds & Exceptions) -> 5. Increment N (Machine Comparison, Audit & Reports).
 
 #### Working Procedure
-Following an upfront architectural blueprint, each operational module—corresponding directly to the platform's 11 workspace tabs—is built cleanly on top of the shared database and auth core, integrated, and tested independently.
+Following an upfront architectural blueprint, each operational module—corresponding directly to the platform's 10 workspace tabs—is built cleanly on top of the shared database and auth core, integrated, and tested independently.
 
 #### Advantages
 - Delivers measurable business value early (Data Import & Dashboard usable before full Reporting suite).
@@ -198,20 +198,20 @@ Following an upfront architectural blueprint, each operational module—correspo
 - Shared components (`App.tsx`) can grow monolithic if incremental additions are not periodically modularized.
 
 #### Suitable Use Cases
-Multi-module enterprise web applications with distinct functional tabs (Import, Validation, KPIs, Thresholds, Exceptions, Maintenance, Reports).
+Multi-module enterprise web applications with distinct functional tabs (Import, Validation, KPIs, Thresholds, Exceptions, Machine Comparison, Reports).
 
 #### Relevance to This Project
-**Very High.** `docs/PROJECT_PROPOSAL.md` explicitly structures delivery into sequential weekly module increments (Week 2: Auth & Import -> Week 3: Validation Lab -> Week 4: KPIs -> Week 5: Thresholds & Exceptions -> Week 6: Maintenance, Audit & Reports -> Week 7: Integration Testing & Docs).
+**Very High.** `docs/PROJECT_PROPOSAL.md` explicitly structures delivery into sequential weekly module increments (Week 2: Auth & Import -> Week 3: Validation Lab -> Week 4: KPIs -> Week 5: Thresholds & Exceptions -> Week 6: Machine Comparison, Audit & Reports -> Week 7: Integration Testing & Docs).
 
 #### Graphical Diagram: Incremental Model
 ```mermaid
 flowchart TD
     Title["Incremental Model — Module-by-Module Delivery"]
     style Title fill:none,stroke:none,font-weight:bold
-    Arch["Core Architecture & 10-Table Schema"] --> Inc1["Increment 1: Auth, Landing & ERP Import"]
+    Arch["Core Architecture & PostgreSQL Schema"] --> Inc1["Increment 1: Auth, Landing & ERP Import"]
     Inc1 --> Inc2["Increment 2: Two-Tier Validation Lab & KPIs"]
     Inc2 --> Inc3["Increment 3: Threshold Rules & Exception Triage"]
-    Inc3 --> Inc4["Increment 4: Machine Analysis, Maintenance MTTR, Audit & Reports"]
+    Inc3 --> Inc4["Increment 4: Machine Comparison, Production Downtime, Audit & Reports"]
     Inc4 --> Full["Complete Integrated Spinning Governance Platform"]
 ```
 *Explanation:* Each increment delivers a complete vertical capability (UI + FastAPI router + service + DB operations) added cumulatively to the shared platform core.
@@ -294,7 +294,7 @@ flowchart TB
     style Title fill:none,stroke:none,font-weight:bold
     REQ["Requirements (SRS.md: FR-001..FR-020)"] -. "Verified by" .-> UAT["Acceptance Testing (Manual QA Checklist)"]
     ARCH["System Architecture (3-Tier + Zero-ERP)"] -. "Verified by" .-> SYS["System E2E API Flows (test_api.py E2E)"]
-    MOD["Module & DB Design (10 Tables + 14 Services)"] -. "Verified by" .-> INT["Integration & RBAC Tests (17 PostgreSQL Tests)"]
+    MOD["Module & DB Design (9 Active ORM Entities + 13 Services)"] -. "Verified by" .-> INT["Integration & RBAC Tests (17 PostgreSQL Tests)"]
     REQ --> ARCH --> MOD --> CODE["Implementation<br/>(FastAPI + React + Alembic)"]
     CODE --> INT --> SYS --> UAT
 ```
@@ -364,14 +364,14 @@ Teams accelerate construction by assembling proven off-the-shelf ecosystems—he
 Time-constrained web applications, internal enterprise governance dashboards, and 1–3 developer full-stack projects.
 
 #### Relevance to This Project
-**High at Tooling Level.** Building a full 11-tab governance platform within a 7-week academic/industry window relied directly on RAD-style high-productivity tooling (FastAPI auto-OpenAPI, Supabase Auth, Tailwind CSS, Chart.js), followed by disciplined architectural refactoring.
+**High at Tooling Level.** Building a full 10-tab governance platform within a 7-week academic/industry window relied directly on RAD-style high-productivity tooling (FastAPI auto-OpenAPI, Supabase Auth, Tailwind CSS, Chart.js), followed by disciplined architectural refactoring.
 
 #### Graphical Diagram: RAD Model
 ```mermaid
 flowchart LR
     Title["Rapid Application Development (RAD) Model"]
     style Title fill:none,stroke:none,font-weight:bold
-    RP["1. Requirements Planning<br/>(Scope & ERP Contract)"] --> UD["2. User Design<br/>(11 Workspace Views + KPI Spec)"]
+    RP["1. Requirements Planning<br/>(Scope & ERP Contract)"] --> UD["2. User Design<br/>(10 Workspace Views + KPI Spec)"]
     UD --> RC["3. Rapid Construction<br/>(React + Tailwind + FastAPI + Supabase Reuse)"]
     RC -->|"Quick UI/API Feedback"| UD
     RC --> CU["4. Cutover & Verification<br/>(Alembic + pytest + Build Checks)"]
@@ -400,15 +400,15 @@ flowchart LR
 ### 4.1 Critical Distinction: Verified Repository Process vs. Recommended Model
 To uphold strict factual accuracy:
 - **What is objectively verifiable from the repository:**
-  1. `docs/PROJECT_PROPOSAL.md` documents a **7-week incremental Work Breakdown Structure** moving module-by-module (Requirements/Schema -> Auth/Import -> Validation -> KPIs -> Thresholds/Exceptions -> Maintenance/Audit/Reports -> Integration Testing & Docs).
-  2. `alembic/versions/0001_initial_migration.py` (consolidated baseline encompassing initial schema, Supabase Auth mapping, scoped threshold rules, persisted notification settings, and Production Manager RBAC normalization) and `PROJECT_CODE_AUDIT.md` / `CODE_CLEANUP_CHANGELOG.md` show **multi-pass iterative refinement** (decoupling `backend/app/` into 11 routers + 14 services and fixing edge-case bugs).
+  1. `docs/PROJECT_PROPOSAL.md` documents a **7-week incremental Work Breakdown Structure** moving module-by-module (Requirements/Schema -> Auth/Import -> Validation -> KPIs -> Thresholds/Exceptions -> Machine Comparison/Audit/Reports -> Integration Testing & Docs).
+  2. `alembic/versions/0001_initial_migration.py` (consolidated baseline encompassing initial schema, Supabase Auth mapping, scoped threshold rules, persisted notification settings, and Production Manager RBAC normalization) and `PROJECT_CODE_AUDIT.md` / `CODE_CLEANUP_CHANGELOG.md` show **multi-pass iterative refinement** (decoupling `backend/app/` into 10 routers + 13 services and fixing edge-case bugs).
   3. Formal requirement and test traceability artifacts (`docs/SRS.md`, `backend/tests/test_api.py`, `DATABASE_TECHNICAL_DOCUMENTATION.md`) reflect **structured verification discipline**.
   4. **No Scrum/Agile project-management telemetry** (such as sprint backlogs, story points, burndown charts, or daily standup logs) exists in the repository; therefore, this documentation does **not** falsely claim that formal Scrum was executed.
 
 ### 4.2 Recommended Model: Hybrid Iterative–Incremental Model (with V-Model Verification Gates)
 For ongoing evolution and future phases of this project at **Euro Bangla IT — Spinning Division**, the most appropriate methodology is a **Hybrid Iterative–Incremental Model reinforced by V-Model verification gates**:
 
-1. **Incremental Module Delivery (Vertical Slices):** Each textile governance capability (Data Import, Validation Lab, KPI Engine, Scoped Rules, Exceptions, Maintenance MTTR, Reporting) is scoped, built, and stabilized as a distinct vertical increment across React + FastAPI + PostgreSQL.
+1. **Incremental Module Delivery (Vertical Slices):** Each textile governance capability (Data Import, Validation Lab, KPI Engine, Scoped Rules, Exceptions, Machine Comparison, Reporting) is scoped, built, and stabilized as a distinct vertical increment across React + FastAPI + PostgreSQL.
 2. **Iterative Technical & Schema Refinement:** Cross-cutting concerns (such as Alembic schema migrations, RBAC hardening, audit immutability, and frontend controller hook extraction proposed in `MVC.md`) evolve across clean iterative cycles without breaking existing modules.
 3. **V-Model Verification Gates on Core Invariants:** Non-negotiable engineering boundaries—Zero-ERP Mutation, Two-Tier physical mass-balance math, safe-division KPIs, DB-backed RBAC, and immutable audit logs—must pass deterministic automated gates (`pytest backend/tests/test_api.py`, `tsc --noEmit`, `vite build`) before an increment is accepted.
 
@@ -438,9 +438,9 @@ In addition to process models (SDLC), comprehensive software engineering require
 | System Model Type | Purpose in Software Engineering | Representation in This Project | Cross-Reference |
 | :--- | :--- | :--- | :--- |
 | **Functional Model** | Captures user-visible capabilities, actors, inputs, transformations, and outputs without exposing internal code syntax. | 3 actor roles (`Admin`, `Production Manager`, `Operator`), external read-only `Spinning ERP`, `Use Case` boundaries, and `Level 0 / Level 1 / Level 2 DFDs` covering Import -> Quarantine -> KPI -> Exception -> Report pipelines. | [diagram.md — Section B](./diagram.md#section-b-system-analysis-diagrams) |
-| **Structural Model** | Defines static software modules, classes, interfaces, package dependencies, and runtime deployment nodes. | `10` SQLAlchemy ORM classes (`backend/app/models/`), `13` Pydantic v2 schemas (`schemas/`), `11` FastAPI routers (`api/`), `14` domain services (`services/`), `22` React components + `App.tsx`, and deployment topology (Browser -> Vercel -> Render -> Supabase). | [diagram.md — Section C](./diagram.md#section-c-uml-structural-diagrams) & [Section E](./diagram.md#section-e-system-architecture-diagrams) |
+| **Structural Model** | Defines static software modules, classes, interfaces, package dependencies, and runtime deployment nodes. | `9` active SQLAlchemy ORM classes (`8` entity modules in `backend/app/models/`), `13` Pydantic v2 schemas (`schemas/`), `10` FastAPI routers (`api/`), `13` domain services (`services/`), `21` React components + `App.tsx`, and deployment topology (Browser -> Vercel -> Render -> Supabase). | [diagram.md — Section C](./diagram.md#section-c-uml-structural-diagrams) & [Section E](./diagram.md#section-e-system-architecture-diagrams) |
 | **Behavioral Model** | Illustrates dynamic runtime execution, chronological message passing, control flows, and entity state lifecycles. | Sequence diagrams (`Login`, `ERP Import`, `Validation Edit`, `Report Export`), Activity diagrams, and State Machine diagrams for `import_batches.status`, `performance_exceptions.status`, and `threshold_approval_requests.status`. | [diagram.md — Section D](./diagram.md#section-d-uml-behavioral-diagrams) |
-| **Data Model** | Formalizes conceptual entities, logical keys/cardinalities, physical PostgreSQL DDL, normalization proofs, and column constraints. | 10-table / 181-column / 14-index PostgreSQL schema (`users`, `threshold_rules`, `import_batches`, `production_records`, `validation_quarantine_log`, `performance_exceptions`, `threshold_approval_requests`, `maintenance_incidents`, `app_notifications`, `system_audit_logs`). | [database_management_system.md — Sections 6–10](./database_management_system.md#6-database-design-models) |
+| **Data Model** | Formalizes conceptual entities, logical keys/cardinalities, physical PostgreSQL DDL, normalization proofs, and column constraints. | `9` active application ORM tables (`users`, `threshold_rules`, `import_batches`, `production_records`, `validation_quarantine_log`, `performance_exceptions`, `threshold_approval_requests`, `app_notifications`, `system_audit_logs`) within the non-destructively preserved `10`-table / `181`-column / `14`-index PostgreSQL DDL. | [database_management_system.md — Sections 6–10](./database_management_system.md#6-database-design-models) |
 | **Process Model** | Maps business & manufacturing operational workflows before and after system introduction plus SDLC steps. | AS-IS manual spreadsheet workflow vs. TO-BE automated governance workflow (Rich Pictures) and 6 application-specific pipeline workflows (`Import`, `Validation`, `KPI`, `Exception Detection`, `Exception Management`, `Reporting`). | [database_management_system.md — Section 3](./database_management_system.md#3-rich-picture-diagrams) & [diagram.md — Section F](./diagram.md#section-f-application-specific-workflow-diagrams) |
 | **Architectural Model** | Establishes tier boundaries, security trust zones, protocol contracts, and dependency rules across deployment units. | 3-Tier decoupled web architecture (`React SPA` -> `FastAPI REST API + JWT/RBAC` -> `Supabase PostgreSQL via PgBouncer`) with strict unidirectional backend layer flow (`API -> Services -> Models -> DB`). | [diagram.md — Section E](./diagram.md#section-e-system-architecture-diagrams) & [ARCHITECTURE.md](./ARCHITECTURE.md) |
 | **Testing Model** | Connects functional/non-functional specifications to deterministic verification artifacts and coverage boundaries. | Ephemeral per-test PostgreSQL schema isolation (`test_eb_<uuid>`), 17 FastAPI `TestClient` integration tests (`backend/tests/test_api.py`), `tsc --noEmit`, `vite build`, and manual UI QA checklist (`TESTING_DOCUMENTATION.md`). | [TESTING_DOCUMENTATION.md](./TESTING_DOCUMENTATION.md) |
@@ -460,8 +460,8 @@ The seven process diagrams in **Section 2** (`Waterfall`, `Agile Development Cyc
 flowchart LR
     Title["Project Software Development Lifecycle (SDLC) — End-to-End Instantiation"]
     style Title fill:none,stroke:none,font-weight:bold
-    S1["1. Planning & Domain Analysis<br/>(6 Spinning Stages, Zero-ERP Rule,<br/>7-Week WBS, PRD/SRS)"] --> S2["2. System & Database Design<br/>(3-Tier Spec, 10 PostgreSQL Tables,<br/>Alembic 0001_initial_migration, REST DTOs)"]
-    S2 --> S3["3. Modular Implementation<br/>(11 FastAPI Routers, 14 Services,<br/>React 19 + Tailwind + Chart.js)"]
+    S1["1. Planning & Domain Analysis<br/>(6 Spinning Stages, Zero-ERP Rule,<br/>7-Week WBS, PRD/SRS)"] --> S2["2. System & Database Design<br/>(3-Tier Spec, PostgreSQL Schema,<br/>Alembic 0001_initial_migration, REST DTOs)"]
+    S2 --> S3["3. Modular Implementation<br/>(10 FastAPI Routers, 13 Services,<br/>React 19 + Tailwind + Chart.js)"]
     S3 --> S4["4. Verification & Hardening<br/>(17 PostgreSQL pytest Cases,<br/>tsc --noEmit, Vite Build, Code Audit)"]
     S4 --> S5["5. Deployment & Provisioning<br/>(Supabase Auth/DB, Render API,<br/>Vercel SPA, alembic upgrade head)"]
     S5 --> S6["6. Governance & Evolution<br/>(Immutable Audit Trail, Scoped Rules,<br/>Frontend MVC Hook Roadmap)"]
@@ -483,4 +483,3 @@ flowchart LR
 | 6 | *Iterative and Incremental Development: A Brief History* | Craig Larman & Victor R. Basili (IEEE Computer, 2003) | https://ieeexplore.ieee.org/document/1204375 | Foundations of iterative and incremental engineering |
 | 7 | *Project Proposal (`PROJECT_PROPOSAL.md`)* | Jugumaya Saha Disha / Euro Bangla IT | [./PROJECT_PROPOSAL.md](./PROJECT_PROPOSAL.md) | 7-week capstone WBS, risk matrix, and spinning domain objectives |
 | 8 | *Software Requirements Specification (`SRS.md`) & Testing (`TESTING_DOCUMENTATION.md`)* | Euro Bangla IT — Spinning Division | [./SRS.md](./SRS.md) | Verified `FR-001..FR-020` requirements and `backend/tests/test_api.py` traceability |
-

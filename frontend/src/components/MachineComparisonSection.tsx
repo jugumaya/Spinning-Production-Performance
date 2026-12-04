@@ -1,12 +1,12 @@
 /**
- * Machine Analysis view providing side-by-side same-stage machine benchmarking, shift-level
- * performance variance tables, and downtime reconciliation with maintenance records.
+ * Machine Analysis view providing side-by-side same-stage machine benchmarking and
+ * shift-level performance variance tables.
  */
 import React, { useMemo, useState } from 'react';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, type ChartOptions, type ChartData } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { AlertTriangle, ArrowUpDown, Info, RotateCcw, X } from 'lucide-react';
-import type { ProductionRecord, PerformanceException, MaintenanceIncident } from '../types/index.ts';
+import type { ProductionRecord, PerformanceException } from '../types/index.ts';
 import { SPINNING_STAGES } from '../utils/spinningConstants.ts';
 import { DateRangeFilter, useSharedDateRange } from './DateRangeFilter.tsx';
 import { MultiSelectStageFilter } from './MultiSelectStageFilter.tsx';
@@ -20,7 +20,6 @@ interface MachineComparisonSectionProps {
   machinesData?: any[];
   exceptions?: PerformanceException[] | null;
   exceptionsAvailable?: boolean;
-  maintenanceIncidents?: MaintenanceIncident[] | null;
   activeBatchId?: string | null;
   onNavigateTab?: (tab: string) => void;
   onClose?: () => void;
@@ -37,7 +36,6 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
   machinesData = [],
   exceptions,
   exceptionsAvailable,
-  maintenanceIncidents,
   activeBatchId,
   onNavigateTab,
   onClose
@@ -55,13 +53,13 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
     if (!startDate && !endDate) return undefined;
     return { startDate: startDate || undefined, endDate: endDate || undefined };
   }, [startDate, endDate]);
-  // Merge machines seen in validated records, exceptions, maintenance logs, and canonical stage rosters.
+  // Merge machines seen in validated records, exceptions, and canonical stage rosters.
   const allMachineList = useMemo(
     () =>
-      buildMachineList(records, machinesData, exceptions, maintenanceIncidents, {
+      buildMachineList(records, machinesData, exceptions, {
         includeCanonical: activeBatchId !== null
       }),
-    [records, machinesData, exceptions, maintenanceIncidents, activeBatchId]
+    [records, machinesData, exceptions, activeBatchId]
   );
   const availableStages = useMemo(() => {
     const ordered: string[] = [...SPINNING_STAGES];
@@ -105,12 +103,11 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
         machine.machine_id,
         filteredValidRecords,
         exceptions,
-        maintenanceIncidents,
         machineList,
         metricsOptions
       ))
       .sort((a, b) => a.machineId.localeCompare(b.machineId)),
-    [machineList, filteredValidRecords, exceptions, maintenanceIncidents, metricsOptions]
+    [machineList, filteredValidRecords, exceptions, metricsOptions]
   );
 
   // Toggles ranking direction on repeat clicks, or defaults lower-is-better metrics (wastage/downtime/exceptions) to ascending.

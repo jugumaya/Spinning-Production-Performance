@@ -11,7 +11,7 @@
 1. [Executive Summary & Tech Stack Verification](#1-executive-summary--tech-stack-verification)
 2. [Frontend Architecture Overview](#2-frontend-architecture-overview)
 3. [Actual Frontend Folder Structure & File Inventory](#3-actual-frontend-folder-structure--file-inventory)
-4. [Website Page-by-Page Analysis (All 12 Views)](#4-website-page-by-page-analysis-all-12-views)
+4. [Website Page-by-Page Analysis (All 11 Views)](#4-website-page-by-page-analysis-all-11-views)
    - [4.1 Public Landing Page (`PublicLandingView`)](#41-public-landing-page-publiclandingview)
    - [4.2 Login & Password Recovery Page (`LoginPage`)](#42-login--password-recovery-page-loginpage)
    - [4.3 Executive Dashboard (`DashboardView` + `ProductionPerformanceTrends`)](#43-executive-dashboard-dashboardview--productionperformancetrends)
@@ -21,9 +21,8 @@
    - [4.7 Exception & Threshold Rules Configuration (`RulesConfigView`)](#47-exception--threshold-rules-configuration-rulesconfigview)
    - [4.8 Exception Detection & Workflow Tracker (`ExceptionTrackerView` + `ExceptionDetailModal`)](#48-exception-detection--workflow-tracker-exceptiontrackerview--exceptiondetailmodal)
    - [4.9 Machine Comparison & Shift Analytics (`MachineComparisonSection`)](#49-machine-comparison--shift-analytics-machinecomparisonsection)
-   - [4.10 Maintenance & Downtime Analysis (`MaintenanceView`)](#410-maintenance--downtime-analysis-maintenanceview)
-   - [4.11 Audit Tracker, Alerts & Operational Lineage (`AuditTrackerView` + `NotificationModal`)](#411-audit-tracker-alerts--operational-lineage-audittrackerview--notificationmodal)
-   - [4.12 Executive Reports & Export Center (`ReportsView`)](#412-executive-reports--export-center-reportsview)
+   - [4.10 Audit Tracker, Alerts & Operational Lineage (`AuditTrackerView` + `NotificationModal`)](#410-audit-tracker-alerts--operational-lineage-audittrackerview--notificationmodal)
+   - [4.11 Executive Reports & Export Center (`ReportsView`)](#411-executive-reports--export-center-reportsview)
 5. [Component Reference](#5-component-reference)
 6. [API Integration & Authentication Layer](#6-api-integration--authentication-layer)
 7. [Frontend Data Flow (End-to-End Workflows)](#7-frontend-data-flow-end-to-end-workflows)
@@ -44,13 +43,13 @@ A direct inspection of `package.json`, `vite.config.ts`, `tsconfig.json`, and `f
 
 | Dimension | Common Assumption | Verified Codebase Reality | Source Evidence |
 | :--- | :--- | :--- | :--- |
-| **Language** | Plain JavaScript (`.js`/`.jsx`) | **TypeScript** (`.ts`/`.tsx`) with `627` lines of domain interfaces in `types/index.ts` (though `tsconfig.json` permits `.js` and does not enable `strict: true`). | `tsconfig.json`, `frontend/src/types/index.ts` |
-| **Routing** | `react-router-dom` | **No `react-router-dom` installed.** Routing is controlled by React state (`currentView` and `activeTab`) in `App.tsx`, initialized from `window.location.search` query params (`?view=`, `?tab=`, `?exceptionId=`). | `package.json`, `frontend/src/App.tsx:222-246` |
-| **HTTP Client** | Axios | **No Axios installed.** All HTTP requests use a native `fetch()` wrapper (`apiFetch`) in `api.ts`, except file staging in `DataImportView.tsx` which uses native `XMLHttpRequest` for upload progress events. | `frontend/src/utils/api.ts`, `DataImportView.tsx:298` |
-| **Dev API Proxy** | Vite `server.proxy` `/api` | **No `server.proxy` in `vite.config.ts`.** The browser calls FastAPI directly via `VITE_API_BASE_URL` (defaulting to `http://127.0.0.1:8000` in `DEV`), relying on FastAPI CORS middleware. | `vite.config.ts`, `frontend/src/utils/api.ts:10-12` |
-| **State Store** | Redux / Zustand / Context | **Centralized `App.tsx` React state + props drilling**, plus one module-level `useSyncExternalStore` store in `DateRangeFilter.tsx` for shared date filtering. | `frontend/src/App.tsx`, `DateRangeFilter.tsx:41-61` |
+| **Language** | Plain JavaScript (`.js`/`.jsx`) | **TypeScript** (`.ts`/`.tsx`) with `570` lines of domain interfaces in `types/index.ts` (though `tsconfig.json` permits `.js` and does not enable `strict: true`). | `tsconfig.json`, `frontend/src/types/index.ts` |
+| **Routing** | `react-router-dom` | **No `react-router-dom` installed.** Routing is controlled by React state (`currentView` and `activeTab`) in `App.tsx`, initialized from `window.location.search` query params (`?view=`, `?tab=`, `?exceptionId=`). | `package.json`, `frontend/src/App.tsx` |
+| **HTTP Client** | Axios | **No Axios installed.** All HTTP requests use a native `fetch()` wrapper (`apiFetch`) in `api.ts`, except file staging in `DataImportView.tsx` which uses native `XMLHttpRequest` for upload progress events. | `frontend/src/utils/api.ts`, `DataImportView.tsx` |
+| **Dev API Proxy** | Vite `server.proxy` `/api` | **No `server.proxy` in `vite.config.ts`.** The browser calls FastAPI directly via `VITE_API_BASE_URL` (defaulting to `http://127.0.0.1:8000` in `DEV`), relying on FastAPI CORS middleware. | `vite.config.ts`, `frontend/src/utils/api.ts` |
+| **State Store** | Redux / Zustand / Context | **Centralized `App.tsx` React state + props drilling**, plus one module-level `useSyncExternalStore` store in `DateRangeFilter.tsx` for shared date filtering. | `frontend/src/App.tsx`, `DateRangeFilter.tsx` |
 | **UI Framework** | Tailwind CSS v3 + config JS | **Tailwind CSS v4 (`@tailwindcss/vite` v4.3.3)** using CSS-first `@import "tailwindcss";` and `@layer components` custom `.eb-*` classes (no `tailwind.config.js`). | `package.json`, `frontend/src/index.css` |
-| **Page Count** | 11 named views | **12 distinct views/workspaces** in `VALID_TABS` plus public/auth views: `MaintenanceView.tsx` (`tab=maintenance`) is a full first-class module in the sidebar, alongside legacy alias redirects (`traceability`/`notifications` -> `audit`). | `frontend/src/App.tsx:100-112`, `Sidebar.tsx` |
+| **Page Count** | Fixed route list | **11 distinct UI views** (`PublicLandingView`, `LoginPage`, and 9 authenticated workspace views backing `10` canonical tabs in `VALID_TABS`, where `audit` and `security` share `AuditTrackerView`), alongside legacy alias redirects (`traceability`/`notifications` -> `audit`). | `frontend/src/App.tsx`, `Sidebar.tsx` |
 | **Frontend Tests** | Jest / Vitest suite | **No frontend test runner or test files exist.** Only `npm run lint` (`tsc --noEmit`) is configured in `package.json`. | `package.json:6-10` |
 
 ### Core Verified Tech Stack
@@ -62,17 +61,17 @@ A direct inspection of `package.json`, `vite.config.ts`, `tsconfig.json`, and `f
 * **Charts:** `chart.js` `^4.6.1`, `react-chartjs-2` `^5.3.1`
 * **Client-Side Document Generation:** `xlsx` `^0.18.5` (client-side Excel fallbacks/downloads), `jspdf` `^4.2.1` + `jspdf-autotable` `^5.0.9` (PDF generation in `ProductionPerformanceTrends`)
 * **Icons:** `lucide-react` `^0.546.0`
-* **Total Frontend Source Volume:** `28,743` lines across `33` source/style files under `frontend/src/`
+* **Total Frontend Source Volume:** `26,765` lines across `32` TypeScript/TSX/CSS source files under `frontend/src/`
 
 ---
 
 ## 2. Frontend Architecture Overview
 
-The frontend acts as a stateful orchestration shell (`App.tsx`) wrapped around 12 workspace views, 2 modals (`ExceptionDetailModal`, `NotificationModal`), and persistent chrome (`Header`, `Sidebar`, `ActiveDatasetBar`, `AppFooter`).
+The frontend acts as a stateful orchestration shell (`App.tsx`) wrapped around 10 canonical workspace tabs (9 view components), 2 public/auth views, 2 modals (`ExceptionDetailModal`, `NotificationModal`), and persistent chrome (`Header`, `Sidebar`, `ActiveDatasetBar`, `AppFooter`).
 
 ```mermaid
 graph TB
-    Entry["index.html + main.tsx"] --> App["App.tsx (Central Orchestrator: 1,701L)"]
+    Entry["index.html + main.tsx"] --> App["App.tsx (Central Orchestrator: 1,484L)"]
     
     subgraph Auth_Views["Unauthenticated / Auth Entry Views"]
         Landing["PublicLandingView.tsx (?view=landing)"]
@@ -81,7 +80,7 @@ graph TB
 
     subgraph App_Chrome["Authenticated Shell Chrome"]
         Header["Header.tsx (Top Bar, Bell, User Menu)"]
-        Sidebar["Sidebar.tsx (6-Group Navigation & Role Badge)"]
+        Sidebar["Sidebar.tsx (Navigation & Role Badge)"]
         DatasetBar["ActiveDatasetBar.tsx (Active Batch Banner & Switcher)"]
         Footer["AppFooter.tsx"]
     end
@@ -94,7 +93,6 @@ graph TB
         Rules["RulesConfigView.tsx"]
         Ex["ExceptionTrackerView.tsx"]
         Comp["MachineComparisonSection.tsx"]
-        Maint["MaintenanceView.tsx"]
         Audit["AuditTrackerView.tsx"]
         Rep["ReportsView.tsx"]
     end
@@ -131,15 +129,15 @@ graph TB
 
 Instead of URL path routing (`react-router-dom`), `App.tsx` maintains a two-layer state machine:
 1. **`currentView`**: `'landing' | 'login' | 'app'`
-2. **`activeTab`**: `'dashboard' | 'import' | 'validation' | 'analysis' | 'rules' | 'exceptions' | 'comparison' | 'maintenance' | 'reports' | 'audit' | 'security'`
+2. **`activeTab`**: `'dashboard' | 'import' | 'validation' | 'analysis' | 'rules' | 'exceptions' | 'comparison' | 'reports' | 'audit' | 'security'`
 
-On initial mount (`App.tsx:221-246`, `475-626`), the app inspects `window.location.search` and `window.location.hash`:
+On initial mount, the app inspects `window.location.search` and `window.location.hash`:
 * `?view=landing|login|app` sets the initial screen mode.
 * `?tab=<tabName>` pre-selects a workspace tab (normalizing legacy aliases `traceability` and `notifications` -> `audit`, and unknown values -> `dashboard`).
-* `?exceptionId=<id>` queues `pendingDeepLinkExceptionId`, which auto-opens `ExceptionDetailModal` once `exceptions` finishes hydrating from FastAPI (`App.tsx:664-674`).
+* `?exceptionId=<id>` queues `pendingDeepLinkExceptionId`, which auto-opens `ExceptionDetailModal` once `exceptions` finishes hydrating from FastAPI.
 * `type=recovery` in URL search or hash triggers Supabase `PASSWORD_RECOVERY` mode inside `LoginPage.tsx`.
 
-> **Architectural Limitation:** Clicking navigation links inside `Sidebar`, `Header`, or cross-view buttons calls `handleSelectTab(tab)` (`App.tsx:644-652`) and updates React state, **without calling `window.history.pushState`**. Consequently, browser Back/Forward buttons do not navigate between application tabs.
+> **Architectural Limitation:** Clicking navigation links inside `Sidebar`, `Header`, or cross-view buttons calls `handleSelectTab(tab)` and updates React state, **without calling `window.history.pushState`**. Consequently, browser Back/Forward buttons do not navigate between application tabs.
 
 ```mermaid
 flowchart TD
@@ -150,7 +148,7 @@ flowchart TD
     ViewCheck -- "No" --> Landing["Render PublicLandingView"]
     CheckSession -- "Yes" --> SyncAPI["GET /api/auth/session\n(Validate RBAC & Profile)"]
     SyncAPI -- "401 / 403 / Fail" --> SignOut["Clear Session + Show Auth Notice -> LoginPage"]
-    SyncAPI -- "200 OK" --> LoadData["loadAllData(): Parallel Fetch 10 Endpoints"]
+    SyncAPI -- "200 OK" --> LoadData["loadAllData(): Parallel Fetch 9 Endpoints"]
     LoadData --> AppShell["Render Header + Sidebar + ActiveDatasetBar + activeTab"]
     AppShell --> DeepLink{"pendingDeepLinkExceptionId?"}
     DeepLink -- "Matches Exception" --> OpenModal["Open ExceptionDetailModal"]
@@ -158,16 +156,16 @@ flowchart TD
 
 ### Central State & Backend Hydration Flow
 
-All shared domain collections live as `useState` hooks inside `App.tsx` (`App.tsx:114-219`):
+All shared domain collections live as `useState` hooks inside `App.tsx`:
 * **Dataset Scope:** `activeBatchId` (server-wide active dataset), `selectedKpiBatchId` (local analytics scope used by `PerformanceAnalysisView`), `syncedValidationBatchId` (local scope used by `DataValidationView`), and `pendingStagedImport` (handoff payload from `DataImportView` to `DataValidationView`).
-* **Core Collections:** `aggregates`, `stagesData`, `shiftsData`, `machinesData`, `datesData`, `records`, `validationRecords`, `validationErrors`, `exceptions`, `importHistory`, `rules`, `auditEvents`, `notifications`, `notificationActivities`, `thresholdApprovalRequests`, `notificationSettings`, `maintenanceIncidents`, `maintenanceSummary`, `maintenanceReasonCodes`.
-* **Refresh Strategy:** Calling `loadAllData()` (`App.tsx:253-373`) fires **10 concurrent `Promise.all` requests** via `apiFetch()` whenever datasets are activated, records are edited, exceptions are updated, or maintenance incidents change.
+* **Core Collections:** `aggregates`, `stagesData`, `shiftsData`, `machinesData`, `datesData`, `records`, `validationRecords`, `validationErrors`, `exceptions`, `importHistory`, `rules`, `auditEvents`, `notifications`, `notificationActivities`, `thresholdApprovalRequests`, `notificationSettings`.
+* **Refresh Strategy:** Calling `loadAllData()` fires **9 concurrent `Promise.all` requests** via `apiFetch()` whenever datasets are activated, records are edited, or exceptions are updated.
 
 ---
 
 ## 3. Actual Frontend Folder Structure & File Inventory
 
-Every file in the frontend build and source tree is verified below (`28,743` lines inside `frontend/src/`):
+Every file in the frontend build and source tree is verified below (`26,765` lines across `32` TypeScript/TSX/CSS files inside `frontend/src/`):
 
 ```text
 /                                  # Repository root
@@ -179,8 +177,8 @@ Every file in the frontend build and source tree is verified below (`28,743` lin
 ├── vite.config.ts                 # Vite bundler config (port 3000, React, Tailwind v4, @ alias)
 └── frontend/
     └── src/
-        ├── App.tsx                # (1,701L) Root state manager, auth bootstrap, API hydration, view router
-        ├── index.css              # (440L) Tailwind v4 import, @theme tokens, .eb-* utilities, print CSS
+        ├── App.tsx                # (1,484L) Root state manager, auth bootstrap, API hydration, view router
+        ├── index.css              # (439L) Tailwind v4 import, @theme tokens, .eb-* utilities, print CSS
         ├── main.tsx               # (9L) React 19 createRoot mount into #root
         ├── assets/
         │   └── images/
@@ -188,43 +186,42 @@ Every file in the frontend build and source tree is verified below (`28,743` lin
         │       ├── cotton_yarn_cones_1793045552437.jpg     # Product/cone imagery on landing/login
         │       └── spinning_mill_facility_1793045552260.jpg # Hero mill photograph
         ├── types/
-        │   └── index.ts           # (627L) Canonical TypeScript interfaces, enums & RBAC types
+        │   └── index.ts           # (570L) Canonical TypeScript interfaces, enums & RBAC types
         ├── utils/
-        │   ├── api.ts             # (76L) apiUrl() & apiFetch() with Supabase JWT + 401 refresh retry
-        │   ├── dateRange.ts       # (200L) [UNUSED/ORPHANED] Legacy date filter helpers
-        │   ├── engine.ts          # (1,223L) Pure KPI formulas (used) + legacy client ETL (unused)
-        │   ├── machineComparison.ts # (694L) Machine normalization, shift/date filtering & variance helpers
-        │   ├── maintenanceConstants.ts # (250L) Default downtime reason codes, categories & chart palette
-        │   ├── spinningConstants.ts # (223L) 6 spinning stage specs, column metadata, shift order, defaults
-        │   └── supabaseClient.ts  # (129L) Supabase client singleton, token caching & remember-me storage
+        │   ├── api.ts             # (75L) apiUrl() & apiFetch() with Supabase JWT + 401 refresh retry
+        │   ├── dateRange.ts       # (231L) [UNUSED/ORPHANED] Legacy date filter helpers
+        │   ├── download.ts        # (65L) Authenticated file download & client Blob helper
+        │   ├── engine.ts          # (1,221L) Pure KPI formulas (used) + legacy client ETL (unused)
+        │   ├── machineComparison.ts # (639L) Machine normalization, shift/date filtering & ERP comparison helpers
+        │   ├── spinningConstants.ts # (222L) 6 spinning stage specs, column metadata, shift order, defaults
+        │   └── supabaseClient.ts  # (128L) Supabase client singleton, token caching & remember-me storage
         └── components/
-            ├── ActiveDatasetBar.tsx            # (340L) Persistent active-batch strip & quick dataset switcher
-            ├── AppFooter.tsx                   # (55L) Persistent division/system copyright footer
-            ├── AuditTrackerView.tsx            # (1,343L) Audit ledger, alert history & lineage workspace
-            ├── BrandLogo.tsx                   # (59L) Euro Bangla Spinning wordmark & crest SVG/image wrapper
-            ├── DashboardView.tsx               # (1,132L) Executive KPI dashboard & operational snapshot
-            ├── DataImportView.tsx              # (2,166L) ERP file staging, preview, spec & batch history
-            ├── DataValidationView.tsx          # (3,529L) Quarantine lab, quick-fixes, row editing & KPI release
-            ├── DateRangeFilter.tsx             # (300L) Calendar/preset popover + shared useSyncExternalStore
-            ├── ExceptionDetailModal.tsx        # (226L) Modal dialog for single-exception inspection & comments
-            ├── ExceptionTrackerView.tsx        # (1,041L) Exception lifecycle pipeline & status triage table
-            ├── Header.tsx                      # (233L) Top app bar, view breadcrumb, notification bell & logout
-            ├── LoginPage.tsx                   # (782L) Supabase login, password recovery & FastAPI RBAC sync
-            ├── MachineComparisonSection.tsx    # (325L) Side-by-side machine comparison & Chart.js grouped bar
-            ├── MaintenanceView.tsx             # (1,551L) Downtime KPIs, dual Chart.js charts & incident CRUD
-            ├── MultiSelectStageFilter.tsx      # (215L) Reusable dropdown multi-selector for 6 spinning stages
-            ├── NotificationModal.tsx           # (1,444L) Multi-tab alert hub, threshold approvals & preferences
-            ├── PerformanceAnalysisView.tsx     # (2,888L) Deep KPI analytics, stage/shift/machine breakdowns
-            ├── ProductionPerformanceTrends.tsx # (1,603L) Combined multi-axis Chart.js trend & machine bar chart
-            ├── PublicLandingView.tsx           # (592L) External showcase landing page before login
-            ├── ReportsView.tsx                 # (2,157L) 5-tab executive report previews & PDF/XLSX/CSV export
-            ├── RulesConfigView.tsx             # (1,382L) Global & scoped KPI/wastage/downtime threshold rules
-            └── Sidebar.tsx                     # (280L) Collapsible 6-section left navigation & mobile drawer
+            ├── ActiveDatasetBar.tsx            # (339L) Persistent active-batch strip & quick dataset switcher
+            ├── AppFooter.tsx                   # (54L) Persistent division/system copyright footer
+            ├── AuditTrackerView.tsx            # (1,306L) Audit ledger, alert history & lineage workspace
+            ├── BrandLogo.tsx                   # (58L) Euro Bangla Spinning wordmark & crest SVG/image wrapper
+            ├── DashboardView.tsx               # (1,034L) Executive KPI dashboard & operational snapshot
+            ├── DataImportView.tsx              # (2,154L) ERP file staging, preview, spec & batch history
+            ├── DataValidationView.tsx          # (3,481L) Quarantine lab, quick-fixes, row editing & KPI release
+            ├── DateRangeFilter.tsx             # (293L) Calendar/preset popover + shared useSyncExternalStore
+            ├── ExceptionDetailModal.tsx        # (238L) Modal dialog for single-exception inspection & comments
+            ├── ExceptionTrackerView.tsx        # (1,028L) Exception lifecycle pipeline & status triage table
+            ├── Header.tsx                      # (222L) Top app bar, view breadcrumb, notification bell & logout
+            ├── LoginPage.tsx                   # (781L) Supabase login, password recovery & FastAPI RBAC sync
+            ├── MachineComparisonSection.tsx    # (315L) Side-by-side machine comparison & Chart.js grouped bar
+            ├── MultiSelectStageFilter.tsx      # (214L) Reusable dropdown multi-selector for 6 spinning stages
+            ├── NotificationModal.tsx           # (1,445L) Multi-tab alert hub, threshold approvals & preferences
+            ├── PerformanceAnalysisView.tsx     # (2,884L) Deep KPI analytics, stage/shift/machine breakdowns
+            ├── ProductionPerformanceTrends.tsx # (1,516L) Combined multi-axis Chart.js trend & machine bar chart
+            ├── PublicLandingView.tsx           # (590L) External showcase landing page before login
+            ├── ReportsView.tsx                 # (2,088L) 5-tab executive report previews & PDF/XLSX/CSV export
+            ├── RulesConfigView.tsx             # (1,378L) Global & scoped KPI/wastage/downtime threshold rules
+            └── Sidebar.tsx                     # (265L) Collapsible left navigation & mobile drawer
 ```
 
 ---
 
-## 4. Website Page-by-Page Analysis (All 12 Views)
+## 4. Website Page-by-Page Analysis (All 11 Views)
 
 ### 4.1 Public Landing Page (`PublicLandingView`)
 
@@ -279,17 +276,17 @@ Every file in the frontend build and source tree is verified below (`28,743` lin
   * **Unified `ProductionPerformanceTrends` Workspace:** Combines a 3-card scoped KPI strip (`Total Target Production`, `Average Production Efficiency`, `Average Waste Rate (%)`), a multi-series **Chart.js Line/Bar Trend Chart** (Actual/Target kg, Production Efficiency %, and Waste Rate % over selected date/granularity ranges), a **Horizontal Grouped Bar Machine-Wise Comparison Chart**, and a shared controls footer.
   * **Stage-Wise Summary Strip (6 Stages):** Interactive cards per stage (`Blow Room` -> `Cone Winding`) allowing one-click drill-down (`onSelectStage`).
   * **Shift Performance Comparison (Shift A / B / C)** and **Priority Exception Feed** (clickable rows opening `ExceptionDetailModal`).
-  * **Recent Ingestion & Governance Mini-Panels:** Shows recent batches, pending threshold approvals count, and recent maintenance downtime.
+  * **Recent Ingestion & Governance Mini-Panels:** Shows recent batches, pending threshold approvals count, and production downtime summary.
 * **Component Hierarchy:** `DashboardView` -> `ProductionPerformanceTrends` -> `DateRangeFilter`, `MultiSelectStageFilter`, Chart.js `<Chart>` & `<Bar>`.
 * **User Interactions & Handlers:**
   * Clicking a stage card -> `onSelectStage(stage)` sets `selectedPerformanceStage` and navigates to `analysis`.
   * Clicking an exception row -> `onSelectException(ex)` opens `ExceptionDetailModal`.
   * Clicking `Refresh` -> `onRefreshData()` re-runs `App.tsx` `loadAllData()`.
   * Inside `ProductionPerformanceTrends`: `useSharedDateRange()` (`DateRangeFilter`), granularity switch (`daily`/`weekly`), metric visibility checkboxes (`achievement`, `wastage`, `output`), machine view mode (`grouped`/`top`/`bottom`), shift filter, and multi-format export dropdown (`handleExportExcel`, `handleExportPDF`, `handleExportCSV`, `handleExportJSON`).
-* **Data Displayed & Client Transforms:** Uses FastAPI-hydrated `aggregates`, `stagesData`, `shiftsData`, `machinesData`, `datesData`, `exceptions`, `records`, `maintenanceIncidents`, and `thresholdApprovalRequests`. Also computes client-side filtered aggregates in `useMemo` using `calculateTargetAchievementPct`, `calculateWastagePct`, `calculateNetWastageKg`, and `calculateSpinningYieldPct` from `utils/engine.ts` when `ProductionPerformanceTrends` filters trends by stage/date.
-* **Backend API Endpoints Used:** Read-only consumer of `App.tsx` `loadAllData()` (`GET /api/summary`, `/api/records`, `/api/exceptions`, `/api/rules`, `/api/imports`, `/api/notifications`, `/api/maintenance`, `/api/audit-events`). No direct `apiFetch` inside `DashboardView` or `ProductionPerformanceTrends`.
+* **Data Displayed & Client Transforms:** Uses FastAPI-hydrated `aggregates`, `stagesData`, `shiftsData`, `machinesData`, `datesData`, `exceptions`, `records`, and `thresholdApprovalRequests`. Also computes client-side filtered aggregates in `useMemo` using `calculateTargetAchievementPct`, `calculateWastagePct`, `calculateNetWastageKg`, and `calculateSpinningYieldPct` from `utils/engine.ts` when `ProductionPerformanceTrends` filters trends by stage/date.
+* **Backend API Endpoints Used:** Read-only consumer of `App.tsx` `loadAllData()` (`GET /api/summary`, `/api/records`, `/api/exceptions`, `/api/rules`, `/api/imports`, `/api/notifications`, `/api/audit-events`). No direct `apiFetch` inside `DashboardView` or `ProductionPerformanceTrends`.
 * **Forms, Buttons & Modals:** Date range popover (`DateRangeFilter`), trend granularity buttons, chart stage filter (inside `ProductionPerformanceTrends`), chart export dropdown (client-side `xlsx` and `jsPDF` + `jspdf-autotable` exports), refresh button, and modal triggers for exceptions/notifications.
-* **Navigation & Routing:** Default authenticated landing tab (`dashboard`). Cross-navigates to `import`, `validation`, `analysis`, `exceptions`, `maintenance`, `reports`, and `audit`.
+* **Navigation & Routing:** Default authenticated landing tab (`dashboard`). Cross-navigates to `import`, `validation`, `analysis`, `exceptions`, `comparison`, `reports`, and `audit`.
 * **Related Files:** `DashboardView.tsx`, `ProductionPerformanceTrends.tsx`, `DateRangeFilter.tsx`, `MultiSelectStageFilter.tsx` (used in `ProductionPerformanceTrends`), `utils/engine.ts`, `utils/machineComparison.ts`.
 
 ---
@@ -418,47 +415,23 @@ Every file in the frontend build and source tree is verified below (`28,743` lin
 
 ### 4.9 Machine Comparison & Shift Analytics (`MachineComparisonSection`)
 
-* **Purpose & Role:** Provides a dedicated side-by-side comparison studio for evaluating two spinning machines (same-stage presets or cross-machine custom pairs) across output, achievement, wastage, exceptions, and maintenance downtime (`activeTab === 'comparison'`).
+* **Purpose & Role:** Provides a dedicated side-by-side comparison studio for evaluating two spinning machines (same-stage presets or cross-machine custom pairs) across output, achievement, wastage, exceptions, and production downtime (`activeTab === 'comparison'`).
 * **UI Sections & Visual Components:**
   1. **Comparison Selector Header:** Machine A and Machine B dropdown selectors (auto-discovering machines from `records` and `machinesData`), same-stage quick preset buttons, `DateRangeFilter`, and optional `MultiSelectStageFilter`.
   2. **KPI Variance Comparison Cards:** Side-by-side metrics and delta indicators (`variance`) for Production Output, Target Achievement %, Fiber Wastage %, Active Exceptions, and Downtime Minutes.
   3. **Chart.js Horizontal/Grouped Bar Chart:** Visualizes Machine A vs. Machine B across core performance metrics using `react-chartjs-2` `<Bar>`.
-  4. **Shift-by-Shift Breakdown (`Shift A / B / C`) & Linked Incidents/Exceptions Strip:** Allows clicking an exception to inspect it in `ExceptionDetailModal` or navigating directly to `MaintenanceView` or `PerformanceAnalysisView`.
+  4. **Shift-by-Shift Breakdown (`Shift A / B / C`) & Linked Exceptions Strip:** Allows clicking an exception to inspect it in `ExceptionDetailModal` or navigating directly to `PerformanceAnalysisView`.
 * **Component Hierarchy:** `MachineComparisonSection` -> `DateRangeFilter`, `MultiSelectStageFilter`, Chart.js `<Bar>`.
 * **User Interactions & Handlers:** Machine A/B swap & selection, same-stage pair preset click, date range updates via `useSharedDateRange()`, and `onSelectException`.
-* **Data Displayed & Client Transforms:** Uses normalization and aggregation helpers in `utils/machineComparison.ts` across `records`, `machinesData`, `exceptions`, and `maintenanceIncidents`.
-* **Backend API Endpoints Used:** Consumes `App.tsx`-hydrated collections (`GET /api/records`, `/api/summary`, `/api/exceptions`, `/api/maintenance`). No direct network calls.
+* **Data Displayed & Client Transforms:** Uses ERP production-record normalization and aggregation helpers in `utils/machineComparison.ts` across `records`, `machinesData`, and `exceptions`.
+* **Backend API Endpoints Used:** Consumes `App.tsx`-hydrated collections (`GET /api/records`, `/api/summary`, `/api/exceptions`). No direct network calls.
 * **Forms, Buttons & Modals:** Machine dropdown selectors, preset pair buttons, date/stage filters.
 * **Navigation & Routing:** Accessed from Sidebar (`Machine Comparison`) or `PerformanceAnalysisView`.
-* **Related Files:** `MachineComparisonSection.tsx` (`325L`), `utils/machineComparison.ts` (`694L`).
+* **Related Files:** `MachineComparisonSection.tsx` (`315L`), `utils/machineComparison.ts` (`639L`).
 
 ---
 
-### 4.10 Maintenance & Downtime Analysis (`MaintenanceView`)
-
-* **Purpose & Role:** Tracks scheduled preventive maintenance and unscheduled machine breakdowns across the mill, calculating downtime KPIs, categorizing root-cause reason codes, and supporting full CRUD incident logging (`activeTab === 'maintenance'`). *(Note: This 12th workspace view exists in the live app alongside the 11 views commonly listed in high-level briefs.)*
-* **UI Sections & Visual Components:**
-  1. **Maintenance Header Bar:** `Log Downtime Incident` CTA, `Reason Code Catalog` modal button, and CSV export (`handleExportMaintenanceCSV`).
-  2. **4-Card KPI Metric Strip:** Total Downtime (`minutes/hours`), Scheduled Maintenance count/duration, Unscheduled Breakdowns, and MTTR / Top Affected Machine.
-  3. **Dual Chart.js Visual Analytics:**
-     * *Chart 1 (`<Bar>`):* Scheduled vs. Unscheduled Downtime by Spinning Stage.
-     * *Chart 2 (`<Doughnut>`):* Downtime Distribution by Root-Cause Reason Category.
-  4. **Interactive Filter Toolbar & Incidents Table:** Keyword search, Type filter (`Scheduled`/`Unscheduled`), Machine filter, Reason Category filter, Status filter, `MultiSelectStageFilter`, `DateRangeFilter`, and action columns.
-  5. **Three Maintenance Modals:**
-     * *Modal 1 – Log Downtime Incident Form Modal:* Type selector, Machine unit + auto-filled Stage, Date/Shift/Duration, Reason Code (with custom code fallback), Technician, Order Ref, Description, Corrective Action, Status.
-     * *Modal 2 – Incident Detail & Root Cause Modal:* Full incident audit, status transition actions, and two-step delete confirmation.
-     * *Modal 3 – Standard Downtime Reason Codes Catalog Modal:* Reference table of standard maintenance reason codes (`maintenanceConstants.ts` / backend `reasonCodes`).
-* **Component Hierarchy:** `MaintenanceView` -> `MultiSelectStageFilter`, `DateRangeFilter`, Chart.js `<Bar>` & `<Doughnut>`.
-* **User Interactions & Handlers:** `handleMachineSelect` (auto-infers spinning stage), `handleReasonCodeChange` (auto-populates category), `handleSubmitNewIncident` (`onLogIncident`), incident status updates (`onUpdateIncident`), deletion (`onDeleteIncident`), and client-side CSV export (`handleExportMaintenanceCSV`).
-* **Data Displayed:** `incidents`, `summary`, `reasonCodes` from `App.tsx`, filtered client-side by date, stage, type, machine, category, and status.
-* **Backend API Endpoints Used:** Delegated via `App.tsx`: `GET /api/maintenance` (hydrated in `loadAllData`), `POST /api/maintenance`, `PATCH /api/maintenance/{id}`, `DELETE /api/maintenance/{id}`.
-* **Forms, Buttons & Modals:** Filter bar, 3 full-featured modals, CSV export button.
-* **Navigation & Routing:** Sidebar (`Maintenance & Downtime`), cross-linked from `DashboardView` and `MachineComparisonSection`.
-* **Related Files:** `MaintenanceView.tsx` (`1,551L`), `utils/maintenanceConstants.ts` (`250L`), `App.tsx:1239-1289`.
-
----
-
-### 4.11 Audit Tracker, Alerts & Operational Lineage (`AuditTrackerView` + `NotificationModal`)
+### 4.10 Audit Tracker, Alerts & Operational Lineage (`AuditTrackerView` + `NotificationModal`)
 
 * **Purpose & Role:** Provides an immutable system audit ledger, in-app alert center, threshold approval workflow queue, and data provenance/lineage inspector (`activeTab === 'audit'` or `'security'`, plus global `NotificationModal` reachable from the header bell).
 * **UI Sections & Visual Components (`AuditTrackerView`):**
@@ -477,11 +450,11 @@ Every file in the frontend build and source tree is verified below (`28,743` lin
 * **Component Hierarchy:** `App` -> `AuditTrackerView` -> `DateRangeFilter`; `App` -> `NotificationModal`.
 * **Backend API Endpoints Used (Delegated via `App.tsx`):** `GET /api/audit-events`, `POST /api/audit-events`, `POST /api/auth/simulate-failure`, `GET /api/notifications`, `PATCH /api/notifications/{id}/read`, `POST /api/notifications/mark-all-read`, `PATCH /api/notifications/{id}/acknowledge`, `POST /api/threshold-requests`, `PATCH /api/threshold-requests/{id}`, `PUT /api/notifications/settings`.
 * **Navigation & Routing:** Sidebar (`Audit & Traceability`, `System Alerts`), `Header` bell button (opens `NotificationModal`), and legacy tab redirects (`traceability`/`notifications` -> `audit`).
-* **Related Files:** `AuditTrackerView.tsx` (`1,343L`), `NotificationModal.tsx` (`1,444L`), `App.tsx:381-451, 686-825`.
+* **Related Files:** `AuditTrackerView.tsx` (`1,306L`), `NotificationModal.tsx` (`1,445L`), `App.tsx`.
 
 ---
 
-### 4.12 Executive Reports & Export Center (`ReportsView`)
+### 4.11 Executive Reports & Export Center (`ReportsView`)
 
 * **Purpose & Role:** Generates formatted, printable executive documents across 5 report categories, combining backend snapshot previews with multi-format server/print exports (`activeTab === 'reports'`).
 * **UI Sections & Visual Components:**
@@ -507,29 +480,28 @@ Every file in the frontend build and source tree is verified below (`28,743` lin
 
 | Component | Path | Purpose | Key Props | Local State & Major Handlers | Direct API Deps | Parent -> Child Relationships | Reuse Sites |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`App`** | `frontend/src/App.tsx` | Root shell, auth bootstrap, state hub, view/tab switcher | None (root) | `28+` states (`currentView`, `activeTab`, `activeBatchId`, collections, modals); `loadAllData`, `handleSelectTab`, `handleLogout` | `supabase.auth.*`, `10+` FastAPI GET/POST/PUT/PATCH/DELETE calls | Renders all 12 views, `Header`, `Sidebar`, `ActiveDatasetBar`, `AppFooter`, `ExceptionDetailModal`, `NotificationModal` | `main.tsx` |
+| **`App`** | `frontend/src/App.tsx` | Root shell, auth bootstrap, state hub, view/tab switcher | None (root) | `25+` states (`currentView`, `activeTab`, `activeBatchId`, collections, modals); `loadAllData`, `handleSelectTab`, `handleLogout` | `supabase.auth.*`, `9+` FastAPI GET/POST/PUT/PATCH/DELETE calls | Renders all 11 views, `Header`, `Sidebar`, `ActiveDatasetBar`, `AppFooter`, `ExceptionDetailModal`, `NotificationModal` | `main.tsx` |
 | **`Header`** | `components/Header.tsx` | Top bar with page title, public link, notifications bell, user chip & logout | `activeTab`, `onOpenNotifications`, `notificationCount`, `currentUser`, `onLogout`, `onGoToPublicLanding`, `onToggleSidebar` (+ `5` unused legacy props) | Stateless presentation (`getTabTitle`, `getRoleStyle`) | None | `App` -> `Header` -> Lucide icons | `App.tsx` |
-| **`Sidebar`** | `components/Sidebar.tsx` | Fixed desktop / drawer mobile nav across 6 workflow groups | `activeTab`, `setActiveTab`, `isOpen`, `onCloseMobile`, `currentUser`, `onLogout`, `unreadNotificationsCount` | Stateless presentation | None | `App` -> `Sidebar` -> `BrandLogo` | `App.tsx` |
-| **`ActiveDatasetBar`** | `components/ActiveDatasetBar.tsx` | Shows active batch pill, record/error summary & fast dataset switcher | `importHistory`, `activeBatchId`, `isLoading`, `showUploadButton`, `onSwitchDataset`, `onUploadNewClick` | `useMemo` derived batch options (called after conditional return @L93) | None (callbacks to `App`) | `App` -> `ActiveDatasetBar` | `App.tsx` |
+| **`Sidebar`** | `components/Sidebar.tsx` | Fixed desktop / drawer mobile nav across workflow groups | `activeTab`, `setActiveTab`, `isOpen`, `onCloseMobile`, `currentUser`, `onLogout`, `unreadNotificationsCount` | Stateless presentation | None | `App` -> `Sidebar` -> `BrandLogo` | `App.tsx` |
+| **`ActiveDatasetBar`** | `components/ActiveDatasetBar.tsx` | Shows active batch pill, record/error summary & fast dataset switcher | `importHistory`, `activeBatchId`, `isLoading`, `showUploadButton`, `onSwitchDataset`, `onUploadNewClick` | `useMemo` derived batch options (called after conditional return) | None (callbacks to `App`) | `App` -> `ActiveDatasetBar` | `App.tsx` |
 | **`BrandLogo`** | `components/BrandLogo.tsx` | Renders Euro Bangla Spinning crest & wordmark (`onDark`/`onLight`) | `size`, `variant`, `className`, `imgClassName`, `alt` | Stateless | None | Leaf component | `Sidebar`, `AppFooter`, `PublicLandingView`, `LoginPage` |
 | **`AppFooter`** | `components/AppFooter.tsx` | Standard division & platform attribution footer | `id`, `className` | Stateless | None | `AppFooter` -> `BrandLogo` | `App`, `PublicLandingView`, `LoginPage` |
-| **`DateRangeFilter`** | `components/DateRangeFilter.tsx` | Preset + custom date picker synced globally via `useSyncExternalStore` | `value`, `onChange`, `maxDate`, `className` | Exports `useSharedDateRange`, `isInDateRange`, `DATE_RANGE_DEFAULT`; popover `isOpen` state | None | Leaf shared primitive | `DashboardView`, `ProductionPerformanceTrends`, `PerformanceAnalysisView`, `ExceptionTrackerView`, `MachineComparisonSection`, `MaintenanceView`, `AuditTrackerView`, `ReportsView` |
-| **`MultiSelectStageFilter`** | `components/MultiSelectStageFilter.tsx` | Multi-select dropdown for the 6 spinning stages with item counts | `stages`, `selectedStages`, `onChange`, `stageCounts`, `label`, `compact`, `align` | `isOpen` dropdown + outside-click ref | None | Leaf shared primitive | `DataValidationView`, `ProductionPerformanceTrends`, `ExceptionTrackerView`, `MachineComparisonSection`, `MaintenanceView`, `ReportsView` |
-| **`ExceptionDetailModal`** | `components/ExceptionDetailModal.tsx` | Single-exception inspector, timeline notes & status editor | `exception`, `onClose`, `onUpdateStatus` | `4` `useState` hooks (`status`, `note`, `authorName` hardcoded, `isSubmitting`); `handleSubmit` | None (via `onUpdateStatus`) | `App` -> `ExceptionDetailModal` | `App.tsx` (deep-link + table/dashboard clicks) |
+| **`DateRangeFilter`** | `components/DateRangeFilter.tsx` | Preset + custom date picker synced globally via `useSyncExternalStore` | `value`, `onChange`, `maxDate`, `className` | Exports `useSharedDateRange`, `isInDateRange`, `DATE_RANGE_DEFAULT`; popover `isOpen` state | None | Leaf shared primitive | `DashboardView`, `ProductionPerformanceTrends`, `PerformanceAnalysisView`, `ExceptionTrackerView`, `MachineComparisonSection`, `AuditTrackerView`, `ReportsView` |
+| **`MultiSelectStageFilter`** | `components/MultiSelectStageFilter.tsx` | Multi-select dropdown for the 6 spinning stages with item counts | `stages`, `selectedStages`, `onChange`, `stageCounts`, `label`, `compact`, `align` | `isOpen` dropdown + outside-click ref | None | Leaf shared primitive | `DataValidationView`, `ProductionPerformanceTrends`, `ExceptionTrackerView`, `MachineComparisonSection`, `ReportsView` |
+| **`ExceptionDetailModal`** | `components/ExceptionDetailModal.tsx` | Single-exception inspector, timeline notes & status editor | `exception`, `onClose`, `onUpdateStatus` | `4` `useState` hooks (`status`, `note`, `authorName`, `isSubmitting`); `handleSubmit` | None (via `onUpdateStatus`) | `App` -> `ExceptionDetailModal` | `App.tsx` (deep-link + table/dashboard clicks) |
 | **`NotificationModal`** | `components/NotificationModal.tsx` | 4-tab alert center, threshold request/approval hub, history & settings | `notifications`, `settings`, `isOpen`, `onClose`, `currentUser`, `thresholdRequests`, `activityLogs`, callbacks | `20` `useState` hooks; `7` handlers (`handleToggleReadStatus`, `handleSubmitNewRequest`, etc.) | None (delegated via `App`) | `App` -> `NotificationModal` | `App.tsx` |
 | **`PublicLandingView`** | `components/PublicLandingView.tsx` | Unauthenticated marketing/architecture overview portal | `onGoToLogin`, `onAccessDashboard` | Minimal UI state | None | `App` -> `PublicLandingView` -> `BrandLogo`, `AppFooter` | `App.tsx` |
 | **`LoginPage`** | `components/LoginPage.tsx` | Sign-in, forgot password, recovery password update & RBAC sync | `onLoginSuccess`, `onBackToLanding`, `initialErrorMessage`, `isPasswordRecoveryMode`, `onPasswordResetComplete` | Form fields (`email`, `password`, `rememberMe`, `mode`); `handleLoginSubmit`, `syncWithFastApi` | Supabase Auth SDK + `POST /api/auth/sync` | `App` -> `LoginPage` -> `BrandLogo`, `AppFooter` | `App.tsx` |
-| **`DashboardView`** | `components/DashboardView.tsx` | Executive KPI cockpit, active workflow guidance & cross-module links | `aggregates`, `stagesData`, `shiftsData`, `machinesData`, `datesData`, `exceptions`, `records`, `rules`, `importHistory`, `maintenanceIncidents`, callbacks | Filter/local UI states + `useMemo` aggregations | None | `App` -> `DashboardView` -> `ProductionPerformanceTrends` | `App.tsx` (`tab=dashboard`) |
+| **`DashboardView`** | `components/DashboardView.tsx` | Executive KPI cockpit, active workflow guidance & cross-module links | `aggregates`, `stagesData`, `shiftsData`, `machinesData`, `datesData`, `exceptions`, `records`, `rules`, `importHistory`, callbacks | Filter/local UI states + `useMemo` aggregations | None | `App` -> `DashboardView` -> `ProductionPerformanceTrends` | `App.tsx` (`tab=dashboard`) |
 | **`ProductionPerformanceTrends`** | `components/ProductionPerformanceTrends.tsx` | 3-card trend KPI strip, dual Chart.js trend line + machine grouped bar chart & client PDF/XLSX/CSV export | `records`, `exceptions`, `dateRange`, `fromDate`, `toDate`, `granularity`, `selectedStages`, callbacks | `7` `useState` hooks; `7` handlers (`handleExportExcel`, `handleExportPDF`, etc.) | None | `DashboardView` -> `ProductionPerformanceTrends` -> `DateRangeFilter`, `MultiSelectStageFilter`, `<Chart>`, `<Bar>` | `DashboardView.tsx` |
 | **`DataImportView`** | `components/DataImportView.tsx` | Drag-drop file staging, structural preview, ERP spec, QA tools & batch table | `onIngestRecords`, `importHistory`, `activeBatchId`, `onActivateDataset`, `onDeleteDataset`, `onSendToValidationLab`, `onStagedUpload`, `onContinueToKpi` | `28` `useState` hooks; `10` handlers (`handleDrop`, `handleRunStructuralValidation`, `handleViewBatchDetails`, etc.) | `GET /api/import/specification`, `POST /api/upload-file/stage` (`XHR`), `POST /api/import/test-action`, `GET /api/import/template`, `GET /api/imports/{id}*` | `App` -> `DataImportView` | `App.tsx` (`tab=import`) |
 | **`DataValidationView`** | `components/DataValidationView.tsx` | Structure check, health score, quarantine log, deterministic/manual row fixes & KPI release | `records`, `errors`, `importHistory`, `auditEvents`, `selectedBatchId`, `pendingStagedImport`, edit/delete/resolve/release callbacks | `38` `useState` hooks; `15` handlers (`handleApplyQuickFixPatch`, `handleSubmitEdit`, `handleReleaseAndContinueToKpi`, etc.) | `GET /api/imports/{id}`, `POST /api/validation/revalidate`, `POST /api/validation/release-kpi`, `GET /api/validation/export-xlsx`, `GET /api/export-clean` | `App` -> `DataValidationView` -> `MultiSelectStageFilter` | `App.tsx` (`tab=validation`) |
 | **`PerformanceAnalysisView`** | `components/PerformanceAnalysisView.tsx` | Multi-filter KPI workspace, 7D/14D/30D Chart.js trends, stage/shift/machine tables | `records`, `initialStage`, `rules`, `exceptions`, `selectedBatchId`, `activeBatchId`, `importHistory`, callbacks | `15` `useState` hooks; `handleBatchSelectionChange`, `handleRefresh` | None | `App` -> `PerformanceAnalysisView` -> `DateRangeFilter`, `<Line>`, `<Bar>` | `App.tsx` (`tab=analysis`) |
 | **`RulesConfigView`** | `components/RulesConfigView.tsx` | Global & stage/shift/machine-scoped threshold rule editor | `rules`, `onSaveRules`, `onResetRules`, `records`, `activeBatchId`, `currentUser`, `onOpenThresholdApprovals`, `pendingApprovalsCount` | `12` `useState` hooks; `11` handlers (`handleSubmit`, `handleLoadScopedRule`, `handleRevertSingleScope`, etc.) | `GET /api/rules/machines` | `App` -> `RulesConfigView` | `App.tsx` (`tab=rules`) |
 | **`ExceptionTrackerView`** | `components/ExceptionTrackerView.tsx` | 4-stage exception workflow pipeline, historical/active KPI cards & triage table | `exceptions`, `activeBatchId`, `onSelectException`, `onQuickUpdateStatus`, `onBulkUpdateStatus`, `currentUser` | `9` `useState` hooks; `7` handlers (`handleAcknowledge`, `handleQuickResolve`, `handleResolveAllExceptions`, etc.) | None (delegated via `App`) | `App` -> `ExceptionTrackerView` -> `DateRangeFilter`, `MultiSelectStageFilter` | `App.tsx` (`tab=exceptions`) |
-| **`MachineComparisonSection`** | `components/MachineComparisonSection.tsx` | Side-by-side Machine A vs Machine B KPI & Chart.js grouped bar comparison | `records`, `machinesData`, `exceptions`, `maintenanceIncidents`, `activeBatchId`, `onNavigateTab`, `onSelectException` | Local machine selectors, preset pair state & Chart.js data memos | None | `App` -> `MachineComparisonSection` -> `DateRangeFilter`, `MultiSelectStageFilter`, `<Bar>` | `App.tsx` (`tab=comparison`) |
-| **`MaintenanceView`** | `components/MaintenanceView.tsx` | Scheduled/unscheduled downtime KPIs, dual charts, incident CRUD & reason catalog | `incidents`, `summary`, `reasonCodes`, `activeBatchId`, `onLogIncident`, `onUpdateIncident`, `onDeleteIncident` | `29` `useState` hooks; `6` handlers (`handleSubmitNewIncident`, `handleExportMaintenanceCSV`, etc.) | None (delegated via `App`) | `App` -> `MaintenanceView` -> `DateRangeFilter`, `MultiSelectStageFilter`, `<Bar>`, `<Doughnut>` | `App.tsx` (`tab=maintenance`) |
+| **`MachineComparisonSection`** | `components/MachineComparisonSection.tsx` | Side-by-side Machine A vs Machine B KPI & Chart.js grouped bar comparison | `records`, `machinesData`, `exceptions`, `activeBatchId`, `onNavigateTab`, `onSelectException` | Local machine selectors, preset pair state & Chart.js data memos | None | `App` -> `MachineComparisonSection` -> `DateRangeFilter`, `MultiSelectStageFilter`, `<Bar>` | `App.tsx` (`tab=comparison`) |
 | **`AuditTrackerView`** | `components/AuditTrackerView.tsx` | 3-tab audit ledger, notification tracking & operational lineage inspector | `auditEvents`, `notifications`, `notificationActivityLogs`, `thresholdRequests`, `currentUser`, callbacks, `initialSubTab` | `15` `useState` hooks; `3` handlers (`handleResetFilters`, `handleExportCSV`, `handleAcknowledgeSubmit`) | None (delegated via `App`) | `App` -> `AuditTrackerView` -> `DateRangeFilter` | `App.tsx` (`tab=audit` & `'security'`) |
-| **`ReportsView`** | `components/ReportsView.tsx` | 5-tab executive report preview studio + CSV/Excel/Print-PDF export hub | `aggregates`, `records`, `exceptions`, `stagesData`, `shiftsData`, `rules`, `importHistory`, `initialReportTab`, `canExport` | `17` `useState` hooks; `6` handlers (`handleSelectReportTab`, `handleDownloadCSV`, `handleDownloadExcel`, `handleDownloadPDF`) | `GET /api/reports/preview/{type}`, `GET /api/reports/export/{type}` | `App` -> `ReportsView` -> `DateRangeFilter`, `MultiSelectStageFilter`, `<Bar>` | `App.tsx` (`tab=reports`) |
+| **`ReportsView`** | `components/ReportsView.tsx` | 5-tab executive report preview studio + CSV/Excel/Print-PDF export hub | `aggregates`, `records`, `exceptions`, `rules`, `importHistory`, `initialReportTab`, `canExport` | `17` `useState` hooks; `6` handlers (`handleSelectReportTab`, `handleDownloadCSV`, `handleDownloadExcel`, `handleDownloadPDF`) | `GET /api/reports/preview/{type}`, `GET /api/reports/export/{type}` | `App` -> `ReportsView` -> `DateRangeFilter`, `MultiSelectStageFilter`, `<Bar>` | `App.tsx` (`tab=reports`) |
 
 ---
 
@@ -581,14 +553,13 @@ Every backend endpoint verified across `frontend/src/` is cataloged below:
 | **Header / Auth Test** | `/api/auth/logout` | `POST` | Record server-side logout audit event before signing out | `App.tsx:438, 455` |
 | **Audit Tracker (Test)** | `/api/auth/simulate-failure` | `POST` | Log a simulated failed authentication audit event | `App.tsx:419` |
 | **Global Hydration** | `/api/summary` | `GET` | Fetch KPI aggregates, stage/shift/machine/date summaries & active batch | `App.tsx:277` |
-| **Global Hydration** | `/api/records` | `GET` | Fetch production records (`all=true` and `validation=true` variants) | `App.tsx:278-279` |
-| **Global Hydration** | `/api/validation/errors` | `GET` | Fetch quarantined validation errors for active/selected batch | `App.tsx:280` |
-| **Global Hydration** | `/api/exceptions` | `GET` | Fetch detected KPI/downtime exceptions | `App.tsx:281` |
-| **Global Hydration** | `/api/rules` | `GET` | Fetch active global & scoped threshold configuration | `App.tsx:282` |
-| **Global Hydration** | `/api/imports` | `GET` | Fetch historical ERP upload batches & statuses | `App.tsx:283` |
-| **Global Hydration** | `/api/notifications` | `GET` | Fetch notifications, activity logs, threshold requests & alert settings | `App.tsx:287` |
-| **Global Hydration** | `/api/maintenance` | `GET` | Fetch maintenance downtime incidents, summary & reason code catalog | `App.tsx:288` |
-| **Global Hydration** | `/api/audit-events` | `GET` | Fetch immutable system audit ledger events | `App.tsx:289, 426, 442` |
+| **Global Hydration** | `/api/records` | `GET` | Fetch production records (`all` and `include_unvalidated=true` variants) | `App.tsx:260-261` |
+| **Global Hydration** | `/api/validation-errors` | `GET` | Fetch quarantined validation errors for active/selected batch | `App.tsx:262` |
+| **Global Hydration** | `/api/exceptions` | `GET` | Fetch detected KPI/downtime exceptions | `App.tsx:263` |
+| **Global Hydration** | `/api/rules` | `GET` | Fetch active global & scoped threshold configuration | `App.tsx:264` |
+| **Global Hydration** | `/api/imports` | `GET` | Fetch historical ERP upload batches & statuses | `App.tsx:265` |
+| **Global Hydration** | `/api/notifications` | `GET` | Fetch notifications, activity logs, threshold requests & alert settings | `App.tsx:266` |
+| **Global Hydration** | `/api/audit-events` | `GET` | Fetch immutable system audit ledger events | `App.tsx:267` |
 | **Data Import** | `/api/import/specification` | `GET` | Fetch required/optional ERP column schema & validation rules | `DataImportView.tsx:218` |
 | **Data Import** | `/api/upload-file/stage` | `POST` | Multipart binary file upload via `XMLHttpRequest` for staging & preview | `DataImportView.tsx:299` |
 | **Data Import** | `/api/upload` | `POST` | Commit parsed/staged production records into an ingestion batch | `App.tsx:911` |
@@ -611,11 +582,8 @@ Every backend endpoint verified across `frontend/src/` is cataloged below:
 | **Rules Configuration** | `/api/rules/machines` | `GET` | Fetch available machines filtered by selected stages and batch | `RulesConfigView.tsx:334` |
 | **Rules Configuration** | `/api/rules` | `PUT` | Persist global & scoped threshold overrides and re-evaluate exceptions | `App.tsx:1033` |
 | **Exception Tracker** | `/api/exceptions/{id}` | `PATCH` | Update single exception status, assignee, or timeline note | `App.tsx:958, 984` |
-| **Exception Tracker** | `/api/exceptions/bulk-status` | `POST` | Bulk update statuses (`Resolved` or workflow reset) across exceptions | `App.tsx:1009` |
-| **Maintenance View** | `/api/maintenance` | `POST` | Create a new scheduled/unscheduled downtime incident | `App.tsx:1242` |
-| **Maintenance View** | `/api/maintenance/{id}` | `PATCH` | Update incident status, duration, technician, or corrective notes | `App.tsx:1260` |
-| **Maintenance View** | `/api/maintenance/{id}` | `DELETE` | Delete a maintenance downtime record | `App.tsx:1278` |
-| **Audit & Notifications** | `/api/audit-events` | `POST` | Append a manual client-side audit trail event (e.g., export log) | `App.tsx:384` |
+| **Exception Tracker** | `/api/exceptions/bulk-status` | `POST` | Bulk update statuses (`Resolved` or workflow reset) across exceptions | `App.tsx` |
+| **Audit & Notifications** | `/api/audit-events` | `POST` | Append a manual client-side audit trail event (e.g., export log) | `App.tsx` |
 | **Notifications & Audit** | `/api/notifications/{id}/read` | `PATCH` | Toggle single notification read/unread status | `App.tsx:689` |
 | **Notifications & Audit** | `/api/notifications/mark-all-read` | `POST` | Mark all unread notifications as read | `App.tsx:719` |
 | **Notifications & Audit** | `/api/notifications/{id}/acknowledge` | `PATCH` | Acknowledge critical alert with optional operator note | `App.tsx:740` |
@@ -681,7 +649,7 @@ flowchart LR
 * **`ReportsView.tsx` (Server-Driven Previews & Exports):** Fetches tab-specific JSON snapshots (`GET /api/reports/preview/{reportApiType}`), displays print-styled tables + Chart.js comparisons, and exports files via `GET /api/reports/export/{reportApiType}?format=csv|xlsx` or `window.print()` PDF styling.
 * **`ProductionPerformanceTrends.tsx` & Other Views (Client-Side Exports):**
   * `ProductionPerformanceTrends` generates `.xlsx` (`xlsx` library), `.pdf` (`jspdf` + `jspdf-autotable`), `.csv`, and `.json` **entirely in the browser** from filtered state.
-  * `DataValidationView` (`handleDownloadQuarantineErrorsCSV`), `MaintenanceView` (`handleExportMaintenanceCSV`), and `AuditTrackerView` (`handleExportCSV`) also build client-side CSV blobs directly in the browser, while `DataValidationView`'s Clean CSV and Clean XLSX buttons fetch server files from `/api/export-clean` and `/api/validation/export-xlsx`.
+  * `DataValidationView` (`handleDownloadQuarantineErrorsCSV`) and `AuditTrackerView` (`handleExportCSV`) also build client-side CSV blobs directly in the browser, while `DataValidationView`'s Clean CSV and Clean XLSX buttons fetch server files from `/api/export-clean` and `/api/validation/export-xlsx`.
 
 ---
 
@@ -721,7 +689,6 @@ Four views render Chart.js v4 canvases via `react-chartjs-2`:
 * `ProductionPerformanceTrends.tsx`: Mixed `<Chart>` (Trend Lines + Threshold Dashed Guides) & `<Bar>` (Horizontal Grouped Machine Comparison)
 * `PerformanceAnalysisView.tsx`: `<Line>` (Achievement & Wastage Trends) & `<Bar>` (Stage Comparison)
 * `MachineComparisonSection.tsx`: `<Bar>` (Grouped Machine A vs. B Metric Comparison)
-* `MaintenanceView.tsx`: `<Bar>` (Scheduled vs. Unscheduled by Stage) & `<Doughnut>` (Downtime by Root-Cause Category)
 * `ReportsView.tsx`: `<Bar>` (Stage Output & Achievement Comparison inside print-ready preview)
 
 ### Responsive Layout & Print Stylesheet (`@media print`)
@@ -754,7 +721,7 @@ Four views render Chart.js v4 canvases via `react-chartjs-2`:
 | :--- | :--- | :--- | :--- |
 | `react` / `react-dom` | `19.0.1` | Core UI runtime & concurrent root mount | Actively used |
 | `@supabase/supabase-js` | `^2.119.2` | Password auth, session persistence, token refresh & password reset | Actively used |
-| `chart.js` / `react-chartjs-2` | `^4.6.1` / `^5.3.1` | Bar, Line, Mixed & Doughnut charts across 5 analytical views | Actively used |
+| `chart.js` / `react-chartjs-2` | `^4.6.1` / `^5.3.1` | Bar, Line, and Mixed charts across 4 analytical views | Actively used |
 | `lucide-react` | `^0.546.0` | Iconography across all chrome, forms, charts & tables | Actively used |
 | `jspdf` / `jspdf-autotable` | `^4.2.1` / `^5.0.9` | Client-side PDF table export in `ProductionPerformanceTrends.tsx` | Used in 1 component |
 | `xlsx` | `^0.18.5` | Client-side Excel generation (`ProductionPerformanceTrends.tsx`, `DataValidationView.tsx`) | Used in 2 components |
@@ -829,28 +796,26 @@ This section strictly separates **verified findings observed directly in source 
    * `ExceptionDetailModal.tsx:30` hardcodes `const [authorName] = useState('Jugumaya Saha Disha (QA Lead)');` instead of receiving `currentUser.name` from `App.tsx`, misattributing exception status/note authorship for other logged-in roles.
 3. **Orphaned & Dead Code Modules:**
    * **`frontend/src/utils/dateRange.ts` (`200L`):** Completely unimported anywhere in `frontend/src/`. All date range state and filtering helpers were superseded by `frontend/src/components/DateRangeFilter.tsx`.
-   * **`frontend/src/utils/engine.ts` (`1,223L`):** `8` of its `17` exports (`processRawDataset`, `detectExceptions`, `computeAggregates`, `verifyErpFormat`, `applyColumnMappingToRecords`, `resolveEffectiveThresholds`, `isStrictCalendarIsoDate`, `ValidationProcessingResult`) are unused anywhere in the frontend after ETL moved to FastAPI.
-   * **`frontend/src/utils/maintenanceConstants.ts`:** Exports `computeMaintenanceSummary`, which is never imported elsewhere.
+   * **`frontend/src/utils/engine.ts` (`1,221L`):** `8` of its `17` exports (`processRawDataset`, `detectExceptions`, `computeAggregates`, `verifyErpFormat`, `applyColumnMappingToRecords`, `resolveEffectiveThresholds`, `isStrictCalendarIsoDate`, `ValidationProcessingResult`) are unused anywhere in the frontend after ETL moved to FastAPI.
 4. **Monolithic Component Sizes:**
-   * Ten components exceed `1,000` lines each—led by `DataValidationView.tsx` (`3,529L`, `38` `useState` hooks, `67` total `useState`/`useEffect`/`useMemo`/`useRef` calls), `PerformanceAnalysisView.tsx` (`2,888L`), `DataImportView.tsx` (`2,166L`), `ReportsView.tsx` (`2,157L`), `App.tsx` (`1,701L`), `ProductionPerformanceTrends.tsx` (`1,603L`), and `MaintenanceView.tsx` (`1,551L`)—making localized maintenance and testing difficult.
-5. **10-Endpoint Waterfall Refetch on Every Mutation:**
-   * `App.tsx:253-373` (`loadAllData`) fetches 10 API endpoints in parallel (`summary`, `records?all=true`, `records?validation=true`, `validation/errors`, `exceptions`, `rules`, `imports`, `notifications`, `maintenance`, `audit-events`). Single-item mutations (e.g., resolving one exception, logging one maintenance ticket, or marking a notification read) trigger `loadAllData()` across the entire app, creating unnecessary bandwidth and UI re-render overhead.
+   * Several components exceed `1,000` lines each—led by `DataValidationView.tsx` (`3,481L`), `PerformanceAnalysisView.tsx` (`2,884L`), `DataImportView.tsx` (`2,154L`), `ReportsView.tsx` (`2,088L`), `ProductionPerformanceTrends.tsx` (`1,516L`), and `App.tsx` (`1,484L`)—making localized maintenance and testing difficult.
+5. **9-Endpoint Waterfall Refetch on Every Mutation:**
+   * `App.tsx` (`loadAllData`) fetches 9 API endpoints in parallel (`summary`, `records`, `records?include_unvalidated=true`, `validation-errors`, `exceptions`, `rules`, `imports`, `notifications`, `audit-events`). Single-item mutations (e.g., resolving one exception or marking a notification read) trigger `loadAllData()` across the entire app, creating unnecessary bandwidth and UI re-render overhead.
 6. **Mixed State Ownership (Direct `apiFetch` Calls Bypassing `App.tsx`):**
    * While `App.tsx` owns shared state, `DataImportView.tsx`, `DataValidationView.tsx`, `RulesConfigView.tsx`, and `ReportsView.tsx` perform direct `apiFetch` (and `XMLHttpRequest`) calls alongside `App.tsx` callbacks, splitting network error handling across five files.
 7. **Unreachable Fallback & Unused Props in Shell Chrome:**
-   * `App.tsx:1642-1657` renders a `"Route Not Found"` card inside `<main>`, yet `useEffect` (`L654-L660`) and `handleSelectTab` (`L644-L652`) coerce any unrecognized tab back to `'dashboard'`, making that UI fallback unreachable.
-   * `Header.tsx` declares 6 optional/callback props (`setActiveTab`, `onQuickUploadClick`, `onResetSampleData`, `isResetting`, `onSimulateLoginFailure`, `onSimulateLogout`) that are never rendered in its JSX.
+   * `App.tsx` renders a `"Route Not Found"` card inside `<main>`, yet `useEffect` and `handleSelectTab` coerce any unrecognized tab back to `'dashboard'`, making that UI fallback unreachable.
+   * `Header.tsx` declares optional/callback props (`setActiveTab`, `onQuickUploadClick`, `onResetSampleData`, `isResetting`, `onSimulateLoginFailure`, `onSimulateLogout`) that are never rendered in its JSX.
 8. **Missing Reliability, Type Strictness & Accessibility Guardrails:**
    * **No `ErrorBoundary`:** Neither `main.tsx` nor `App.tsx` wraps workspace tabs in a React Error Boundary; an uncaught exception in any chart or table crashes the entire SPA.
    * **Non-Strict TypeScript:** `tsconfig.json` lacks `"strict": true`, allowing implicit `any` payloads across API responses (`Record<string, any>`).
-   * **Accessibility Gaps:** Interactive `div` elements with `onClick` handlers appear in `DashboardView.tsx` (`5`), `DataImportView.tsx`, `DataValidationView.tsx`, `Header.tsx`, `NotificationModal.tsx`, and `Sidebar.tsx`, while `MachineComparisonSection.tsx`, `MaintenanceView.tsx`, `NotificationModal.tsx`, and `ReportsView.tsx` contain `0` `aria-*` attributes.
+   * **Accessibility Gaps:** Interactive `div` elements with `onClick` handlers appear in `DashboardView.tsx`, `DataImportView.tsx`, `DataValidationView.tsx`, `Header.tsx`, `NotificationModal.tsx`, and `Sidebar.tsx`, while `MachineComparisonSection.tsx`, `NotificationModal.tsx`, and `ReportsView.tsx` contain `0` `aria-*` attributes.
    * **No Browser History Sync:** Changing `activeTab` does not push `?tab=` updates via `window.history.pushState`, breaking native browser Back/Forward navigation.
 
 ### B. Recommended Engineering Improvements
 
 1. **Fix Hook Ordering Immediately:** Move early returns (`if (!isOpen) return null;`, `if (batches.length === 0) return null;`, `if (!exception) return null;`) **below** all React hook declarations in `NotificationModal.tsx`, `ActiveDatasetBar.tsx`, and `ExceptionDetailModal.tsx`, or conditionally mount modals in `App.tsx`.
-2. **Pass `currentUser` to `ExceptionDetailModal`:** Remove the hardcoded `Jugumaya Saha Disha (QA Lead)` string and bind comment/status attribution to the authenticated session user.
+2. **Pass `currentUser` to `ExceptionDetailModal`:** Ensure comment/status authorship consistently reflects the authenticated session user.
 3. **Decompose Monolithic Views & Prune Dead Code:** Split `DataValidationView.tsx` (modals, quarantine table, health summary), `PerformanceAnalysisView.tsx` (filter sidebar, stage/shift cards, machine ranking), and `DataImportView.tsx` (upload card, QA tools, batch modal) into sub-components; remove orphaned `utils/dateRange.ts` and unused legacy ETL functions in `utils/engine.ts`.
-4. **Adopt Granular State Mutations or React Query:** Replace full 10-request `loadAllData()` calls after minor actions with targeted endpoint refreshes or `@tanstack/react-query` cache invalidation.
+4. **Adopt Granular State Mutations or React Query:** Replace full 9-request `loadAllData()` calls after minor actions with targeted endpoint refreshes or `@tanstack/react-query` cache invalidation.
 5. **Add `ErrorBoundary`, `pushState` Routing & Automated Tests:** Wrap workspace tabs in a reusable `ErrorBoundary`, synchronize `activeTab` with `window.history.pushState`/`popstate`, enable `strict: true` in `tsconfig.json`, and introduce Vitest + React Testing Library coverage for critical workflows (import staging, validation quick-fixes, KPI release, and RBAC guards).
-

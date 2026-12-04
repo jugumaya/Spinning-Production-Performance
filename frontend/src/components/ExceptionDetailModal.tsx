@@ -160,7 +160,7 @@ export const ExceptionDetailModal: React.FC<ExceptionDetailModalProps> = ({
               type="text"
               value={assignedTo}
               onChange={(e) => setAssignedTo(e.target.value)}
-              placeholder="e.g. Rashidul Hasan (Production Manager) or Maintenance Team"
+              placeholder="e.g. Rashidul Hasan (Production Manager) or Shift Engineering Team"
               className="eb-input w-full px-3 py-2"
             />
           </div>

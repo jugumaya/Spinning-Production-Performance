@@ -2,8 +2,8 @@
 
 **Project:** Spinning Production Performance Monitoring, Analysis and Exception Detection System (Euro Bangla IT – Spinning Division)  
 **Database Engine:** Supabase PostgreSQL 15+ via SQLAlchemy 2.x + Psycopg 3 (`psycopg[binary]`)  
-**Schema Version:** `2.4.0` (`alembic upgrade head` -> `0001_initial_migration`)  
-**Verified Parity:** **10 tables**, **181 columns**, **14 indexes**, **1 role check constraint**, **1 consolidated Alembic migration (`0001_initial_migration`)**, **0 DDL Foreign Keys** (application-coordinated referential integrity).
+**Schema Version:** `2.5.0` (`alembic upgrade head` -> `0003_drop_maintenance_table`)  
+**Verified Parity:** **9 active application ORM tables**, **164 columns**, **13 active indexes**, **1 role check constraint**, **0 DDL Foreign Keys** (application-coordinated referential integrity).
 
 ---
 
@@ -17,18 +17,20 @@
 
 ---
 
-## 2. Consolidated Alembic Baseline (`0001_initial_migration`)
+## 2. Alembic Migration Chain (`0001` -> `0002` -> `0003`)
 
 | Revision ID | File | Depends On | Summary |
 | :--- | :--- | :--- | :--- |
-| `0001_initial_migration` | `alembic/versions/0001_initial_migration.py` | *Base (`None`)* | Creates all 10 PostgreSQL tables (181 columns), `users.supabase_user_id` + nullable `users.password_hash`, `chk_users_role_allowed` (`admin`, `operator`, `production_manager`), `threshold_rules` scoped & notification settings columns, `app_notifications.recipient_role` default `'Production Managers'`, and all 14 analytical/auth indexes idempotently. |
+| `0001_initial_migration` | `alembic/versions/0001_initial_migration.py` | *Base (`None`)* | Creates baseline PostgreSQL schema, `users.supabase_user_id` + nullable `users.password_hash`, `chk_users_role_allowed` (`admin`, `operator`, `production_manager`), `threshold_rules` scoped & notification settings columns, `app_notifications.recipient_role` default `'Production Managers'`, and analytical/auth indexes idempotently. |
+| `0002_reconcile_roles` | `alembic/versions/0002_reconcile_roles.py` | `0001_initial_migration` | Idempotent forward reconciliation normalizing legacy roles/notification defaults, adding missing columns, and verifying baseline indexes. |
+| `0003_drop_maintenance_table` | `alembic/versions/0003_drop_maintenance_table.py` | `0002_reconcile_roles` | Reversible drop of the unused `maintenance_incidents` table and `idx_maintenance_machine_date` index, leaving all 9 active tables and production data untouched. |
 
-- **Existing Databases Transitioning from Prior Revisions:** Databases already initialized under the legacy 5-revision chain preserve all data and stamp the consolidated baseline without table recreation via `alembic stamp 0001_initial_migration`.
-- Reference SQL equivalents live in `database/supabase_schema.sql` (authoritative DDL + 14 indexes + optional audit trigger) and `database/seed_data.sql` (idempotent baseline seed rows).
+- **Existing Databases Transitioning from Prior Revisions:** Databases already initialized under the legacy 5-revision chain preserve all data and stamp the consolidated baseline without table recreation via `alembic stamp 0001_initial_migration`, then run `alembic upgrade head`.
+- Reference SQL equivalents live in `database/supabase_schema.sql` and `database/seed_data.sql` (idempotent baseline seed rows).
 
 ---
 
-## 3. Complete 10-Table Schema (181 Columns)
+## 3. Complete Active Application Schema (9 Tables · 164 Columns)
 
 ### 3.1 `users` (13 Columns) — `backend/app/models/user.py` (`DBUser`)
 Stores authoritative application RBAC profiles linked 1:1 to Supabase Auth UUIDs (`sub` claim).
@@ -162,17 +164,7 @@ Production-Manager-submitted threshold calibration proposals awaiting Admin revi
 - `status VARCHAR(50) DEFAULT 'pending'` (`pending | approved | rejected`)
 - `reviewed_by VARCHAR(100) NULL`, `reviewed_at TIMESTAMPTZ NULL`, `review_notes TEXT NULL`
 
-### 3.8 `maintenance_incidents` (17 Columns) — `backend/app/models/maintenance.py` (`DBMaintenanceIncident`)
-Machine stoppage & preventive maintenance logs powering MTTR telemetry (`Open | In Progress | Scheduled | Resolved`).
-- `id VARCHAR(100) PRIMARY KEY`
-- `machine_id VARCHAR(50) NOT NULL`, `stage_name VARCHAR(50) NOT NULL`, `shift_name VARCHAR(50) NOT NULL`, `log_date VARCHAR(20) NOT NULL`
-- `duration_mins INTEGER DEFAULT 0`, `downtime_type VARCHAR(50) DEFAULT 'unscheduled'`
-- `reason_code VARCHAR(50) NOT NULL`, `reason_category VARCHAR(100) NOT NULL`
-- `description TEXT NOT NULL`, `corrective_action TEXT DEFAULT ''`, `technician_name VARCHAR(100) DEFAULT 'TBD'`
-- `status VARCHAR(50) DEFAULT 'Resolved'`, `production_order_id VARCHAR(50) DEFAULT ''`, `estimated_output_loss_kg DOUBLE PRECISION DEFAULT 0.0`
-- `created_at TIMESTAMPTZ NOT NULL`, `resolved_at TIMESTAMPTZ NULL`
-
-### 3.9 `app_notifications` (14 Columns) — `backend/app/models/notification.py` (`DBAppNotification`)
+### 3.8 `app_notifications` (14 Columns) — `backend/app/models/notification.py` (`DBAppNotification`)
 In-app operational alerts, unread counters, and floor acknowledgment tracking.
 - `id VARCHAR(100) PRIMARY KEY`
 - `category VARCHAR(50) NOT NULL`, `severity VARCHAR(20) NOT NULL`, `title VARCHAR(255) NOT NULL`, `description TEXT NOT NULL`
@@ -180,7 +172,7 @@ In-app operational alerts, unread counters, and floor acknowledgment tracking.
 - `read_status VARCHAR(20) DEFAULT 'unread'`, `recipient_role VARCHAR(100) DEFAULT 'Production Managers'`
 - `acknowledged BOOLEAN DEFAULT false`, `acknowledged_at TIMESTAMPTZ NULL`, `acknowledged_by VARCHAR(100) NULL`, `metadata_json TEXT DEFAULT '{}'`
 
-### 3.10 `system_audit_logs` (16 Columns) — `backend/app/models/audit.py` (`DBAuditEvent`)
+### 3.9 `system_audit_logs` (16 Columns) — `backend/app/models/audit.py` (`DBAuditEvent`)
 Append-only security and operational audit trail protected by FastAPI HTTP `403` routes and optional PostgreSQL `BEFORE UPDATE OR DELETE` trigger (`trg_prevent_mutation_system_audit_logs`).
 - `id VARCHAR(100) PRIMARY KEY`, `timestamp TIMESTAMPTZ NOT NULL`
 - `user_id VARCHAR(50) NOT NULL`, `user_name VARCHAR(100) NOT NULL`, `user_role VARCHAR(100) NOT NULL`
@@ -190,7 +182,7 @@ Append-only security and operational audit trail protected by FastAPI HTTP `403`
 
 ---
 
-## 4. Analytical Indexes (14 Total)
+## 4. Analytical Indexes (13 Active)
 
 | Index Name | Table | Columns |
 | :--- | :--- | :--- |
@@ -206,6 +198,4 @@ Append-only security and operational audit trail protected by FastAPI HTTP `403`
 | `idx_audit_logs_timestamp` | `system_audit_logs` | `(timestamp)` |
 | `idx_audit_logs_user` | `system_audit_logs` | `(user_id)` |
 | `idx_audit_logs_category` | `system_audit_logs` | `(category)` |
-| `idx_maintenance_machine_date` | `maintenance_incidents` | `(machine_id, log_date)` |
 | `idx_notifications_read` | `app_notifications` | `(read_status, created_at)` |
-

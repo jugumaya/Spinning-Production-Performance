@@ -54,7 +54,7 @@ def preview_report(
     - Request Source: `frontend/src/components/ReportsView.tsx`
     - Parameters: Path `report_type` (10 supported types); Query `batch_id`, `from_date`, `to_date`, `selected_date`, `granularity`, `stage_name`, `stage_names[]`, `shift_name`, `search`, `report_title`
     - Router / Service: `reports.py:preview_report()` -> `report_service.build_filtered_report()`
-    - Database Interaction: Queries scoped `production_records`, `import_batches`, `performance_exceptions`, `maintenance_incidents`, or `system_audit_logs`
+    - Database Interaction: Queries scoped `production_records`, `import_batches`, `performance_exceptions`, or `system_audit_logs`
     - Response: `200 OK` `{ report_type, title, summary, rows, columns, applied_filters, generated_at }`
     - Error Responses: `400`/`422` (invalid report type or date range), `401 Unauthorized`, `403 Forbidden` (operator previewing `audit_tracker`)
     """

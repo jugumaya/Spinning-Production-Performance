@@ -1037,8 +1037,6 @@ export const RulesConfigView: React.FC<RulesConfigViewProps> = ({
                     ? 'Active + Plant Catalog'
                     : machineSource === 'all_records'
                     ? 'Production Logs'
-                    : machineSource === 'maintenance_log'
-                    ? 'Maintenance Logs'
                     : 'Plant Catalog'}
                 </span>
               </div>
@@ -1095,7 +1093,7 @@ export const RulesConfigView: React.FC<RulesConfigViewProps> = ({
               <label htmlFor="ach-critical-input" className="font-semibold text-slate-900 block mb-1">
                 Critical Exception Threshold (%)
               </label>
-              <p className="text-slate-500 text-[11px] mb-2">Dispatches critical case requiring immediate maintenance inspection</p>
+              <p className="text-slate-500 text-[11px] mb-2">Dispatches critical case requiring immediate production inspection</p>
               <div className="flex items-center gap-2">
                 <input
                   id="ach-critical-input"

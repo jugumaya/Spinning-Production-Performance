@@ -1,7 +1,7 @@
 -- ============================================================================
 -- EuroBangla IT - Spinning Production Performance Monitoring & Exception Detection
 -- Clean Baseline SQL Seed (Configuration + RBAC Profiles + Audit Init Marker)
--- Database: Supabase PostgreSQL 15+ (aligned with active 10-table Alembic schema)
+-- Database: Supabase PostgreSQL 15+ (aligned with active 9-table Alembic schema)
 -- Note: Operational production tables intentionally start empty until CSV/Excel import.
 -- ============================================================================
 
@@ -84,5 +84,3 @@ INSERT INTO system_audit_logs (
     '127.0.0.1',
     '{}'
 ) ON CONFLICT (id) DO NOTHING;
-
-

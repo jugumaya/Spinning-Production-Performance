@@ -24,11 +24,11 @@ flowchart TB
     ROOT --> W3["1.3 Two-Tier Validation Lab<br/>(Week 3)"]
     ROOT --> W4["1.4 KPI & Performance Analytics<br/>(Week 4)"]
     ROOT --> W5["1.5 Rules & Exception Detection<br/>(Week 5)"]
-    ROOT --> W6["1.6 Machine MTTR, Audit & Reports<br/>(Week 6)"]
+    ROOT --> W6["1.6 Machine Compare, Audit & Reports<br/>(Week 6)"]
     ROOT --> W7["1.7 QA Testing, Docs & Deployment<br/>(Week 7)"]
 
     W1 --> W1A["1.1.1 Zero-ERP Boundary & 6 Stages"]
-    W1 --> W1B["1.1.2 10-Table PostgreSQL & Alembic"]
+    W1 --> W1B["1.1.2 PostgreSQL Schema & Alembic"]
     W2 --> W2A["1.2.1 Landing, Login & Supabase Auth"]
     W2 --> W2B["1.2.2 Two-Step File Staging & Upload"]
     W3 --> W3A["1.3.1 Tier 1/2 Validation Rules"]
@@ -37,7 +37,7 @@ flowchart TB
     W4 --> W4B["1.4.2 Stage/Shift Charts & Trends"]
     W5 --> W5A["1.5.1 Scoped Rules & Approvals"]
     W5 --> W5B["1.5.2 Exception Engine & 4-Stage Triage"]
-    W6 --> W6A["1.6.1 16-Machine Compare & MTTR CRUD"]
+    W6 --> W6A["1.6.1 16-Machine Compare & Shift Analytics"]
     W6 --> W6B["1.6.2 Audit Ledger, Alerts & CSV/XLSX/PDF"]
     W7 --> W7A["1.7.1 17 PostgreSQL Pytest Cases"]
     W7 --> W7B["1.7.2 Docs Suite, Vercel & Render Config"]
@@ -53,7 +53,7 @@ gantt
     axisFormat  W%W
 
     section Foundation & Data
-    W1 Domain, Architecture & 10-Table Schema :w1, 2026-10-05, 7d
+    W1 Domain, Architecture & DB Schema       :w1, 2026-10-05, 7d
     W1 Milestone - Schema & Scope Frozen      :milestone, m1, after w1, 0d
 
     section Core Pipeline
@@ -64,7 +64,7 @@ gantt
 
     section Governance & Telemetry
     W5 Scoped Thresholds, Approvals & Alerts  :w5, after w4, 7d
-    W6 Machine MTTR, Audit Trail & Exports    :w6, after w5, 7d
+    W6 Machine Compare, Audit Trail & Exports :w6, after w5, 7d
 
     section Verification & Delivery
     W7 Pytest Integration, Docs & Deploy Prep :w7, after w6, 7d
@@ -85,7 +85,7 @@ flowchart LR
     B ==> C["W3: Two-Tier Validation Lab<br/>Dur: 1w | ES:2 EF:3 | Float:0"]
     C ==> D["W4: KPI Engine & Dashboard<br/>Dur: 1w | ES:3 EF:4 | Float:0"]
     D ==> E["W5: Rules & Exception Triage<br/>Dur: 1w | ES:4 EF:5 | Float:0"]
-    E ==> F["W6: Machine MTTR, Audit & Reports<br/>Dur: 1w | ES:5 EF:6 | Float:0"]
+    E ==> F["W6: Machine Compare, Audit & Reports<br/>Dur: 1w | ES:5 EF:6 | Float:0"]
     F ==> G["W7: Integration Tests & Deploy Prep<br/>Dur: 1w | ES:6 EF:7 | Float:0"]
 
     A -. "Parallel Doc Prep (Float > 0)" .-> H["Ongoing Docs & SRS Drafting<br/>(Aligned Alongside Core Build)"]
@@ -101,9 +101,9 @@ flowchart LR
     style Title fill:none,stroke:none,font-weight:bold
 
     T1["Week 1–2<br/>Zero-ERP Architecture,<br/>Schema & Auth/Import"] --> T2["Week 3–4<br/>Validation Lab &<br/>Ratio-of-Sums KPIs"]
-    T2 --> T3["Week 5–6<br/>Scoped Rules, Exceptions,<br/>MTTR, Audit & Reports"]
+    T2 --> T3["Week 5–6<br/>Scoped Rules, Exceptions,<br/>Machine Compare, Audit & Reports"]
     T3 --> T4["Week 7<br/>17 PostgreSQL Pytest Cases<br/>& Cloud Blueprints"]
-    T4 --> T5["Post-Baseline Refinement<br/>11 Modular Routers / 14 Services,<br/>Consolidated 0001_initial_migration & Code Audit"]
+    T4 --> T5["Post-Baseline Refinement<br/>10 Modular Routers / 13 Services,<br/>Consolidated 0001_initial_migration & Code Audit"]
 ```
 *Explanation:* Connects the 7-week capstone timeline directly to the verified post-baseline engineering refinements (layer-based backend modularization, consolidated `0001_initial_migration` baseline schema, and codebase audit documented in `PROJECT_CODE_AUDIT.md`).
 
@@ -118,7 +118,7 @@ flowchart TD
     M2 --> M3(["M3 (End W3): Quarantine & KPI Release Gate Verified"])
     M3 --> M4(["M4 (End W4): Safe-Math Dashboard & Trends Operational"])
     M4 --> M5(["M5 (End W5): Scoped Rules & 4-Stage Exceptions Live"])
-    M5 --> M6(["M6 (End W6): Machine MTTR, Audit & CSV/XLSX/PDF Ready"])
+    M5 --> M6(["M6 (End W6): Machine Compare, Audit & CSV/XLSX/PDF Ready"])
     M6 --> M7(["M7 (End W7): 17 Pytest Cases, Typecheck & Build Passing"])
 ```
 *Explanation:* Defines the seven verifiable completion gates across architecture, ingestion, quality gating, KPI visualization, governance, reporting, and automated verification.
@@ -138,11 +138,11 @@ flowchart LR
     SYS -. "Zero Writeback (Blocked)" .-> ERP
 
     OP["Operator<br/>(Operational Role)"] <-->|"View KPIs, Analysis, Clean Exports,<br/>Stage ERP Imports"| SYS
-    PM["Production Manager<br/>(Performance & Exception Governance)"] <-->|"Remediate Validation, Triage Exceptions,<br/>Log Maintenance, Monitor & Request Thresholds"| SYS
+    PM["Production Manager<br/>(Performance & Exception Governance)"] <-->|"Remediate Validation, Triage Exceptions,<br/>Monitor & Request Thresholds"| SYS
     ADM["Admin<br/>(Full System Governance)"] <-->|"Configure Rules, Approve Thresholds,<br/>Manage Users/System, Audit & Export"| SYS
 
     AUTH["Supabase Auth Service<br/>(/auth/v1 & JWKS)"] <-->|"Sign-In, Recovery, JWT Signing"| SYS
-    DB[("Supabase PostgreSQL<br/>(10 Application Tables)")] <-->|"SQLAlchemy / Psycopg 3 Persistence"| SYS
+    DB[("Supabase PostgreSQL<br/>(9 Active Application Tables)")] <-->|"SQLAlchemy / Psycopg 3 Persistence"| SYS
 ```
 *Explanation:* Establishes strict system boundaries: the Spinning ERP provides read-only spreadsheet exports with zero inbound mutation, Supabase Auth handles credential tokens, PostgreSQL persists analytical state, and three internal RBAC actors interact according to server-verified roles.
 
@@ -154,7 +154,7 @@ flowchart LR
     style Title fill:none,stroke:none,font-weight:bold
 
     EXT_ERP["Spinning ERP"] -->|"Finalized Shift Export File"| P0(("0.0<br/>Spinning Performance<br/>Monitoring & Exception<br/>Detection System"))
-    EXT_PM["Production Manager"] -->|"Validation Fixes, Exception Triage,<br/>MTTR Logs, Threshold Requests"| P0
+    EXT_PM["Production Manager"] -->|"Validation Fixes, Exception Triage,<br/>Threshold Requests"| P0
     EXT_ADM["Admin"] -->|"Threshold Config & Approvals,<br/>System Config, Audit Queries"| P0
     EXT_OP["Operator"] -->|"Dashboard Queries, Stage Imports,<br/>Report Previews"| P0
 
@@ -180,24 +180,21 @@ flowchart TD
     P2 -->|"Valid/Quarantined Rows"| D2[("D2: production_records +<br/>validation_quarantine_log")]
     D2 -->|"Released Valid Rows"| P3["3.0 KPI & Analytics Engine<br/>(kpi_service, dashboard.py)"]
     P3 -->|"Stage/Shift/Machine KPIs"| PM
-    P3 -->|"Valid Rows + Downtime > 0"| P5["5.0 Maintenance & MTTR<br/>(maintenance.py)"]
-    P5 <-->|"Maintenance Tickets"| D5[("D5: maintenance_incidents")]
 
     D3[("D3: threshold_rules +<br/>approval_requests")] <-->|"Scoped Rules / Reviews"| P4["4.0 Thresholds & Exception<br/>Detection (threshold.py, exception.py)"]
     P3 -->|"Calculated Row Metrics"| P4
     P4 -->|"Detected Alerts & Status"| D4[("D4: performance_exceptions +<br/>app_notifications")]
 
-    D2 --> P6["6.0 Report & Clean Exporter<br/>(reports.py, report_service)"]
-    D4 --> P6
-    D5 --> P6
-    P6 -->|"CSV / XLSX / PDF"| PM
+    D2 --> P5["5.0 Report & Clean Exporter<br/>(reports.py, report_service)"]
+    D4 --> P5
+    P5 -->|"CSV / XLSX / PDF"| PM
 
-    P1 -.->|"Append Events"| D6[("D6: system_audit_logs")]
-    P2 -.->|"Append Events"| D6
-    P4 -.->|"Append Events"| D6
-    P6 -.->|"Append Export Log"| D6
+    P1 -.->|"Append Events"| D5[("D5: system_audit_logs")]
+    P2 -.->|"Append Events"| D5
+    P4 -.->|"Append Events"| D5
+    P5 -.->|"Append Export Log"| D5
 ```
-*Explanation:* Decomposes process `0.0` into six functional processes (`1.0` through `6.0`) backed by actual PostgreSQL data stores (`D1..D6`), highlighting how validated data drives KPIs, exceptions, maintenance sync, reports, and append-only auditing.
+*Explanation:* Decomposes process `0.0` into five functional processes (`1.0` through `5.0`) backed by actual PostgreSQL data stores (`D1..D5`), highlighting how validated data drives KPIs, exceptions, reports, and append-only auditing.
 
 ### B.4 Data Flow Diagram (DFD) — Level 2 (Validation Lab & Exception Detection)
 
@@ -233,7 +230,7 @@ flowchart TD
     L["Public Landing -> LoginPage<br/>(Supabase Auth Sign-In)"] --> S["POST /api/auth/sync<br/>(Resolve DB RBAC Profile)"]
     S --> D{"User Role?"}
     D -- "Operator" --> R["Operational & Read Workspace:<br/>Dashboard, Analysis, Machine Compare,<br/>Stage ERP Import, Clean Exports, Previews"]
-    D -- "Production Manager" --> W["Performance & Governance:<br/>Validation Lab -> Release KPI, Exceptions Triage,<br/>Maintenance CRUD, Threshold Monitoring/Requests"]
+    D -- "Production Manager" --> W["Performance & Governance:<br/>Validation Lab -> Release KPI, Exceptions Triage,<br/>Threshold Monitoring & Requests"]
     D -- "Admin" --> A["Full System Administration:<br/>Threshold Configuration, Approval Decisions,<br/>System Settings & User Governance"]
     W --> E["Reports Preview & Download<br/>(CSV / XLSX / PDF) + Audit Trail"]
     A --> E
@@ -256,7 +253,7 @@ flowchart TB
         S2 -- "Yes" --> S3["Open Validation Lab:<br/>Quick Fix / Edit / Soft Delete"]
         S3 --> S4["Revalidate & Release Batch to KPI"]
         S2 -- "No" --> S4
-        S4 --> S5["Monitor KPIs, Triage Exceptions & Log Maintenance"]
+        S4 --> S5["Monitor KPIs & Triage Exceptions"]
         S5 --> S6["Propose Threshold Change Request if Needed"]
     end
 
@@ -300,10 +297,9 @@ flowchart LR
         UC4(("UC-04 Stage & Upload ERP CSV/XLSX"))
         UC5(("UC-05 Remediate Quarantine & Release KPI"))
         UC6(("UC-06 Triage Exceptions & Update Notes"))
-        UC7(("UC-07 CRUD Maintenance & MTTR Logs"))
-        UC8(("UC-08 Monitor Rules & Submit Threshold Request"))
-        UC9(("UC-09 Configure Rules & Approve Requests"))
-        UC10(("UC-10 Inspect Audit Trail & Export PDF/XLSX/CSV"))
+        UC7(("UC-07 Monitor Rules & Submit Threshold Request"))
+        UC8(("UC-08 Configure Rules & Approve Requests"))
+        UC9(("UC-09 Inspect Audit Trail & Export PDF/XLSX/CSV"))
     end
 
     OP --- UC1
@@ -318,22 +314,20 @@ flowchart LR
     PM --- UC5
     PM --- UC6
     PM --- UC7
-    PM --- UC8
-    PM --- UC10
+    PM --- UC9
 
     ADM --- UC1
     ADM --- UC2
     ADM --- UC4
     ADM --- UC5
     ADM --- UC6
-    ADM --- UC7
+    ADM --- UC8
     ADM --- UC9
-    ADM --- UC10
 
     ERP -.->|"supplies finalized file"| UC4
     UC1 -.->|"verifies JWT via"| AUTH
 ```
-*Explanation:* Maps actual RBAC permissions verified in `backend/app/core/dependencies.py` and `App.tsx`: Operators hold authenticated viewing, dataset switching, clean exports, and staged ERP data import (`UC-01..04`); Production Managers additionally remediate Validation Lab batches, triage exceptions, manage maintenance MTTR, monitor thresholds read-only, submit threshold change requests, view audits, and export reports (`UC-05..08, UC-10`); Admins hold full system administration, threshold configuration (`PUT /api/rules`), and threshold approval authority (`UC-09`).
+*Explanation:* Maps actual RBAC permissions verified in `backend/app/core/dependencies.py` and `App.tsx`: Operators hold authenticated viewing, dataset switching, clean exports, and staged ERP data import (`UC-01..04`); Production Managers additionally remediate Validation Lab batches, triage exceptions, monitor thresholds read-only, submit threshold change requests, view audits, and export reports (`UC-05..07, UC-09`); Admins hold full system administration, threshold configuration (`PUT /api/rules`), and threshold approval authority (`UC-08`).
 
 ### B.8 Functional Decomposition Diagram
 
@@ -347,11 +341,11 @@ flowchart TB
     SYS --> M2["Data Ingestion<br/>(Stage, Upload, Active Scope, QA Sandbox)"]
     SYS --> M3["Validation Lab<br/>(Tier 1/2 Checks, Fix/Edit/Delete, Clean Export)"]
     SYS --> M4["KPI & Performance<br/>(Dashboard, 6-Stage Breakdown, Trends)"]
-    SYS --> M5["Machine & Maintenance<br/>(16-Machine Compare, MTTR CRUD, Sync)"]
+    SYS --> M5["Machine Comparison<br/>(16-Machine Compare, Shift & Downtime Analytics)"]
     SYS --> M6["Thresholds & Exceptions<br/>(Global/Scoped Rules, Approvals, 4-Stage Triage)"]
     SYS --> M7["Governance & Reporting<br/>(Notifications, Immutable Audit, 10 Reports)"]
 ```
-*Explanation:* Breaks the platform down cleanly from top-level capability into seven functional subsystems mirroring the 11 UI tabs and 11 FastAPI routers.
+*Explanation:* Breaks the platform down cleanly from top-level capability into seven functional subsystems mirroring the 10 UI tabs and 10 FastAPI routers.
 
 ---
 
@@ -437,15 +431,6 @@ classDiagram
         +str triggering_rule
         +str status
     }
-    class DBMaintenanceIncident {
-        +str id
-        +str machine_id
-        +str stage_name
-        +int duration_mins
-        +str downtime_type
-        +str reason_code
-        +str status
-    }
     class DBAppNotification {
         +str id
         +str category
@@ -470,9 +455,8 @@ classDiagram
     DBImportBatch "1" --> "0..*" DBValidationError : isolates
     DBProductionRecord "1" --> "0..*" DBValidationError : flags
     DBProductionRecord "1" --> "0..*" DBPerformanceException : triggers
-    DBProductionRecord "0..1" --> "0..1" DBMaintenanceIncident : syncs_downtime
 ```
-*Explanation:* Shows the exact 10 SQLAlchemy 2.x ORM model classes defined across `backend/app/models/*.py` (note: `FlexibleUTCDateTime` in `models/base.py` provides UTC `TIMESTAMPTZ` normalization across their timestamp fields).
+*Explanation:* Shows the exact `9` active SQLAlchemy 2.x ORM model classes defined across `8` entity modules in `backend/app/models/` (note: `FlexibleUTCDateTime` in `models/base.py` provides UTC `TIMESTAMPTZ` normalization across their timestamp fields).
 
 ### C.2 Class Diagram — Backend Services, Export Helpers & Frontend Type Contracts
 
@@ -533,7 +517,7 @@ flowchart TB
 
     subgraph FE["Frontend Component Package (frontend/src/)"]
         APP["App.tsx Shell"]
-        VIEWS["22 UI View & Modal Components"]
+        VIEWS["21 UI View & Modal Components"]
         API_C["utils/api.ts (apiFetch)"]
         SUPA_C["utils/supabaseClient.ts"]
         ENG["utils/engine.ts & machineComparison.ts"]
@@ -546,9 +530,9 @@ flowchart TB
     subgraph BE["FastAPI Component Package (backend/app/)"]
         MAIN["main.py Composition Root"]
         CORE["core/ (config, security, dependencies)"]
-        ROUTERS["11 Modular API Routers (api/)"]
-        SVCS["14 Domain Services (services/)"]
-        MODELS["9 ORM Model Files & 7 Schema Files"]
+        ROUTERS["10 Modular API Routers (api/)"]
+        SVCS["13 Domain Services (services/)"]
+        MODELS["8 ORM Entity Modules & 7 Schema Files"]
         DBMOD["database/supabase_client.py"]
         MAIN --> ROUTERS
         ROUTERS --> CORE
@@ -624,7 +608,7 @@ flowchart TB
     subgraph Supabase["<<cloud>> Supabase Managed Infrastructure"]
         AUTH["<<service>> Supabase Auth (/auth/v1, JWKS)"]
         PGB["<<service>> Supavisor / PgBouncer Pooler"]
-        PG[("<<database>> PostgreSQL 15+ (10 Tables)")]
+        PG[("<<database>> PostgreSQL 15+ (9 Active App Tables)")]
     end
 
     Vercel -->|"Serves JS/HTML"| Browser
@@ -677,7 +661,7 @@ flowchart TD
     ZeroErr -- "No" --> Remediate
     ZeroErr -- "Yes" --> Release["POST /api/validation/release-kpi"]
     HasErr -- "No" --> Release
-    Release --> Eval["Compute KPIs, Evaluate Scoped Rules,<br/>Sync Maintenance & Append Audit Log"]
+    Release --> Eval["Compute KPIs, Evaluate Scoped Rules<br/>& Append Audit Log"]
     Eval --> End
 ```
 *Explanation:* Models decision branches and remediation loops from initial ERP spreadsheet selection through Two-Tier quarantine resolution and final KPI release.
@@ -760,7 +744,7 @@ sequenceDiagram
     UI->>Client: POST /api/validation/release-kpi
     Client->>Router: POST /api/validation/release-kpi
     Router->>Svc: release_batch_to_kpi()
-    Svc->>PG: Set status=validated, is_active_scope=true & sync exceptions/maintenance
+    Svc->>PG: Set status=validated, is_active_scope=true & evaluate exceptions
     PG-->>Svc: Released batch
     Router-->>UI: 200 JSON summary -> Dashboard refreshes
 ```
@@ -831,7 +815,7 @@ sequenceDiagram
     UI->>Client: GET /api/reports/preview/{report_type}?filters...
     Client->>Router: GET /api/reports/preview/{report_type}
     Router->>Svc: build_report_data()
-    Svc->>PG: SELECT scoped production_records, exceptions, maintenance, audit
+    Svc->>PG: SELECT scoped production_records, exceptions, audit
     PG-->>Svc: Aggregated rows
     Svc-->>Router: Preview DTO
     Router-->>UI: 200 JSON preview table
@@ -842,7 +826,7 @@ sequenceDiagram
     Svc-->>Router: Binary StreamingResponse
     Router-->>UI: File download saved by browser
 ```
-*Explanation:* Covers all 10 report categories (`production`, `wastage_analysis`, `downtime_maintenance`, `exception_summary`, `machine_comparison`, `shift_performance`, `validation_quality`, `threshold_compliance`, `audit_tracker`, `executive_summary`) via live JSON preview and server-side binary export.
+*Explanation:* Covers all 10 report categories (`production`, `wastage_analysis`, `downtime`, `exception_analytics`, `machine_performance`, `shift_performance`, `validation`, `target_vs_actual`, `efficiency`, `audit_tracker`) via live JSON preview and server-side binary export.
 
 ### D.3 State Machine Diagrams
 
@@ -915,7 +899,7 @@ flowchart TB
     ERP["Existing Factory Spinning ERP<br/>(Read-Only CSV/XLS/XLSX Source)"] -->|"Manual Export"| FE
 
     subgraph FE["Tier 1: Frontend Presentation SPA (React 19 + TypeScript + Vite 8)"]
-        SHELL["App.tsx (11 Canonical Tabs + ActiveDatasetBar)"]
+        SHELL["App.tsx (10 Canonical Tabs + ActiveDatasetBar)"]
         CHARTS["Chart.js 4 + Client jsPDF/SheetJS + Print CSS"]
         CLIENT["utils/api.ts (apiFetch) + supabaseClient.ts"]
         SHELL --- CHARTS
@@ -928,16 +912,16 @@ flowchart TB
 
     subgraph BE["Tier 2: Backend REST & Analytics API (Python FastAPI)"]
         SEC["core/security.py + core/dependencies.py (JWT + DB RBAC)"]
-        API["11 Modular Routers (backend/app/api/*.py)"]
-        SVC["14 Domain Services (Pandas, NumPy, OpenPyXL, %PDF-1.4)"]
-        ORM["9 SQLAlchemy 2.x Model Modules + 7 Pydantic Schema Modules"]
+        API["10 Modular Routers (backend/app/api/*.py)"]
+        SVC["13 Domain Services (Pandas, NumPy, OpenPyXL, %PDF-1.4)"]
+        ORM["8 ORM Entity Modules (9 Classes) + 7 Pydantic Schema Modules"]
         RAW["database/uploads/ Raw File Archive"]
         SEC --> API --> SVC --> ORM
         SVC --> RAW
     end
 
     subgraph DB["Tier 3: Managed Persistence"]
-        PG[("Supabase PostgreSQL 15+ via PgBouncer<br/>10 Tables · 14 Indexes · Alembic 0001_initial_migration")]
+        PG[("Supabase PostgreSQL 15+ via PgBouncer<br/>9 Active App Tables · 13 Indexes · Alembic 0001 -> 0003")]
     end
 
     CLIENT <-->|"Sign-In / Refresh"| SUPA_AUTH
@@ -953,16 +937,16 @@ flowchart TB
     Title["Frontend Architecture — React 19 SPA Structure (frontend/src/)"]
     style Title fill:none,stroke:none,font-weight:bold
 
-    MAIN["main.tsx (StrictMode Root)"] --> APP["App.tsx (Session, Active Batch, 11-Tab Router)"]
+    MAIN["main.tsx (StrictMode Root)"] --> APP["App.tsx (Session, Active Batch, 10-Tab Router)"]
     APP --> PUB["Public Views:<br/>PublicLandingView · LoginPage"]
     APP --> LAYOUT["Shell Layout:<br/>Header · Sidebar · ActiveDatasetBar · AppFooter"]
-    APP --> MODS["Workspace Modules:<br/>Dashboard · DataImport · DataValidation · PerformanceAnalysis<br/>RulesConfig · ExceptionTracker · MachineComparison<br/>Maintenance · Reports · AuditTracker · SecurityRBAC"]
+    APP --> MODS["Workspace Modules:<br/>Dashboard · DataImport · DataValidation · PerformanceAnalysis<br/>RulesConfig · ExceptionTracker · MachineComparison<br/>Reports · AuditTracker · SecurityRBAC"]
     APP --> MODALS["Modals & Filters:<br/>ExceptionDetailModal · NotificationModal<br/>DateRangeFilter · MultiSelectStageFilter"]
 
-    MODS --> UTILS["Shared Utilities:<br/>api.ts · supabaseClient.ts · engine.ts<br/>machineComparison.ts · spinningConstants.ts · maintenanceConstants.ts · dateRange.ts · download.ts"]
+    MODS --> UTILS["Shared Utilities:<br/>api.ts · supabaseClient.ts · engine.ts<br/>machineComparison.ts · spinningConstants.ts · dateRange.ts · download.ts"]
     UTILS --> TYPES["types/index.ts (Domain DTO Contracts)"]
 ```
-*Explanation:* Maps the exact React module hierarchy inside `frontend/src/`, showing how `App.tsx` coordinates public views, layout chrome, 11 canonical workspace modules, shared filters/modals, and utility helpers.
+*Explanation:* Maps the exact React module hierarchy inside `frontend/src/`, showing how `App.tsx` coordinates public views, layout chrome, 10 canonical workspace modules, shared filters/modals, and utility helpers.
 
 ### E.3 Backend Layered Architecture Diagram
 ```mermaid
@@ -971,10 +955,10 @@ flowchart TB
     style Title fill:none,stroke:none,font-weight:bold
 
     ENTRY["backend/app/main.py (FastAPI App, CORS, Lifespan, Global Exception Handlers)"]
-    L1["1. API Router Layer (backend/app/api/ — 11 Routers)<br/>health, auth, dashboard, data_import, validation,<br/>exception, threshold, maintenance, notification, audit, reports"]
+    L1["1. API Router Layer (backend/app/api/ — 10 Routers)<br/>health, auth, dashboard, data_import, validation,<br/>exception, threshold, notification, audit, reports"]
     L2["2. Schema Contract Layer (backend/app/schemas/ — 7 Files)<br/>Pydantic v2 Validation & Serialization DTOs"]
-    L3["3. Service Layer (backend/app/services/ — 14 Services)<br/>auth, bootstrap, dashboard, data_import, validation, validation_workflow,<br/>kpi, threshold, exception, maintenance, notification, production, audit, report"]
-    L4["4. ORM Model Layer (backend/app/models/ — 9 Files / 10 Entities)<br/>user, threshold, batch, production, exception, maintenance, notification, audit, base"]
+    L3["3. Service Layer (backend/app/services/ — 13 Services)<br/>auth, bootstrap, dashboard, data_import, validation, validation_workflow,<br/>kpi, threshold, exception, notification, production, audit, report"]
+    L4["4. ORM Model Layer (backend/app/models/ — 8 Entity Files / 9 Entities)<br/>user, threshold, batch, production, exception, notification, audit, base"]
     L5["5. Database & Core Infrastructure<br/>core/ (config, security, dependencies) · database/supabase_client.py · utils/ (7 modules)"]
 
     ENTRY --> L1
@@ -1026,7 +1010,7 @@ flowchart LR
     DEP["core/dependencies.py:get_db()"] -->|"Opens Request Session"| SESS["SessionLocal<br/>(autocommit=False, autoflush=False)"]
     SESS --> ENG["build_postgres_engine()<br/>pool_size=5, max_overflow=10,<br/>pool_pre_ping=True, pool_recycle=300"]
     ENG -->|"Psycopg 3 + sslmode=require<br/>prepare_threshold=None"| POOL["Supabase PgBouncer Pooler"]
-    POOL --> PG[("Supabase PostgreSQL 15+<br/>10 Tables · 14 Indexes")]
+    POOL --> PG[("Supabase PostgreSQL 15+<br/>9 Active App Tables · 13 Indexes")]
 ```
 *Explanation:* Shows exact connection settings in `backend/app/database/supabase_client.py` ensuring zero prepared-statement collisions under Supabase PgBouncer and reliable SSL pooling.
 
@@ -1088,7 +1072,7 @@ flowchart LR
 
     VAL["Validated Production Records<br/>(is_valid=true, is_deleted=false)"] --> CALC["Ratio-of-Sums KPI Engine<br/>(kpi_service.py: Achievement, Wastage, Yield)"]
     CALC --> AGG["Filtered Aggregation<br/>(Active Batch + Date Range + Stage Scope)"]
-    AGG --> MACH["Machine-Wise Analysis<br/>(16 Machines + MTTR Sync)"]
+    AGG --> MACH["Machine-Wise Analysis<br/>(16 Machines + Production Downtime)"]
     AGG --> SHIFT["Shift-Wise Analysis<br/>(Shift A / B / C Breakdowns)"]
     MACH --> DASH["Dashboard & Trends UI<br/>(DashboardView + Chart.js)"]
     SHIFT --> DASH
@@ -1144,4 +1128,4 @@ flowchart LR
 | 3 | *UML Diagrams & Cloud Reference Architectures* | Microsoft Learn | https://learn.microsoft.com/en-us/azure/architecture/ | 3-tier system topology and structural/behavioral modeling conventions |
 | 4 | *Mermaid Diagram Syntax Reference* | Mermaid.js | https://mermaid.js.org/intro/ | Verified `flowchart`, `sequenceDiagram`, `classDiagram`, `stateDiagram-v2`, and `gantt` syntax |
 | 5 | *FastAPI, SQLAlchemy & React Official Docs* | Tiangolo / SQLAlchemy / Meta React | https://fastapi.tiangolo.com/ | REST router lifecycle, SQLAlchemy session pooling, and React SPA architecture |
-| 6 | *Project Proposal (`PROJECT_PROPOSAL.md`) & Architecture (`ARCHITECTURE.md`)* | Euro Bangla IT — Spinning Division | [./PROJECT_PROPOSAL.md](./PROJECT_PROPOSAL.md) | Authoritative 7-week capstone WBS, 11 workspace tabs, and verified 3-tier pipeline |
+| 6 | *Project Proposal (`PROJECT_PROPOSAL.md`) & Architecture (`ARCHITECTURE.md`)* | Euro Bangla IT — Spinning Division | [./PROJECT_PROPOSAL.md](./PROJECT_PROPOSAL.md) | Authoritative 7-week capstone WBS, 10 workspace tabs, and verified 3-tier pipeline |

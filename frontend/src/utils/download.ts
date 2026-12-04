@@ -1,7 +1,7 @@
 /**
  * Shared client-side file download helpers eliminating duplicated Blob + <a download>
  * DOM boilerplate across Data Import, Data Validation Lab, Dashboard Trends, Reports,
- * Audit Tracker, and Maintenance exports.
+ * and Audit Tracker exports.
  */
 
 /**

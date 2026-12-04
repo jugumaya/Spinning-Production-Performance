@@ -28,7 +28,7 @@ flowchart LR
     SPA <-->|"Bearer JWT + JSON/Blob (apiFetch)"| API["FastAPI Backend<br/>(Render / :8000)"]
     AUTH -.->|"JWKS Public Key Verification"| API
     VAL --> API
-    API <-->|"SQLAlchemy 2.x + Psycopg 3<br/>sslmode=require, prepare_threshold=None"| PG["Supabase PostgreSQL 15+<br/>(10 Tables · Alembic 0001_initial_migration)"]
+    API <-->|"SQLAlchemy 2.x + Psycopg 3<br/>sslmode=require, prepare_threshold=None"| PG["Supabase PostgreSQL 15+<br/>(9 Active ORM Tables · Alembic 0001_initial_migration)"]
 ```
 
 ---

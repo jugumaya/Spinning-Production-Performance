@@ -12,9 +12,9 @@ This platform uses **two distinct Supabase services** with strict security bound
 | Supabase Capability | How It Is Used in This Project | Authoritative Source Files |
 | :--- | :--- | :--- |
 | **Supabase Auth** | Issues signed JWTs for email/password login (`signInWithPassword`), manages session persistence (`Remember Me`), and handles password recovery emails (`resetPasswordForEmail` / `updateUser`). | `frontend/src/utils/supabaseClient.ts`, `frontend/src/components/LoginPage.tsx`, `backend/app/core/security.py` |
-| **Supabase PostgreSQL 15+** | Hosts all **10 application tables** (`181` columns, `14` analytical indexes) accessed exclusively from FastAPI via **SQLAlchemy 2.x + Psycopg 3**. | `backend/app/database/supabase_client.py`, `backend/app/models/*.py`, `alembic/versions/0001_initial_migration.py` |
+| **Supabase PostgreSQL 15+** | Hosts all **9 application tables** (`164` columns, `13` analytical indexes) accessed exclusively from FastAPI via **SQLAlchemy 2.x + Psycopg 3**. | `backend/app/database/supabase_client.py`, `backend/app/models/*.py`, `alembic/versions/` |
 | **FastAPI DB RBAC** | Maps verified JWT `sub`/`email` to PostgreSQL `users` (`admin`, `production_manager`, `operator`), ignores JWT `app_metadata`, and enforces endpoint permissions. | `backend/app/core/dependencies.py` |
-| **PostgreSQL RLS (Row Level Security)** | **NOT ENABLED.** Neither Alembic (`0001_initial_migration`) nor `database/supabase_schema.sql` enables RLS because all database queries execute server-side through FastAPI rather than direct browser PostgREST calls. | Verified across `alembic/versions/` and `database/supabase_schema.sql` |
+| **PostgreSQL RLS (Row Level Security)** | **NOT ENABLED.** Neither Alembic migrations nor `database/supabase_schema.sql` enables RLS because all database queries execute server-side through FastAPI rather than direct browser PostgREST calls. | Verified across `alembic/versions/` and `database/supabase_schema.sql` |
 
 > **Critical Security Rule:** Never expose your Supabase **`service_role`** key or PostgreSQL password in `VITE_*` frontend variables, Markdown docs, or Git commits. The browser only uses the public `VITE_SUPABASE_ANON_KEY`, and FastAPI rejects tokens whose JWT `role` claim is `"anon"`.
 
@@ -79,9 +79,9 @@ On first startup (`init_database_defaults()` in `bootstrap_service.py`), if `use
 
 ## 4. Schema Provisioning: Alembic vs. `database/supabase_schema.sql` & `database/seed_data.sql`
 
-- **Authoritative Runtime Path (Fresh Databases):** Run `alembic upgrade head` from the repository root. This executes the single consolidated baseline revision `0001_initial_migration` (`down_revision = None`) and stamps `alembic_version`.
-- **Safe Baselining (Existing Initialized Supabase Databases):** If your Supabase database already holds the 10-table schema from the prior 5-file chain, do **not** drop or recreate tables—run `alembic stamp 0001_initial_migration` to preserve all production rows, users, and configurations while aligning `alembic_version` to the consolidated head.
-- **Reference DDL & Baseline Seed Snapshots:** `database/supabase_schema.sql` (`v2.4.0` clean DDL) matches all **10 tables**, **181 columns**, and **14 indexes** defined across `backend/app/models/*.py` 1:1, while `database/seed_data.sql` holds idempotent baseline configuration/RBAC seed `INSERT`s separately from schema DDL.
+- **Authoritative Runtime Path (Fresh Databases):** Run `alembic upgrade head` from the repository root. This executes `0001_initial_migration` -> `0002_reconcile_roles` -> `0003_drop_maintenance_table` and stamps `alembic_version`.
+- **Safe Baselining (Existing Initialized Supabase Databases):** If your Supabase database already holds the legacy schema from the prior 5-file chain, do **not** drop or recreate active tables—run `alembic stamp 0001_initial_migration` and then `alembic upgrade head` to preserve all production rows, users, and configurations while running `0002_reconcile_roles` and `0003_drop_maintenance_table`.
+- **Reference DDL & Baseline Seed Snapshots:** `database/supabase_schema.sql` (`v2.5.0` clean DDL) defines the 9 active application tables (`164` columns, `13` analytical indexes) aligned 1:1 with `backend/app/models/*.py` and Alembic head `0003_drop_maintenance_table`, and `database/seed_data.sql` holds idempotent baseline configuration/RBAC seed `INSERT`s separately from schema DDL.
 - **Optional Audit Immutability Trigger:** `database/supabase_schema.sql` also defines `prevent_audit_log_mutation()` and trigger `trg_prevent_mutation_system_audit_logs` (`BEFORE UPDATE OR DELETE ON system_audit_logs`). Alembic does **not** install this trigger automatically; you may apply that block in Supabase SQL Editor for database-level defense-in-depth alongside FastAPI's HTTP `403` audit lock.
 
 ---
@@ -136,4 +136,3 @@ ORDER BY created_at;
 | `HTTP 401` despite valid login | `SUPABASE_URL` mismatch, wrong `SUPABASE_JWT_AUDIENCE`, or `HS256` without `SUPABASE_JWT_SECRET` | Align `SUPABASE_URL` and `VITE_SUPABASE_URL`; set `SUPABASE_JWT_SECRET` only if project uses HS256 |
 | User logs in but lacks Production Manager / Admin actions | User auto-provisioned as `operator` | Update `role = 'production_manager'` or `'admin'` in PostgreSQL `users` table for that email |
 | Password recovery email opens broken URL | Local or Vercel origin missing from Supabase Auth **Redirect URLs** | Add `http://localhost:3000`, `http://127.0.0.1:3000`, and your Vercel URL in Supabase Auth URL Configuration |
-

@@ -21,7 +21,7 @@ Per project preservation rules, an exhaustive filesystem search was executed acr
 
 | Layer | Technology | Repository Version | Verification Source | Runtime Role |
 | --- | --- | --- | --- | --- |
-| **Frontend UI** | React + React DOM | `^19.0.1` | `package.json` | State-driven SPA shell (`currentView` + 11 workspace tabs in `App.tsx`) |
+| **Frontend UI** | React + React DOM | `^19.0.1` | `package.json` | State-driven SPA shell (`currentView` + 10 workspace tabs in `App.tsx`) |
 | **Type Safety** | TypeScript | `^7.0.2` (`tsc --noEmit`) | `package.json`, `tsconfig.json` | Compile-time domain interfaces (`frontend/src/types/index.ts`) |
 | **Build Tool & Dev Server** | Vite + `@vitejs/plugin-react` | `^8.3.0` / `^6.1.1` | `package.json`, `vite.config.ts` | ES module bundling & local dev server on port `3000` (no Vite proxy) |
 | **Styling Engine** | Tailwind CSS v4 + `@tailwindcss/vite` | `^4.3.3` | `package.json`, `frontend/src/index.css` | `@import "tailwindcss";` + `.eb-*` Navy/Slate/Blue theme + `@media print` |
@@ -29,7 +29,7 @@ Per project preservation rules, an exhaustive filesystem search was executed acr
 | **Iconography** | Lucide React | `^0.546.0` | `package.json` | Semantic icons across views, sidebar, alerts, and modals |
 | **Client Export Helpers** | `xlsx` (SheetJS), `jspdf`, `jspdf-autotable` | `^0.18.5`, `^4.2.1`, `^5.0.9` | `package.json`, `ProductionPerformanceTrends.tsx` | Client-side trend workbook and PDF summary generation |
 | **Auth Client SDK** | `@supabase/supabase-js` | `^2.119.2` | `package.json`, `supabaseClient.ts` | Email/password login, Remember Me coordination, password recovery, silent JWT refresh |
-| **Backend API Framework** | Python + FastAPI + Uvicorn | Python `3.11+`, FastAPI `0.110–0.162`, Uvicorn `0.28–0.54` | `backend/requirements.txt`, `backend/app/main.py` | 11 modular routers (`56` handlers / `62` route bindings), Pydantic v2 schemas, `/docs` OpenAPI |
+| **Backend API Framework** | Python + FastAPI + Uvicorn | Python `3.11+`, FastAPI `0.110–0.162`, Uvicorn `0.28–0.54` | `backend/requirements.txt`, `backend/app/main.py` | 10 modular routers (`52` handlers / `57` route bindings), Pydantic v2 schemas, `/docs` OpenAPI |
 | **JWT & HTTP Security** | `python-jose[cryptography]`, `httpx` | `>=3.3.0`, `0.27–0.28` | `backend/requirements.txt`, `core/security.py` | `ES256`/`RS256` JWKS (300s lock cache) & `HS256` verification |
 | **ORM, Driver & Migrations** | SQLAlchemy 2.x, Psycopg 3, Alembic | `2.0–2.1`, `3.1–3.3`, `1.13–1.x` | `backend/requirements.txt`, `supabase_client.py`, `alembic/` | Supabase PostgreSQL 15+ persistence (`sslmode=require`, `prepare_threshold=None`) |
 | **Vector Analytics & Spreadsheets** | Pandas, NumPy, OpenPyXL, `xlrd`, `python-multipart` | `2.2–3.1`, `1.26–2.4`, `3.1.5`, `2.0.1`, `0.0.9–0.0.33` | `backend/requirements.txt`, `kpi_service.py`, `report_service.py` | Ratio-of-sums KPI engine, `.csv`/`.xls`/`.xlsx` ingestion, server XLSX/CSV/PDF (`%PDF-1.4`) exports |
@@ -40,7 +40,7 @@ Per project preservation rules, an exhaustive filesystem search was executed acr
 
 - **No SQLite Runtime:** `normalize_database_url()` in `backend/app/core/config.py` explicitly raises `ValueError` for any `sqlite` scheme.
 - **No Node.js/Express Gateway:** Browser calls FastAPI directly over CORS (`VITE_API_BASE_URL`); `server.ts` is absent.
-- **No PostgreSQL RLS or SQL Foreign Keys:** Access control executes in FastAPI RBAC (`core/dependencies.py`); relational links are application-managed across 10 normalized tables.
+- **No PostgreSQL RLS or SQL Foreign Keys:** Access control executes in FastAPI RBAC (`core/dependencies.py`); relational links are application-managed across 9 active ORM & DDL tables.
 - **No Outbound SMTP / AI Agents / MCP Servers:** Alerts are in-app (`app_notifications`); zero LLM calls or MCP servers exist.
 
 ---
@@ -63,7 +63,7 @@ flowchart LR
     H -- "Yes" --> I["POST /api/validation/release-kpi\nstatus = 'validated'"]
     E --> J["6. Ratio-of-Sums KPI & Rules Engine\nPandas/NumPy + Scoped Overrides"]
     I --> J
-    J --> K["Dashboard · Analysis · Machine Comparison\n5-Category Exceptions · Maintenance MTTR\nIn-App Alerts · Reports (PDF/XLSX/CSV) · Audit Log"]
+    J --> K["Dashboard · Analysis · Machine Comparison\n5-Category Exceptions · Downtime Telemetry\nIn-App Alerts · Reports (PDF/XLSX/CSV) · Audit Log"]
 ```
 
 ### 3.2 Step-by-Step Request Lifecycle
@@ -73,17 +73,16 @@ flowchart LR
    - Browser receives Supabase JWT (`access_token`) and calls `POST /api/auth/sync` via `apiFetch()`.
    - FastAPI verifies JWT via JWKS (`ES256`/`RS256`) or `HS256`, looks up or auto-provisions the row in PostgreSQL `users` (strictly `operator` for unknown users), updates `last_login_at`, writes `USER_LOGIN` to `system_audit_logs`, and returns role + `permissions`.
 2. **Dataset Scope Coordination (`ActiveDatasetBar` + `dataset_scope.py`):**
-   - `App.tsx` tracks `activeBatchId` (`null` when empty, `<batch_id>` for a single active batch, or `'ALL'` for combined production analysis) and queries `/api/summary`, `/api/records`, `/api/exceptions`, and `/api/maintenance` with matching `?batch_id=...` parameters.
+   - `App.tsx` tracks `activeBatchId` (`null` when empty, `<batch_id>` for a single active batch, or `'ALL'` for combined production analysis) and queries `/api/summary`, `/api/records`, `/api/exceptions`, `/api/rules`, `/api/notifications`, and `/api/audit-events` with matching `?batch_id=...` parameters.
 3. **Zero-ERP Mutation Import & Two-Tier Validation:**
    - `/api/upload-file/stage` archives untouched raw uploaded bytes under `database/uploads/{batch_id}__{filename}` and parses headers + 5-row preview (`status="uploaded"`).
    - `/api/upload` executes `evaluate_raw_records()` (`validation_service.py`):
      - **Tier 1:** 8 required headers (`production_order_id`, `log_date`, `stage_name`, `machine_id`, `shift_name`, `output_qty_kg`, `target_qty_kg`, `input_qty_kg`), strict `YYYY-MM-DD`, canonical 6 stages & 3 shifts, numeric parsing, `0 <= downtime_mins <= 480`.
      - **Tier 2:** `output >= 0`, `input >= 0`, `target > 0`, unique `(log_date, machine_id, shift_name, stage_name)`, physical mass balance `output_qty_kg <= input_qty_kg`.
    - Any batch with critical errors enters `validation_required`, quarantines failing rows in `validation_quarantine_log`, and blocks `/api/validation/release-kpi` (`HTTP 400`) until fixed or soft-deleted.
-4. **KPI Aggregation, Exceptions & Maintenance Sync:**
+4. **KPI Aggregation & Exceptions:**
    - Validated non-deleted records drive `compute_aggregates_from_records()` (`kpi_service.py`) using weighted ratio-of-sums formulas (`SUM(output)/SUM(target)`, `(SUM(input)-SUM(output))/SUM(input)`, `SUM(output)/SUM(input)`).
    - `resolve_effective_thresholds()` checks `Stage||Shift||Machine` overrides before global/stage defaults to create/recalculate `performance_exceptions` (`PRF-01/02`, `WST-01/02`, `DWN-01/02`) and emit `app_notifications`.
-   - `sync_maintenance_from_production()` creates or updates deterministic `MAINT-PROD-{record.id}` incidents whenever `downtime_mins > 0`.
 5. **Governance, Reporting & Audit Immutability:**
    - Every upload, edit, soft-delete, rule update, approval decision, exception transition, alert acknowledgment, and report export writes an append-only row into `system_audit_logs` (`PUT`/`PATCH`/`DELETE /api/audit-events/{id}` permanently blocked with `HTTP 403`).
    - `ReportsView` fetches live `/api/reports/preview/{report_type}` and streams server-generated `PDF` (`%PDF-1.4`), `.xlsx`, or `CSV` files across 10 report types.
@@ -95,5 +94,5 @@ flowchart LR
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — Tier diagrams, sequence flows, and implemented vs. planned capabilities
 - [DESIGN.md](./DESIGN.md) — Frontend, Backend, Database, and Full-Stack design specification
 - [WEBSITE_DOCUMENTATION.md](./WEBSITE_DOCUMENTATION.md) — Workspace tabs, RBAC UI visibility, and user journeys
-- [DATABASE_TECHNICAL_DOCUMENTATION.md](../DATABASE_TECHNICAL_DOCUMENTATION.md) — Complete 10-table, 181-column schema and Mermaid ER diagram
+- [DATABASE_TECHNICAL_DOCUMENTATION.md](../DATABASE_TECHNICAL_DOCUMENTATION.md) — Active 9-entity ORM model, preserved PostgreSQL DDL schema, and Mermaid ER diagram
 - [COMMANDS.md](../COMMANDS.md) — Windows VS Code PowerShell setup, build, and test commands

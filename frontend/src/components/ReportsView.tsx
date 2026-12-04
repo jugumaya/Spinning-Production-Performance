@@ -139,7 +139,6 @@ interface ReportPreviewData {
   machine_performance?: Array<Record<string, any>>;
   shift_performance?: Array<Record<string, any>>;
   period_performance?: Array<Record<string, any>>;
-  maintenance_incidents?: Array<Record<string, any>>;
   validation_summary?: ValidationSummaryPayload;
   validation_error_breakdown?: ValidationErrorBreakdownItem[];
   exception_summary?: ExceptionSummaryPayload;
@@ -1695,7 +1694,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     {liveAggregates.validCount > 0 ? `${liveAggregates.totalDowntime.toLocaleString()} mins` : 'No Data Available'}
                   </span>
                   <span className="text-[11px] text-slate-500 block mt-0.5">
-                    {currentReportData?.maintenance_incidents?.length || 0} maintenance incident(s)
+                    Across {machinePerformanceData.filter(m => m.validCount > 0).length} active machine(s)
                   </span>
                 </div>
               </div>
@@ -1759,42 +1758,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </table>
               </div>
             </div>
-
-            {(currentReportData?.maintenance_incidents?.length || 0) > 0 && (
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-1.5 mb-3">
-                  3. Machine Maintenance &amp; Stoppage Incidents
-                </h2>
-                <div className="overflow-x-auto border border-slate-200 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#0f294a] font-mono text-white uppercase text-[10px]">
-                      <tr>
-                        <th className="p-2.5">Date</th>
-                        <th className="p-2.5">Machine</th>
-                        <th className="p-2.5">Stage</th>
-                        <th className="p-2.5">Shift</th>
-                        <th className="p-2.5">Reason</th>
-                        <th className="p-2.5">Status</th>
-                        <th className="p-2.5 text-right">Duration (mins)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {(currentReportData?.maintenance_incidents ?? []).map((incident, index) => (
-                        <tr key={`${incident.machine_id}-${incident.date}-${index}`} className="hover:bg-blue-50/40">
-                          <td className="p-2.5">{incident.date}</td>
-                          <td className="p-2.5 font-mono font-semibold">{incident.machine_id}</td>
-                          <td className="p-2.5">{incident.stage_name}</td>
-                          <td className="p-2.5">{formatShiftLabel(incident.shift_name)}</td>
-                          <td className="p-2.5">{incident.reason}</td>
-                          <td className="p-2.5">{incident.status}</td>
-                          <td className="p-2.5 text-right font-mono">{incident.duration_mins}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
           </>
         )}
 

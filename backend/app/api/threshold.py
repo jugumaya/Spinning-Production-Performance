@@ -54,7 +54,7 @@ def get_stage_machines(
     - Request Source: `frontend/src/components/RulesConfigView.tsx` (`stageSelectionKey` effect)
     - Parameters: Query `stage_name`, `stage_names[]`, `batch_id`
     - Router / Service: `threshold.py:get_stage_machines()` -> `threshold_service.get_stage_machines_data()`
-    - Database Interaction: Aggregates machine IDs from `production_records`, `maintenance_incidents`, `threshold_rules`, and `DEFAULT_STAGE_MACHINES`
+    - Database Interaction: Aggregates machine IDs from `production_records`, `threshold_rules`, and `DEFAULT_STAGE_MACHINES`
     - Response: `200 OK` `{ stage_name, stage_names, machines, machines_by_stage }`
     - Error Responses: `400 Bad Request` (unknown stage), `401 Unauthorized`
     """
@@ -79,7 +79,7 @@ def update_rules(
     - Request Source: `frontend/src/App.tsx` (`handleSaveRules`) triggered by `RulesConfigView`
     - Parameters / Payload: JSON global KPI bounds, `stage_wastage_thresholds`, `selected_stages`/`shifts`/`machines`, `scoped_rules`, or reset flags
     - Router / Service: `threshold.py:update_rules()` -> `threshold_service.update_rules_config()`
-    - Database Interaction: Updates `threshold_rules`, rebuilds `performance_exceptions`, syncs `maintenance_incidents`, and writes `system_audit_logs`
+    - Database Interaction: Updates `threshold_rules`, rebuilds `performance_exceptions`, and writes `system_audit_logs`
     - Response: `200 OK` `{ success: true, rules, recalculated_exceptions_count }`
     - Error Responses: `400 Bad Request` (invalid scope), `401 Unauthorized`, `403 Forbidden` (non-admin), `422 Unprocessable Entity`
     """

@@ -1,6 +1,6 @@
 # EuroBangla IT — Spinning Production Performance Monitoring, Analysis & Exception Detection System
 
-An external, non-invasive analytical governance platform engineered for cotton ring spinning operations. Operating under a strict **Zero-ERP Mutation Guarantee**, the system ingests finalized ERP production exports (`.csv`, `.xls`, `.xlsx`), enforces Two-Tier structural and physical mass-balance validation, isolates defective rows inside an interactive Validation Lab, computes safe-math ratio-of-sums KPIs, detects stage/shift/machine exceptions, tracks machine maintenance & MTTR, manages in-app alerts, and exports multi-sheet Excel (`.xlsx`), CSV, and PDF reports backed by **Supabase Auth** and **Supabase PostgreSQL**.
+An external, non-invasive analytical governance platform engineered for cotton ring spinning operations. Operating under a strict **Zero-ERP Mutation Guarantee**, the system ingests finalized ERP production exports (`.csv`, `.xls`, `.xlsx`), enforces Two-Tier structural and physical mass-balance validation, isolates defective rows inside an interactive Validation Lab, computes safe-math ratio-of-sums KPIs, detects stage/shift/machine exceptions, monitors production downtime, manages in-app alerts, and exports multi-sheet Excel (`.xlsx`), CSV, and PDF reports backed by **Supabase Auth** and **Supabase PostgreSQL**.
 
 ---
 
@@ -8,12 +8,12 @@ An external, non-invasive analytical governance platform engineered for cotton r
 
 | Layer | Technologies Used | Purpose |
 | :--- | :--- | :--- |
-| **Frontend SPA** | React 19, TypeScript, Vite 8, Tailwind CSS v4 | Interactive dashboards, multi-stage filters, Validation Lab, Machine & Maintenance views, and responsive navigation |
+| **Frontend SPA** | React 19, TypeScript, Vite 8, Tailwind CSS v4 | Interactive dashboards, multi-stage filters, Validation Lab, Machine Analysis, and responsive navigation |
 | **Client Visualization & Exports** | Chart.js 4, `react-chartjs-2`, SheetJS (`xlsx`), jsPDF, `jspdf-autotable`, `lucide-react` | Stage/shift charts, trend analytics, and client-side PDF/Excel helper generation |
 | **Authentication & Client SDK** | `@supabase/supabase-js` | Email/password login, Remember Me persistence, silent token refresh, and password recovery |
 | **Backend REST API** | Python 3.11+, FastAPI, Pydantic v2, Uvicorn | JWT verification, DB-backed RBAC, Two-Tier validation, CRUD endpoints, and OpenAPI docs (`/docs`) |
 | **Analytical & Export Engine** | Pandas, NumPy, OpenPyXL, `xlrd` | Vectorized ratio-of-sums KPI computation, `.csv`/`.xls`/`.xlsx` ingestion, and styled PDF/XLSX/CSV streaming |
-| **Database & Migrations** | Supabase PostgreSQL 15+, SQLAlchemy 2.x, Psycopg 3 (`psycopg[binary]`), Alembic | Hosted PostgreSQL persistence (`sslmode=require`, PgBouncer `prepare_threshold=None`) across 10 normalized tables (`0001_initial_migration`) |
+| **Database & Migrations** | Supabase PostgreSQL 15+, SQLAlchemy 2.x, Psycopg 3 (`psycopg[binary]`), Alembic | Hosted PostgreSQL persistence (`sslmode=require`, PgBouncer `prepare_threshold=None`) across 9 active operational tables |
 
 ---
 
@@ -30,19 +30,17 @@ An external, non-invasive analytical governance platform engineered for cotton r
    - `Net Fiber Wastage (kg) = Sum(Input) - Sum(Output)`
    - `Fiber Wastage % = (Net Wastage / Sum(Input)) * 100`
    - `Spinning Yield % = (Sum(Output) / Sum(Input)) * 100`
-   - `Total Downtime (mins)` and `MTTR (mins) = Sum(Unscheduled Downtime) / Incident Count`
+   - `Total Downtime (mins)` aggregated directly from validated production shift records (`downtime_mins`)
 5. **Dynamic Thresholds & Admin Approval (`RulesConfigView.tsx`, `NotificationModal.tsx`)**: Configurable stage-specific wastage tolerances (`Blow Room`, `Carding`, `Drawing`, `Simplex`, `Ring Spinning`, `Winding`), achievement bounds, downtime ceilings, Admin threshold configuration, and Production-Manager-to-Admin approval requests.
 6. **Exception Detection & Triage (`ExceptionTrackerView.tsx`, `ExceptionDetailModal.tsx`)**: 5 exception categories evaluated across a 4-stage lifecycle (`New Alert → Under Investigation → Action Taken → Resolved`) plus bulk status updates.
-7. **Machine Analysis & Maintenance MTTR (`MachineComparisonSection.tsx`, `MaintenanceView.tsx`)**: Same-stage multi-machine benchmarking across 16 canonical plant machines (`BR-01..WN-02`), downtime classification (Scheduled vs. Unscheduled), ISO stoppage reason codes, and full DB-backed maintenance incident CRUD.
+7. **Machine Analysis (`MachineComparisonSection.tsx`)**: Same-stage multi-machine benchmarking across 16 canonical plant machines (`BR-01..WN-02`) and dynamically discovered production IDs, comparing output, achievement, wastage, yield, production downtime, and active exceptions.
 8. **Integrated Shift Governance**: Preserves canonical ERP codes (`Shift A`, `Shift B`, `Shift C`) while displaying human-readable labels everywhere (`Shift A (Morning Shift)`, `Shift B (Evening Shift)`, `Shift C (Night Shift)`).
 9. **Audit Tracker & In-App Notification Hub (`AuditTrackerView.tsx`, `NotificationModal.tsx`)**: Append-only `system_audit_logs` ledger protected by FastAPI HTTP 403 immutability gates (`PUT`/`PATCH`/`DELETE` blocked; optional `plpgsql` defense-in-depth trigger included in `database/supabase_schema.sql`), live unread counters, alert acknowledgments, and PostgreSQL-persisted notification settings.
 10. **Reports & Export (`ReportsView.tsx`, `report_service.py`)**: Dynamic previews and downloads across 10 report types in CSV, multi-sheet Excel (`.xlsx`), and PDF formats plus browser Print support.
 
 ---
 
-## Database Schema Summary (10 Tables · 14 Indexes)
-
-Managed via the single consolidated Alembic baseline revision `0001_initial_migration` (`alembic/versions/0001_initial_migration.py`, with 1:1 DDL in `database/supabase_schema.sql`):
+## Database Schema Summary (9 Active Application Tables · 13 Active Indexes)
 
 1. `users` — DB RBAC profiles (`admin`, `operator`, `production_manager`) mapped via `supabase_user_id`
 2. `threshold_rules` — Active factory thresholds, scoped rule overrides, and persisted `notification_settings_json`
@@ -51,9 +49,8 @@ Managed via the single consolidated Alembic baseline revision `0001_initial_migr
 5. `validation_quarantine_log` — Cell-level errors, original/corrected values, and resolution tracking
 6. `performance_exceptions` — Detected anomalies with status transitions and JSON review notes
 7. `threshold_approval_requests` — Pending/reviewed Production Manager threshold change requests
-8. `maintenance_incidents` — Machine breakdown/preventive logs and downtime impact
-9. `app_notifications` — In-app alerts, read state, and acknowledgment metadata
-10. `system_audit_logs` — Append-only operational & security audit ledger
+8. `app_notifications` — In-app alerts, read state, and acknowledgment metadata
+9. `system_audit_logs` — Append-only operational & security audit ledger
 
 ---
 
@@ -89,8 +86,8 @@ Canonical audit, schema, API, and structure deliverables live at the repository 
 | **[COMMANDS.md](./COMMANDS.md)** | Authoritative setup, build, Alembic migration, JWT/RBAC testing, and troubleshooting runbook |
 | **[PROJECT_CODE_AUDIT.md](./PROJECT_CODE_AUDIT.md)** | Complete code-level audit report: bugs/hooks fixed, security hardening, and verification evidence |
 | **[FILE_STRUCTURE_DOCUMENTATION.md](./FILE_STRUCTURE_DOCUMENTATION.md)** | Complete verified directory tree and layer/MVC responsibilities across backend, frontend, and SQL |
-| **[DATABASE_TECHNICAL_DOCUMENTATION.md](./DATABASE_TECHNICAL_DOCUMENTATION.md)** | Verified PostgreSQL 10-table / 181-column / 14-index schema, Alembic `0001_initial_migration`, and triggers |
-| **[API_DOCUMENTATION.md](./API_DOCUMENTATION.md)** | Complete REST endpoint catalog across all 11 FastAPI routers (56 handlers / 62 bindings) |
+| **[DATABASE_TECHNICAL_DOCUMENTATION.md](./DATABASE_TECHNICAL_DOCUMENTATION.md)** | Verified PostgreSQL 9 active application tables / 164 columns / 13 active indexes schema and Alembic docs |
+| **[API_DOCUMENTATION.md](./API_DOCUMENTATION.md)** | Complete REST endpoint catalog across all 10 FastAPI routers (52 handlers / 57 bindings) |
 | **[CLEANUP_CHANGELOG.md](./CLEANUP_CHANGELOG.md)** | Record of obsolete/duplicate markdown files and stale artifacts deleted during cleanup |
 | **[CODE_CLEANUP_CHANGELOG.md](./CODE_CLEANUP_CHANGELOG.md)** | File-by-file record of dead code, unused imports/props, duplicate logic, and error fixes |
 | **[walkthrough.md](./walkthrough.md)** | End-to-end engineering walkthrough, Security Summary, and verification PoC record |

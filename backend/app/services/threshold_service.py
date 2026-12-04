@@ -4,7 +4,7 @@ Architectural Role (Service Layer — Threshold Rules & Exception Recalibration)
 - Invoked by `api/threshold.py` (`/api/rules*` and `/api/threshold-requests*`).
 - Persists global and `stage||shift||machine` overrides into `DBConfigRule`, rebuilds
   `DBPerformanceException` alerts via `validation_service` and `production_service`,
-  syncs derived maintenance downtime, and emits `DBAuditEvent` and `DBAppNotification` rows.
+  and emits `DBAuditEvent` and `DBAppNotification` rows.
 """
 
 import json
@@ -19,7 +19,6 @@ from backend.app.models import (
     DBAuditEvent,
     DBConfigRule,
     DBImportBatch,
-    DBMaintenanceIncident,
     DBPerformanceException,
     DBProductionRecord,
     DBThresholdApprovalRequest,
@@ -33,7 +32,6 @@ from backend.app.services.production_service import (
     _safe_json_loads,
     _sync_scoped_exceptions,
     get_current_rules,
-    sync_maintenance_from_production,
 )
 from backend.app.services.validation_service import build_scope_key, evaluate_raw_records
 from backend.app.utils.constants import (
@@ -121,7 +119,7 @@ def _resolve_machine_stage_associations(
     machines: List[str],
     existing_scoped: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, set]:
-    """Infer `{machine_id: {stage_names}}` links from catalog, production history, maintenance logs, and saved rules."""
+    """Infer `{machine_id: {stage_names}}` links from catalog, production history, and saved rules."""
     assoc: Dict[str, set] = {m: set() for m in machines}
     stage_set = set(stages)
 
@@ -140,19 +138,6 @@ def _resolve_machine_stage_associations(
             .all()
         )
         for m_id, stg in rec_rows:
-            cleaned_m = str(m_id or "").strip()
-            cleaned_s = str(stg or "").strip()
-            if cleaned_m in assoc and cleaned_s in stage_set:
-                assoc[cleaned_m].add(cleaned_s)
-
-        maint_rows = (
-            db.query(DBMaintenanceIncident.machine_id, DBMaintenanceIncident.stage_name)
-            .filter(DBMaintenanceIncident.stage_name.in_(stages))
-            .filter(DBMaintenanceIncident.machine_id.in_(machines))
-            .distinct()
-            .all()
-        )
-        for m_id, stg in maint_rows:
             cleaned_m = str(m_id or "").strip()
             cleaned_s = str(stg or "").strip()
             if cleaned_m in assoc and cleaned_s in stage_set:
@@ -226,8 +211,6 @@ def _recalculate_exceptions(db: Session, rule: DBConfigRule) -> int:
         stale_ex.resolution_summary = "Automatically closed during threshold recalculation."
         stale_ex.updated_at = now_utc
 
-    sync_maintenance_from_production(db)
-
     mode, active_ids = resolve_dataset_scope(db, None)
     if mode == "active" and active_ids:
         return batch_ex_counts.get(active_ids[0], 0)
@@ -248,7 +231,7 @@ def get_stage_machines_data(
     stage_names: Optional[List[str]] = None,
     batch_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Aggregate known machine IDs for requested stage(s) across active data, history, maintenance, and catalog."""
+    """Aggregate known machine IDs for requested stage(s) across active data, history, and catalog."""
     requested_stages = _normalize_stage_list(stage_names, stage_name)
     if not requested_stages:
         return {
@@ -306,23 +289,6 @@ def get_stage_machines_data(
             _add_machine(cleaned_s, cleaned_m)
     if hist_found and "active_dataset" not in sources_used:
         sources_used.append("all_records")
-
-    maint_found = False
-    maint_rows = (
-        db.query(DBMaintenanceIncident.stage_name, DBMaintenanceIncident.machine_id)
-        .filter(DBMaintenanceIncident.stage_name.in_(requested_stages))
-        .distinct()
-        .all()
-    )
-    for stg, m_id in maint_rows:
-        cleaned_m = str(m_id or "").strip()
-        cleaned_s = str(stg or "").strip()
-        if cleaned_s in per_stage_machines and _is_valid_machine_id(cleaned_m):
-            if cleaned_m not in per_stage_machines[cleaned_s]:
-                maint_found = True
-            _add_machine(cleaned_s, cleaned_m)
-    if maint_found and not sources_used:
-        sources_used.append("maintenance_log")
 
     for stg in requested_stages:
         for m_id in DEFAULT_STAGE_MACHINES.get(stg, []):

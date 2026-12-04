@@ -23,7 +23,6 @@ from backend.app.models import (  # noqa: F401
     DBAuditEvent,
     DBConfigRule,
     DBImportBatch,
-    DBMaintenanceIncident,
     DBPerformanceException,
     DBProductionRecord,
     DBThresholdApprovalRequest,
@@ -103,4 +102,3 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
-

@@ -130,4 +130,3 @@ def append_audit_event(
             "ipAddress": ip_address,
         },
     }
-

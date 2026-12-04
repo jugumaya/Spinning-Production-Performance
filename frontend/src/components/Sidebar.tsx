@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   PieChart,
   AlertTriangle,
-  Wrench,
   FileSpreadsheet,
   FileCheck2,
   Sliders,
@@ -194,19 +193,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <GitCompare className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate md:max-lg:hidden">Machine Analysis</span>
-            </button>
-
-            <button
-              onClick={() => handleSelectTab('maintenance')}
-              title="Maintenance Analysis"
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 md:max-lg:justify-center md:max-lg:px-1 rounded-lg text-xs font-medium transition-all cursor-pointer text-left group ${
-                activeTab === 'maintenance'
-                  ? 'bg-blue-600 text-white font-bold shadow-xs'
-                  : 'text-slate-300 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              <Wrench className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate md:max-lg:hidden">Maintenance Analysis</span>
             </button>
           </div>
 

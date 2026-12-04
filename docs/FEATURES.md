@@ -1,7 +1,7 @@
 # System Features & Module Catalog (`FEATURES.md`)
 
 **Project:** EuroBangla IT — Spinning Production Performance Monitoring, Analysis & Exception Detection System  
-**Frontend Shell:** `frontend/src/App.tsx` (`11` canonical tabs, `22` components) · **Backend:** `backend/app/api/` (`11` routers, `56` handler functions, `62` route bindings)
+**Frontend Shell:** `frontend/src/App.tsx` (`10` canonical tabs, `21` components) · **Backend:** `backend/app/api/` (`10` routers, `52` handler functions, `57` route bindings)
 
 ---
 
@@ -15,7 +15,7 @@
 
 ---
 
-## 2. Canonical 11-Tab Workspace (`VALID_TABS` in `App.tsx`)
+## 2. Canonical 10-Tab Workspace (`VALID_TABS` in `App.tsx`)
 
 | Tab Key | View Component | Core Capabilities & RBAC |
 | :--- | :--- | :--- |
@@ -25,8 +25,7 @@
 | `analysis` | `PerformanceAnalysisView.tsx` | Deep-dive weighted ratio-of-sums KPI analytics (`Target Achievement %`, `Net Wastage kg`, `Wastage %`, `Spinning Yield %`, `Downtime`), stage multi-select (`MultiSelectStageFilter.tsx`), date range presets (`DateRangeFilter.tsx`), and Chart.js visualizations. |
 | `rules` | `RulesConfigView.tsx` | Admin threshold configuration for global thresholds, stage-specific wastage bounds, and scoped `Stage||Shift||Machine` overrides (`PUT /api/rules` for `admin`), plus read-only threshold monitoring and Production Manager threshold change request submission (`POST /api/threshold-requests`). |
 | `exceptions` | `ExceptionTrackerView.tsx`, `ExceptionDetailModal.tsx` | Filter & triage `PERFORMANCE_ACHIEVEMENT`, `EXCESSIVE_WASTAGE`, and `HIGH_DOWNTIME` anomalies across `New Alert -> Under Investigation -> Action Taken -> Resolved`, with timestamped investigation notes and bulk status updates. |
-| `comparison` | `MachineComparisonSection.tsx` | Side-by-side same-stage benchmarking across canonical (`BR-01..WN-02`) and dynamically discovered machines, highlighting output yield, wastage variance, and downtime. |
-| `maintenance` | `MaintenanceView.tsx` | Displays auto-reconciled `MAINT-PROD-*` downtime records alongside manual `MAINT-*` engineering logs, ISO textile stoppage reason codes (`STANDARD_REASON_CODES`), Scheduled vs. Unscheduled split, and live **MTTR** calculation. |
+| `comparison` | `MachineComparisonSection.tsx` | Side-by-side same-stage benchmarking across canonical (`BR-01..WN-02`) and dynamically discovered machines, highlighting output yield, wastage variance, and production downtime. |
 | `reports` | `ReportsView.tsx` | Interactive JSON previews and filtered **PDF 1.4**, **XLSX**, and **CSV** exports across 10 report types (`production`, `machine_performance`, `shift_performance`, `wastage_analysis`, `efficiency`, `downtime`, `target_vs_actual`, `validation`, `exception_analytics`, `audit_tracker`), plus browser `Ctrl+P` Print styling (`@media print`). |
 | `audit` | `AuditTrackerView.tsx` | Privileged (`admin`/`production_manager`) read-only view over append-only `system_audit_logs` with category/status/user/date filtering, actor IP display, and old/new value diffs. |
 | `security` | `App.tsx` (inline Security & RBAC panel) | Displays current user RBAC capability matrix, security guarantees (JWT JWKS verification, Zero-ERP Mutation, audit immutability), and privileged security drill trigger (`/api/auth/simulate-failure`). |

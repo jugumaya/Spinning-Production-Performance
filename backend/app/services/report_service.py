@@ -2,7 +2,7 @@
 
 Architectural Role (Domain & Presentation-Rendering Service Layer):
 - Called by `api/reports.py` (`/api/reports/preview/{type}`, `/api/reports/export/{type}`, `/api/reports/csv`).
-- Queries scoped `DBProductionRecord`, `DBImportBatch`, `DBPerformanceException`, `DBMaintenanceIncident`,
+- Queries scoped `DBProductionRecord`, `DBImportBatch`, `DBPerformanceException`,
   and `DBAuditEvent` rows from PostgreSQL, builds structured KPI/summary datasets, and renders them into
   JSON previews or downloadable CSV, formatted Excel (`openpyxl`), and pure-Python vector PDF payloads.
 """
@@ -22,7 +22,6 @@ from sqlalchemy.orm import Session
 from backend.app.models import (
     DBAuditEvent,
     DBImportBatch,
-    DBMaintenanceIncident,
     DBPerformanceException,
     DBProductionRecord,
     DBUser,
@@ -386,43 +385,6 @@ def build_report_data(
     for m_row in machine_performance:
         m_row["active_exceptions"] = open_ex_by_machine.get(m_row["Machine Id"], 0)
 
-    active_maint_ids = [f"MAINT-PROD-{rid}"[:100] for rid in active_eligible_rec_ids]
-    maint_query = db.query(DBMaintenanceIncident)
-    if scope_mode == "none":
-        maint_query = maint_query.filter(DBMaintenanceIncident.id == "__NONE__")
-    elif active_maint_ids:
-        maint_query = maint_query.filter(
-            or_(
-                ~DBMaintenanceIncident.id.like("MAINT-PROD-%"),
-                DBMaintenanceIncident.id.in_(active_maint_ids),
-            )
-        )
-    else:
-        maint_query = maint_query.filter(~DBMaintenanceIncident.id.like("MAINT-PROD-%"))
-    if from_date:
-        maint_query = maint_query.filter(DBMaintenanceIncident.log_date >= from_date.isoformat())
-    if to_date:
-        maint_query = maint_query.filter(DBMaintenanceIncident.log_date <= to_date.isoformat())
-    if selected_date:
-        maint_query = maint_query.filter(DBMaintenanceIncident.log_date == selected_date.isoformat())
-    if selected_stages:
-        maint_query = maint_query.filter(DBMaintenanceIncident.stage_name.in_(selected_stages))
-    if shift_name and shift_name != "all":
-        maint_query = maint_query.filter(DBMaintenanceIncident.shift_name == shift_name)
-    maint_rows = maint_query.order_by(DBMaintenanceIncident.log_date.desc()).all()
-    maintenance_incidents = [
-        {
-            "date": m.log_date,
-            "machine_id": m.machine_id,
-            "stage_name": m.stage_name,
-            "shift_name": m.shift_name,
-            "reason": f"{m.reason_code} - {m.reason_category}",
-            "status": m.status,
-            "duration_mins": int(m.duration_mins or 0),
-        }
-        for m in maint_rows
-    ]
-
     # Validation summary & error breakdown
     val_error_groups: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
     manually_edited_count = 0
@@ -551,7 +513,6 @@ def build_report_data(
         "machine_performance": machine_performance,
         "shift_performance": shift_performance,
         "period_performance": period_performance,
-        "maintenance_incidents": maintenance_incidents,
         "validation_summary": validation_summary,
         "validation_error_breakdown": validation_error_breakdown,
         "exception_summary": exception_summary,
@@ -630,10 +591,22 @@ def _select_export_table(report: Dict[str, Any]) -> Tuple[List[str], List[List[A
             for r in rows
         ]
     if report_type == "downtime":
-        rows = report.get("maintenance_incidents", [])
-        headers = ["Date", "Machine", "Stage", "Shift", "Reason", "Status", "Duration (mins)"]
+        rows = [
+            r for r in report.get("records", [])
+            if r.get("is_valid") and int(r.get("downtime_mins") or 0) > 0
+        ]
+        headers = ["Order ID", "Date", "Machine", "Stage", "Shift", "Downtime (mins)", "Output (kg)", "Target (kg)"]
         return headers, [
-            [r["date"], r["machine_id"], r["stage_name"], format_shift_label(r["shift_name"]), r["reason"], r["status"], r["duration_mins"]]
+            [
+                r["production_order_id"],
+                r["log_date"],
+                r["machine_id"],
+                r["stage_name"],
+                format_shift_label(r["shift_name"]),
+                r["downtime_mins"],
+                r["output_qty_kg"],
+                r["target_qty_kg"],
+            ]
             for r in rows
         ]
     if report_type == "validation":
@@ -1257,7 +1230,6 @@ def _render_styled_pdf(report: Dict[str, Any]) -> bytes:
     periods = report.get("period_performance", [])
     records = report.get("records", [])
     exceptions = report.get("exceptions", [])
-    maint = report.get("maintenance_incidents", [])
     val_sum = report.get("validation_summary", {})
     val_errs = report.get("validation_error_breakdown", [])
     ex_sum = report.get("exception_summary", {})
@@ -1365,7 +1337,7 @@ def _render_styled_pdf(report: Dict[str, Any]) -> bytes:
             ("Top Output Machine", top_m["Machine Id"] if top_m else "N/A", f"{_fmt_num(top_m['output_kg'], ' kg')}" if top_m else "No data"),
             ("Fleet Achievement", _fmt_num(agg.get("target_achievement_pct"), "%"), f"Yield: {_fmt_num(agg.get('spinning_yield_pct'), '%')}"),
             ("Total Machine Downtime", f"{agg.get('downtime_mins', 0)} mins", f"Peak: {top_dwn['Machine Id']} ({top_dwn['downtime_mins']}m)" if top_dwn else "No stoppage"),
-            ("Maintenance & Exceptions", f"{len(maint)} incidents", f"{total_active_ex} active exceptions"),
+            ("Active Exceptions", str(total_active_ex), "Open machine alerts"),
         ])
         doc.draw_section_header("1. Individual Machine Performance & Stoppage Analysis", f"{len(machines)} machines")
         doc.draw_table(
@@ -1382,14 +1354,6 @@ def _render_styled_pdf(report: Dict[str, Any]) -> bytes:
             [56, 86, 40, 62, 62, 62, 58, 58, 56, 58, 66, 72],
             ["left", "left", "right", "right", "right", "right", "right", "right", "right", "right", "right", "right"],
         )
-        if maint:
-            doc.draw_section_header("2. Machine Maintenance & Stoppage Incidents", f"{len(maint)} incidents")
-            doc.draw_table(
-                ["Date", "Machine", "Stage", "Shift", "Reason", "Status", "Duration (mins)"],
-                [[m["date"], m["machine_id"], m["stage_name"], format_shift_label(m["shift_name"]), m["reason"], m["status"], f"{m['duration_mins']}m"] for m in maint],
-                [76, 68, 98, 86, 232, 92, 84],
-                ["left", "left", "left", "left", "left", "center", "right"],
-            )
 
     elif report_type == "validation":
         doc.draw_kpi_cards([
@@ -1485,21 +1449,25 @@ def _render_styled_pdf(report: Dict[str, Any]) -> bytes:
         )
 
     elif report_type == "downtime":
-        total_maint_mins = sum(int(m.get("duration_mins", 0)) for m in maint)
+        downtime_rows = [
+            r for r in records
+            if r.get("is_valid") and int(r.get("downtime_mins") or 0) > 0
+        ]
         top_m = max(machines, key=lambda m: m.get("downtime_mins", 0)) if machines else None
         doc.draw_kpi_cards([
             ("Production Downtime", f"{agg.get('downtime_mins', 0)} mins", f"Across {agg.get('machines', 0)} machines"),
-            ("Maintenance Incidents", str(len(maint)), f"Logged stoppage: {total_maint_mins} mins"),
+            ("Stoppage Logs", str(len(downtime_rows)), f"Out of {agg.get('valid_records_count', 0)} valid logs"),
             ("Top Stoppage Machine", top_m["Machine Id"] if top_m else "N/A", f"{top_m['downtime_mins']} mins" if top_m else "No data"),
             ("Valid Logs Affected", str(agg.get("valid_records_count", 0)), f"Output: {_fmt_num(agg.get('output_kg'), ' kg')}"),
         ])
-        doc.draw_section_header("1. Recorded Maintenance & Downtime Incidents", f"{len(maint)} incidents")
+        doc.draw_section_header("1. Production Downtime Logs", f"{len(downtime_rows)} stoppage records")
         _, rows = _select_export_table(report)
         doc.draw_table(
-            ["Date", "Machine", "Stage", "Shift", "Reason", "Status", "Duration (mins)"],
+            ["Order ID", "Date", "Machine", "Stage", "Shift", "Downtime (mins)", "Output (kg)", "Target (kg)"],
             rows,
-            [76, 68, 98, 86, 232, 92, 84],
-            ["left", "left", "left", "left", "left", "center", "right"],
+            [92, 76, 68, 108, 108, 94, 95, 95],
+            ["left", "left", "left", "left", "left", "right", "right", "right"],
+            empty_message="No production downtime logs recorded in the selected scope.",
         )
 
     elif report_type == "audit_tracker":

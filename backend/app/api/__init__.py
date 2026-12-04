@@ -6,7 +6,6 @@ from backend.app.api.dashboard import router as dashboard_router
 from backend.app.api.data_import import router as data_import_router
 from backend.app.api.exception import router as exception_router
 from backend.app.api.health import router as health_router
-from backend.app.api.maintenance import router as maintenance_router
 from backend.app.api.notification import router as notification_router
 from backend.app.api.reports import router as reports_router
 from backend.app.api.threshold import router as threshold_router
@@ -20,7 +19,6 @@ ALL_ROUTERS = [
     validation_router,
     exception_router,
     threshold_router,
-    maintenance_router,
     notification_router,
     audit_router,
     reports_router,
@@ -34,7 +32,6 @@ __all__ = [
     "data_import_router",
     "exception_router",
     "health_router",
-    "maintenance_router",
     "notification_router",
     "reports_router",
     "threshold_router",

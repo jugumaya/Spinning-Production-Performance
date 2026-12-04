@@ -16,7 +16,7 @@
   - **Core Guarantee:** Strict **Zero-ERP Mutation** — analytical governance without touching source ERP databases.
 - **Verbal Explanation:** Explain that spinning factories run 3 shifts daily across 6 sequential stages; production teams often export CSV/Excel logs from ERP and average daily percentages manually, hiding severe mass-balance errors (`output > input`) or high-volume line losses.
 - **Live Demo Target:** Browser at `http://localhost:3000` showing `PublicLandingView.tsx` (`frontend/src/components/PublicLandingView.tsx`).
-- **Suggested Speaking Script:** *"Good morning. My project for EuroBangla IT solves data blindness and KPI distortion in cotton ring spinning mills. Instead of modifying the plant's live ERP database, our platform ingests finalized ERP exports under a strict Zero-ERP Mutation Guarantee, quarantines impossible numbers before they pollute metrics, and gives production managers real-time exception and maintenance governance."*
+- **Suggested Speaking Script:** *"Good morning. My project for EuroBangla IT solves data blindness and KPI distortion in cotton ring spinning mills. Instead of modifying the plant's live ERP database, our platform ingests finalized ERP exports under a strict Zero-ERP Mutation Guarantee, quarantines impossible numbers before they pollute metrics, and gives production managers real-time exception and downtime governance."*
 
 ---
 
@@ -57,11 +57,11 @@
 ## Slide 5 — Repository & Modular Code Structure
 - **Slide Content:**
   - **Root Configuration:** `package.json`, `vite.config.ts`, `tsconfig.json`, `alembic.ini`, `render.yaml`, `vercel.json`
-  - **Backend (`backend/app/`):** `core/` (config, security, dependencies), `database/`, `models/`, `schemas/`, `services/` (`kpi_service`, `validation_service`, `report_service`, etc.), `api/` (`11` routers, `56` handlers, `62` route bindings)
-  - **Frontend (`frontend/src/`):** `App.tsx` (11 tabs), 22 modular components, 8 utility modules
+  - **Backend (`backend/app/`):** `core/` (config, security, dependencies), `database/`, `models/`, `schemas/`, `services/` (`kpi_service`, `validation_service`, `report_service`, etc.), `api/` (`10` routers, `52` handlers, `57` route bindings)
+  - **Frontend (`frontend/src/`):** `App.tsx` (10 tabs), 21 modular components, 7 utility modules
 - **Verbal Explanation:** Show how business logic is isolated cleanly inside `services/` rather than stuffed into route handlers, and how `frontend/src/utils/` mirrors shared constants and resilient API fetching.
 - **Live Demo Target:** VS Code Explorer tree open on `backend/app/` and `frontend/src/components/`.
-- **Suggested Speaking Script:** *"The codebase is organized by strict separation of concerns: 11 modular FastAPI routers delegate validation, KPI aggregation, and reporting to 14 dedicated domain services, while 22 modular React components render the 11 operational tabs."*
+- **Suggested Speaking Script:** *"The codebase is organized by strict separation of concerns: 10 modular FastAPI routers delegate validation, KPI aggregation, and reporting to 13 dedicated domain services, while 21 modular React components render the 10 operational tabs."*
 
 ---
 
@@ -78,12 +78,12 @@
 
 ## Slide 7 — Database Schema & Consolidated Alembic Baseline
 - **Slide Content:**
-  - **10 Normalized PostgreSQL Tables · 181 Columns · 14 Indexes**
+  - **9 Active ORM Models** (within the preserved **10-Table · 181-Column · 14-Index** baseline DDL)
   - **Consolidated Migration:** `0001_initial_migration` (`alembic/versions/0001_initial_migration.py`, `down_revision = None`)
-  - **Reference DDL:** `database/supabase_schema.sql` (`v2.4.0`) matching ORM `1:1`
+  - **Reference DDL:** `database/supabase_schema.sql` (`v2.4.0`) matching active ORM models
 - **Verbal Explanation:** Be candid and precise: zero SQL-level foreign keys are declared—referential cleanup (such as deleting a batch across `production_records`, `validation_quarantine_log`, and `performance_exceptions`) is coordinated transactionally in FastAPI, and RLS is disabled because FastAPI owns all database connections.
 - **Live Demo Target:** Mermaid ERD in [DATABASE_TECHNICAL_DOCUMENTATION.md](../DATABASE_TECHNICAL_DOCUMENTATION.md) + `alembic/versions/0001_initial_migration.py`.
-- **Suggested Speaking Script:** *"Our PostgreSQL schema comprises 10 tables and 181 columns consolidated into a single authoritative Alembic baseline (`0001_initial_migration`). Notice that all timestamps use timezone-aware `TIMESTAMPTZ` normalized to UTC, fresh databases initialize cleanly via `alembic upgrade head`, and existing databases stamp safely without data loss."*
+- **Suggested Speaking Script:** *"Our PostgreSQL schema consolidates core production, validation, threshold, exception, notification, and audit entities into an authoritative Alembic baseline (`0001_initial_migration`). Notice that all timestamps use timezone-aware `TIMESTAMPTZ` normalized to UTC, fresh databases initialize cleanly via `alembic upgrade head`, and existing databases stamp safely without data loss."*
 
 ---
 
@@ -125,7 +125,7 @@
 ## Slide 11 — Scoped Threshold Rules & Approval Governance
 - **Slide Content:**
   - **3-Level Resolution:** Scoped `Stage||Shift||Machine` override -> Stage/Global default (`threshold_rules`)
-  - **Dynamic Machine Discovery:** `GET /api/rules/machines` merges canonical 16 machines + live dataset + maintenance + saved overrides
+  - **Dynamic Machine Discovery:** `GET /api/rules/machines` merges canonical 16 machines + live dataset records + saved overrides
   - **Governance Loop:** Production Manager monitors thresholds & submits `threshold_approval_requests` -> Admin approves/rejects (`PATCH /api/threshold-requests/{id}`) -> `_recalculate_exceptions()` re-evaluates active records instantaneously
 - **Verbal Explanation:** Explain why one-size-fits-all plant thresholds fail—older Ring Frames (`RF-08`) or heavy Carding blends may need calibrated tolerances per shift/machine without silently bypassing Admin oversight.
 - **Live Demo Target:** Open **Threshold Rules** (`RulesConfigView.tsx`), select a stage/shift/machine scope, preview threshold changes, and show pending approval requests in `NotificationModal.tsx`.
@@ -144,14 +144,14 @@
 
 ---
 
-## Slide 13 — Machine Comparison & Maintenance MTTR Analytics
+## Slide 13 — Same-Stage Machine Comparison & Downtime Benchmarking
 - **Slide Content:**
   - **Same-Stage Benchmarking:** `MachineComparisonSection.tsx` ranks peer machines side-by-side within identical stages
-  - **Auto-Reconciliation:** Production rows with `downtime_mins > 0` automatically generate/sync `MAINT-PROD-*` downtime logs
-  - **MTTR & ISO Reason Codes:** 15 standard textile stoppage codes (`ELEC-INV`, `MECH-BRG`, `PNEU-SUC`, `PREV-CLOTH`, etc.) and `MTTR = Unscheduled Downtime / Unscheduled Incidents`
-- **Verbal Explanation:** Show how separating **Scheduled** preventive maintenance (`PREV-COT`, `PREV-CAL`) from **Unscheduled** breakdowns (`ELEC-INV`, `MECH-BRG`) ensures MTTR reflects genuine mechanical/electrical reliability.
-- **Live Demo Target:** Open **Machine Comparison** and **Maintenance** (`MaintenanceView.tsx`), filter by reason category, and demonstrate creating/updating a manual `MAINT-*` log.
-- **Suggested Speaking Script:** *"Machine Comparison benchmarks sister machines within the exact same stage, while the Maintenance module reconciles shift stoppages with manual engineering logs using 15 standardized textile fault codes to compute accurate Mean Time To Repair."*
+  - **ERP Downtime Attribution:** Aggregates `production_records.downtime_mins` across active batches without external ticket overhead
+  - **Outlier Highlighting:** Surfaces underperforming achievement, elevated wastage %, and downtime spikes per machine
+- **Verbal Explanation:** Show how benchmarking sister machines strictly within the same spinning stage prevents unfair cross-stage comparisons (e.g., Carding vs. Winding) while keeping downtime anchored directly to validated ERP production records.
+- **Live Demo Target:** Open **Machine Comparison** (`MachineComparisonSection.tsx`) and filter across spinning stages and date ranges.
+- **Suggested Speaking Script:** *"Machine Comparison benchmarks sister machines within the exact same spinning stage—comparing target achievement, fiber wastage, and ERP production downtime directly from validated shift records."*
 
 ---
 

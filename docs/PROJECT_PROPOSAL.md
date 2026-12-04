@@ -24,16 +24,16 @@ To maintain academic transparency between the original capstone proposal (`Proje
 | **Authentication** | Server-side `scrypt` password hashing against `users.password_hash` | **Supabase Auth** (`@supabase/supabase-js` + FastAPI `ES256`/`RS256` JWKS & `HS256` JWT verification); `users.password_hash` nullable in `0001_initial_migration` |
 | **Authorization & RLS** | PostgreSQL Row-Level Security (RLS) + 3-tier RBAC | **Implemented in FastAPI RBAC** (`backend/app/core/dependencies.py` reading PostgreSQL `users` table across `admin`, `production_manager`, `operator`); **PostgreSQL RLS not enabled** |
 | **Audit Immutability** | PostgreSQL `plpgsql` triggers rejecting `UPDATE`/`DELETE` | **Implemented at FastAPI API layer** (`HTTP 403 AUDIT_IMMUTABILITY_ENFORCED` in `audit.py`); optional `plpgsql` trigger `trg_prevent_mutation_system_audit_logs` provided in `database/supabase_schema.sql` (not in Alembic) |
-| **Database Features** | `STORED` generated columns & composite SQL unique constraints | **Standard columns + 14 indexes** across **10 tables / 181 columns** (`alembic/versions/0001_initial_migration.py`); uniqueness & derived KPIs evaluated in FastAPI/Pandas (`0` SQL FKs / `0` generated columns) |
+| **Database Features** | `STORED` generated columns & composite SQL unique constraints | **Standard columns + 13 indexes** in the 9-table / 164-column PostgreSQL DDL (`9` active ORM entities, managed via Alembic `0001` -> `0003`); uniqueness & derived KPIs evaluated in FastAPI/Pandas (`0` SQL FKs / `0` generated columns) |
 | **Stage Wastage Defaults** | Blow Room `4.5/6.5`, Carding `5.5/7.5`, Drawing `1.2/2.0`, Simplex `1.2/2.0`, Ring `2.5/4.0`, Winding `2.0/3.5` | **Verified exact match** in `backend/app/utils/constants.py` and `frontend/src/utils/spinningConstants.ts` (note: Chapter 5.7 early draft prose listed differing Simplex/Ring/Winding examples; authoritative code defaults are preserved below) |
-| **UI Navigation & Print** | 12–14 modules, A4 PDF reports + `print.css` | **11 canonical workspace tabs** (`VALID_TABS` in `App.tsx`) + Public Landing & Login; server PDF (`_BlueWhitePdfDocument` US Letter landscape `%PDF-1.4`), client `jsPDF`/SheetJS, and consolidated `@media print` rules in `frontend/src/index.css` (without hardcoded `@page` A4 limits) |
+| **UI Navigation & Print** | 12–14 modules, A4 PDF reports + `print.css` | **10 canonical workspace tabs** (`VALID_TABS` in `App.tsx`) + Public Landing & Login; server PDF (`_BlueWhitePdfDocument` US Letter landscape `%PDF-1.4`), client `jsPDF`/SheetJS, and consolidated `@media print` rules in `frontend/src/index.css` (without hardcoded `@page` A4 limits) |
 | **Deployment** | Local + Cloud Blueprint | Local dual-process dev (`Vite :3000` + `FastAPI :8000`); `vercel.json` & `render.yaml` blueprints committed (`live deployment pending verification`) |
 
 ---
 
 ## Abstract
 
-In modern industrial textile manufacturing, cotton ring spinning mills operate continuous 24/7 transformation processes converting baled raw cotton into finished yarn cones across sequential physical stages: Blow Room, Carding, Drawing, Simplex (Roving), Ring Spinning, and Winding (Autoconer). While transactional Enterprise Resource Planning (ERP) systems record shift outputs and raw material tallies, operational data in developing textile manufacturing environments routinely suffers from data hygiene vulnerabilities. Transactional CSV and Excel exports frequently contain missing mandatory attributes, scale tare calibration anomalies (where physical output is recorded as exceeding raw input), non-numeric artifacts, inverted records, duplicate machine shift logs, and zero or negative production targets. Furthermore, critical Key Performance Indicators (KPIs)—including stage-specific target achievements, fiber mass loss percentages, net spinning yields, machine stoppage ratios, and Mean Time To Repair (MTTR)—are frequently computed through fragile, unstandardized manual spreadsheets. Performance exceptions and machine breakdowns are often detected hours or days after shift conclusion, resulting in substantial fiber waste, compromised yarn quality, and severe revenue loss.
+3. Production Managers lack an auditable trail connecting raw ERP files, manual corrections, threshold changes, and corrective exception triage.
 
 To resolve these operational and computational vulnerabilities without risking the transactional integrity of locked proprietary factory ERPs, this project implements the **Spinning Production Performance Monitoring, Analysis and Exception Detection System**. The system functions as an external, decoupled, non-invasive analytical governance platform governed by a strict **Zero-ERP Mutation Guarantee**. Operating upon finalized `.csv`, `.xls`, and `.xlsx` exports, the platform enforces a **Two-Tier Validation Gate** comprising Tier 1 structural schema validation and Tier 2 physical mass-balance verification. An interactive **Validation Lab and Quarantine Facility** isolates defective records and guides production managers through remediation (guided Quick Fix, full Edit, and audited Soft Deletion), capturing cell-level correction deltas and mandatory operational justifications before batch revalidation and KPI release. Clean datasets are evaluated through a Pandas/NumPy calculation engine implementing defensive safe-math ratio-of-sums formulas against zero-division errors. A configurable global and scoped rule engine evaluates performance anomalies, directing incidents into a four-stage exception triage pipeline (*New Alert → Under Investigation → Action Taken → Resolved*). Threshold adjustments support Production Manager justification requests and an Admin Approval Workflow. The architecture integrates an append-only **Audit Tracker & User Activity Tracker** enforcing HTTP `403` immutability (plus optional PostgreSQL `plpgsql` trigger defense-in-depth in `database/supabase_schema.sql`), **Supabase Auth + FastAPI RBAC** across three role tiers, an on-screen **In-App Notification Hub**, and multi-format CSV, Excel (`.xlsx`), and PDF reporting.
 
@@ -41,7 +41,7 @@ To resolve these operational and computational vulnerabilities without risking t
 
 ## Keywords
 
-Cotton Ring Spinning, Textile Data Governance, Two-Tier Data Validation, Physical Mass Balance, Vectorized KPI Computation, Rule-Based Exception Detection, Immutable Audit Trail, Zero-ERP Mutation, Role-Based Access Control (RBAC), Mean Time To Repair (MTTR), Linked Processing Batches, In-App Notifications, Admin Approval Workflow, Supabase Auth, FastAPI, PostgreSQL.
+Cotton Ring Spinning, Textile Data Governance, Two-Tier Data Validation, Physical Mass Balance, Vectorized KPI Computation, Rule-Based Exception Detection, Immutable Audit Trail, Zero-ERP Mutation, Role-Based Access Control (RBAC), Linked Processing Batches, In-App Notifications, Admin Approval Workflow, Supabase Auth, FastAPI, PostgreSQL.
 
 ---
 
@@ -107,7 +107,7 @@ The platform implements a decoupled three-tier analytical governance architectur
 
 1. **Two-Tier Validation Gate:** Screen file-level structural integrity (Tier 1) and physical mass-balance/uniqueness rules (Tier 2).
 2. **Validation Lab & Quarantine Remediation:** Isolate invalid rows with guided Quick Fixes (including inverted output/input swap), full row editing, audited soft deletion (`is_deleted=True`), mandatory operational justifications, batch revalidation, and an explicit KPI Release Gate.
-3. **Safe-Math Ratio-of-Sums KPI Engine:** Compute Target Achievement %, Net Fiber Wastage kg, Wastage %, Spinning Yield %, Downtime, and MTTR using ratio-of-sums math guarded against zero denominators.
+3. **Safe-Math Ratio-of-Sums KPI Engine:** Compute Target Achievement %, Net Fiber Wastage kg, Wastage %, Spinning Yield %, and production Downtime using ratio-of-sums math guarded against zero denominators.
 4. **Rule-Based Exception Detection & Lifecycle:** Detect breaches across configurable global and `Stage||Shift||Machine` scoped limits and track them through *New Alert → Under Investigation → Action Taken → Resolved*.
 5. **Threshold Governance:** Enable Production Manager change requests (`POST /api/threshold-requests`) with an Admin-only approval workflow (`PATCH/PUT /api/threshold-requests/{id}`) and immediate exception recalculation.
 6. **Immutable Audit Trail:** Log authentication, uploads, edits, soft deletions, rule modifications, exception transitions, notifications, and exports with HTTP `403 AUDIT_IMMUTABILITY_ENFORCED` (plus optional PostgreSQL trigger in `database/supabase_schema.sql`).
@@ -120,7 +120,7 @@ The platform implements a decoupled three-tier analytical governance architectur
 - Two-step ERP Data Import with raw byte archiving (`database/uploads/`), Replace/Append modes, and isolated QA Sandbox (`BATCH-TEST-*`)
 - Six-stage spinning coverage and 16 canonical plant machines (`BR-01` through `WN-02`)
 - Validation Lab remediation, batch revalidation, KPI Release Gate, and clean CSV/XLSX downloads
-- Ratio-of-sums KPI engine, Performance Trends, Same-Stage Machine Comparison, and Maintenance MTTR CRUD
+- Ratio-of-sums KPI engine, Performance Trends, and Same-Stage Machine Comparison (including production downtime telemetry)
 - Global + `Stage||Shift||Machine` scoped thresholds + Threshold Approval Requests
 - In-App Notification Hub, Immutable Audit Tracker, and 10 dynamic report categories (CSV/XLSX/PDF + Browser Print)
 
@@ -147,7 +147,7 @@ The platform implements a decoupled three-tier analytical governance architectur
 
 1. **Public Landing (`PublicLandingView.tsx`):** System introduction, 6-stage spinning workflow, Zero-ERP Mutation architecture, and portal entry.
 2. **Authentication (`LoginPage.tsx`):** Split-screen Supabase Auth portal with email/password sign-in, show/hide password toggle, **Remember Me** persistence, **Forgot password?** email recovery, and `/api/auth/sync` DB RBAC profile sync. Public self-registration is omitted from the UI, and any unrecognized Supabase email auto-provisions strictly with least-privilege `operator` role.
-3. **11 Canonical Workspace Tabs (`VALID_TABS` in `frontend/src/App.tsx`):**
+3. **10 Canonical Workspace Tabs (`VALID_TABS` in `frontend/src/App.tsx`):**
    - `dashboard` (Production Dashboard)
    - `import` (Data Import)
    - `validation` (Validation Lab)
@@ -155,7 +155,6 @@ The platform implements a decoupled three-tier analytical governance architectur
    - `rules` (Threshold Configuration — Admin Write / Production Manager Monitoring & Requests)
    - `exceptions` (Exception Detection)
    - `comparison` (Machine Analysis)
-   - `maintenance` (Maintenance Analysis)
    - `reports` (Reports & Export)
    - `audit` (Audit Tracker & Activity Log — Admin / Production Manager)
    - `security` (Security & RBAC Matrix — Admin / Production Manager)
@@ -164,15 +163,15 @@ The platform implements a decoupled three-tier analytical governance architectur
 
 | Role | DB Role Key | Implemented Access Level |
 | --- | --- | --- |
-| **Admin** | `admin` | Full application administration: user/role governance, threshold configuration (`PUT /api/rules`), threshold approval decisions (`PATCH/PUT /api/threshold-requests/{id}`), system settings, plus full Validation Lab, exception, maintenance, audit, and export access |
-| **Production Manager** | `production_manager` | Production performance & KPI monitoring, machine analysis, Validation Lab remediation & KPI release, exception triage, maintenance CRUD, notification acknowledgments, read-only threshold monitoring & change requests (`POST /api/threshold-requests`), audit logs, and report exports |
+| **Admin** | `admin` | Full application administration: user/role governance, threshold configuration (`PUT /api/rules`), threshold approval decisions (`PATCH/PUT /api/threshold-requests/{id}`), system settings, plus full Validation Lab, exception, audit, and export access |
+| **Production Manager** | `production_manager` | Production performance & KPI monitoring, machine analysis, Validation Lab remediation & KPI release, exception triage, notification acknowledgments, read-only threshold monitoring & change requests (`POST /api/threshold-requests`), audit logs, and report exports |
 | **Operator** | `operator` | Authenticated operational access: production dashboards, KPI/machine analysis, data import staging & staged-file upload, active dataset switching, clean exports, and report previews; administrative configuration, Validation Lab remediation, and audit logs blocked (`HTTP 403`) |
 
 ---
 
 # Chapter 4: Methodology & Implementation Approach
 
-- **Methodology:** Agile/iterative engineering increments across schema design, ingestion/validation gates, KPI math, exception rules, maintenance MTTR, reporting, and security hardening.
+- **Methodology:** Agile/iterative engineering increments across schema design, ingestion/validation gates, KPI math, exception rules, machine benchmarking, reporting, and security hardening.
 - **Frontend:** React `19.0.1` + TypeScript `7.0.2` + Vite `8.3.0` + Tailwind CSS `4.3.3` + Chart.js `4.6.1` + `@supabase/supabase-js` `2.119.2`.
 - **Backend:** Python `3.11+` + FastAPI + Pydantic v2 + Pandas + NumPy + OpenPyXL + `xlrd` + pure-Python `%PDF-1.4` generator.
 - **Database:** Supabase PostgreSQL 15+ managed via SQLAlchemy 2.x, Psycopg 3 (`prepare_threshold=None`, `sslmode=require`), and Alembic (`0001_initial_migration`).
@@ -190,7 +189,6 @@ The platform implements a decoupled three-tier analytical governance architectur
   - $\text{Net Fiber Wastage (kg)} = \sum \text{Input} - \sum \text{Output}$
   - $\text{Fiber Wastage \%} = \frac{\sum \text{Net Wastage}}{\sum \text{Input}} \times 100 \quad (\sum \text{Input} > 0)$
   - $\text{Spinning Yield \%} = \frac{\sum \text{Output}}{\sum \text{Input}} \times 100 \quad (\sum \text{Input} > 0)$
-  - $\text{MTTR (mins)} = \frac{\sum \text{Unscheduled Breakdown Duration}}{\text{Unscheduled Incident Count}} \quad (\text{Count} > 0)$
 - **Exception Engine:** Evaluates `PERFORMANCE_ACHIEVEMENT` (`PRF-01`/`PRF-02`), `EXCESSIVE_WASTAGE` (`WST-01`/`WST-02`), and `HIGH_DOWNTIME` (`DWN-01`/`DWN-02`) on valid records using `resolve_effective_thresholds()`. (`DATA_QUALITY` and `NEGATIVE_WASTAGE` are intercepted upstream at the Validation Gate.)
 - **Multi-Format Reporting:** 10 dynamic report categories across `/api/reports/preview/{type}` and `/api/reports/export/{type}` (`csv`, `xlsx`, and US Letter landscape `%PDF-1.4` binary) plus browser `@media print` and client Chart.js `jsPDF`/SheetJS helpers.
 
@@ -233,7 +231,7 @@ See [TECH_STACK_AND_SYSTEM_WORKFLOW.md](./TECH_STACK_AND_SYSTEM_WORKFLOW.md) and
 | **Week 3** | Two-Tier Validation, Quarantine & Remediation | Structural & physical mass-balance gates, Validation Lab, Quick Fix/Edit/Soft Delete, KPI Release Gate |
 | **Week 4** | KPI Calculation & Performance Analysis | Pandas ratio-of-sums engine, stage/shift breakdowns, Chart.js trends & filters |
 | **Week 5** | Threshold Configuration & Exception Detection | Scoped threshold configuration, Approval workflow, exception detection & 4-stage triage |
-| **Week 6** | Machine Analysis, Maintenance MTTR, Audit & Reports | Same-stage machine comparison, Maintenance CRUD & MTTR, Audit Trail, Notification Hub, PDF/XLSX/CSV exports |
+| **Week 6** | Machine Analysis, Audit & Reports | Same-stage machine comparison, production downtime analytics, Audit Trail, Notification Hub, PDF/XLSX/CSV exports |
 | **Week 7** | Integration Testing, Documentation & Deployment Prep | `pytest` PostgreSQL integration suite, `docs/` software documentation suite, Vercel/Render blueprints |
 
 ---

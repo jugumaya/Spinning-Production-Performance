@@ -3,7 +3,7 @@
 Test Architecture:
 - Spins up isolated PostgreSQL test schemas per suite using `Base.metadata.create_all()` (never mutates prod data).
 - Generates synthetic EC (ES256 JWKS) and HS256 JWTs to exercise `get_current_user`, RBAC guards,
-  CSV/XLSX staging/upload, Validation Lab edits/revalidation, rules overrides, exceptions, maintenance,
+  CSV/XLSX staging/upload, Validation Lab edits/revalidation, rules overrides, exceptions,
   immutable audit gates, and PDF/XLSX/CSV report exports against FastAPI `TestClient`.
 """
 import base64
@@ -306,7 +306,7 @@ def test_empty_initial_erp_state_and_authenticated_endpoints():
         assert client.get("/api/records", headers=headers).json()["total"] == 0
         assert "min_target_achievement_critical" in client.get("/api/rules", headers=headers).json()
         assert "exceptions" in client.get("/api/exceptions", headers=headers).json()
-        assert "mttr_mins" in client.get("/api/maintenance", headers=headers).json()["summary"]
+        assert client.get("/api/maintenance", headers=headers).status_code == 404
         assert "notifications" in client.get("/api/notifications", headers=headers).json()
         assert "events" in client.get("/api/audit-events", headers=headers).json()
 
@@ -859,7 +859,7 @@ def test_validation_visibility_quarantine_log_and_resolve_workflow():
                 "batch_id": batch_id,
                 "field": warn_err["field"],
                 "code": warn_err["code"],
-                "resolution_note": "Production Manager verified planned maintenance shutdown duration.",
+                "resolution_note": "Production Manager verified planned shift stoppage duration.",
             },
         )
         assert ok_warn_resolve.status_code == 200
@@ -1149,10 +1149,8 @@ def test_e2e_zero_error_and_exception_threshold_recalc_and_zero_carryover():
         assert any(e["severity"] == "critical" for e in exs1)
         assert any(e["severity"] == "warning" for e in exs1)
 
-        maint1 = client.get("/api/maintenance", headers=headers).json()
-        assert maint1["summary"]["total_incidents"] == 2
-        assert maint1["summary"]["highest_downtime_machine"] == "RF-91"
-        assert maint1["summary"]["most_frequent_reason"] == "MECH-STOP"
+        sum1 = client.get("/api/summary", headers=headers).json()
+        assert sum1["aggregates"]["total_downtime_mins"] == 140
 
         # Scenario 4: Relax rules (Admin-only) so all File 1 alerts drop to 0 exceptions dynamically
         admin_headers = {
@@ -1244,7 +1242,7 @@ def test_e2e_zero_error_and_exception_threshold_recalc_and_zero_carryover():
         assert fix2.status_code == 200 and fix2.json()["is_valid"] is True
         client.post("/api/validation/release-kpi", headers=headers, json={"batch_id": batch2_id})
 
-        # Verify ZERO carryover from File 1 across Records, Summary, Exceptions, Maintenance, Reports
+        # Verify ZERO carryover from File 1 across Records, Summary, Exceptions, and Reports
         recs2 = client.get("/api/records", headers=headers).json()["records"]
         assert {r["production_order_id"] for r in recs2} == {"PO-F2-NEW1", "PO-F2-NEW2"}
 
@@ -1254,15 +1252,9 @@ def test_e2e_zero_error_and_exception_threshold_recalc_and_zero_carryover():
 
         assert client.get("/api/exceptions", headers=headers).json()["total"] == 0
 
-        maint2 = client.get("/api/maintenance", headers=headers).json()
-        assert maint2["summary"]["total_incidents"] == 1
-        assert maint2["summary"]["highest_downtime_machine"] == "WD-55"
-        assert maint2["summary"]["most_frequent_reason"] == "PROC-STOP"
-
         rep_prev = client.get("/api/reports/preview/production", headers=headers).json()
         assert {r["production_order_id"] for r in rep_prev["records"]} == {"PO-F2-NEW1", "PO-F2-NEW2"}
         assert len(rep_prev["exceptions"]) == 0
-        assert len(rep_prev["maintenance_incidents"]) == 1
 
         exp_rep = client.get("/api/reports/export/production?format=xlsx", headers=headers)
         assert exp_rep.status_code == 200
@@ -1333,9 +1325,8 @@ def test_unlimited_multi_file_isolation_switching_and_deletion():
         s5 = client.get("/api/summary", headers=headers).json()
         assert s5["active_batch_id"] == uploaded_batches[4]
         assert s5["aggregates"]["total_output_kg"] == 955.0
+        assert s5["aggregates"]["total_downtime_mins"] == 20
         assert client.get("/api/exceptions", headers=headers).json()["total"] == 0
-        assert client.get("/api/maintenance", headers=headers).json()["summary"]["total_incidents"] == 1
-        assert client.get("/api/maintenance", headers=headers).json()["summary"]["total_downtime_mins"] == 20
         rep5 = client.get("/api/reports/preview/production", headers=headers).json()
         assert [r["production_order_id"] for r in rep5["records"]] == ["PO-M5"]
 
@@ -1348,8 +1339,8 @@ def test_unlimited_multi_file_isolation_switching_and_deletion():
         s2 = client.get("/api/summary", headers=headers).json()
         assert s2["active_batch_id"] == uploaded_batches[1]
         assert s2["aggregates"]["total_output_kg"] == 610.0
+        assert s2["aggregates"]["total_downtime_mins"] == 85
         assert client.get("/api/exceptions", headers=headers).json()["total"] >= 1
-        assert client.get("/api/maintenance", headers=headers).json()["summary"]["total_downtime_mins"] == 85
         rep2 = client.get("/api/reports/preview/production", headers=headers).json()
         assert [r["production_order_id"] for r in rep2["records"]] == ["PO-M2"]
         assert client.get("/api/reports/export/production?format=xlsx", headers=headers).status_code == 200
@@ -1367,9 +1358,9 @@ def test_unlimited_multi_file_isolation_switching_and_deletion():
         empty_sum = client.get("/api/summary", headers=headers).json()
         assert empty_sum["active_batch_id"] is None
         assert empty_sum["aggregates"]["total_records"] == 0
+        assert empty_sum["aggregates"]["total_downtime_mins"] == 0
         assert empty_sum["kpi_blocked"] is False
         assert client.get("/api/exceptions", headers=headers).json()["total"] == 0
-        assert client.get("/api/maintenance", headers=headers).json()["summary"]["total_incidents"] == 0
         assert client.get("/api/reports/preview/production", headers=headers).json()["records"] == []
         assert len(client.get("/api/imports", headers=headers).json()) == 5
 
@@ -1441,7 +1432,7 @@ def test_dynamic_report_filtering_and_blue_white_pdf_exports():
             "shift_performance": ("Shift Performance Report", "Shift-Wise Production"),
             "wastage_analysis": ("Wastage Analysis Report", "Stage-Wise Fiber Wastage"),
             "efficiency": ("Efficiency Report", "Stage-Wise KPI Performance Matrix"),
-            "downtime": ("Downtime Report", "Recorded Maintenance & Downtime Incidents"),
+            "downtime": ("Downtime Report", "Production Downtime Logs"),
             "validation": ("Validation Summary Report", "Production Record Validation Audit"),
             "exception_analytics": ("Exception Summary Report", "Operational Exceptions & Resolution Log"),
             "audit_tracker": ("Audit Tracker Report", "System Audit Trail & Activity Log"),

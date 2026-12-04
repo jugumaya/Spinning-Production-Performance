@@ -2,7 +2,7 @@
 
 Architectural Role (Service Layer — Domain State Synchronization):
 - Centralizes database query filters, batch lifecycle helpers, record/error serialization,
-  quarantine log synchronization, exception upsert/auto-close logic, and maintenance sync
+  quarantine log synchronization, and exception upsert/auto-close logic
   so higher-level workflow services (`dashboard_service`, `data_import_service`,
   `validation_workflow_service`, `threshold_service`, `report_service`) stay non-circular
   and strictly aligned on identical business state.
@@ -22,7 +22,6 @@ from backend.app.models import (
     DBAuditEvent,
     DBConfigRule,
     DBImportBatch,
-    DBMaintenanceIncident,
     DBPerformanceException,
     DBProductionRecord,
     DBValidationError,
@@ -307,70 +306,6 @@ def _trunc_opt_str(value: Any, max_len: int) -> Optional[str]:
     if not text:
         return None
     return text[:max_len]
-
-
-def sync_maintenance_from_production(db: Session) -> None:
-    """Synchronize production-derived maintenance downtime incidents with active KPI-eligible production records."""
-    rules = get_current_rules(db)
-    active_kpi_records = (
-        db.query(DBProductionRecord)
-        .filter(_active_records_filter())
-        .filter(_kpi_eligible_record_filter(db))
-        .filter(DBProductionRecord.is_valid == True)
-        .all()
-    )
-    desired_by_id: Dict[str, DBProductionRecord] = {}
-    for rec in active_kpi_records:
-        if int(cast(Optional[int], rec.downtime_mins) or 0) > 0:
-            m_id = f"MAINT-PROD-{rec.id}"[:100]
-            desired_by_id[m_id] = rec
-
-    existing_prod_maint = (
-        db.query(DBMaintenanceIncident)
-        .filter(DBMaintenanceIncident.id.like("MAINT-PROD-%"))
-        .all()
-    )
-    existing_by_id = {inc.id: inc for inc in existing_prod_maint}
-
-    for inc_id, inc in existing_by_id.items():
-        if inc_id not in desired_by_id:
-            db.delete(inc)
-
-    now_utc = utc_now()
-    for m_id, rec in desired_by_id.items():
-        dw_mins = int(cast(Optional[int], rec.downtime_mins) or 0)
-        eff_thresholds = resolve_effective_thresholds(rules, rec.stage_name, rec.shift_name, rec.machine_id)
-        is_unscheduled = dw_mins > int(eff_thresholds["max_downtime_warning_mins"] or 45)
-        dw_type = "unscheduled" if is_unscheduled else "scheduled"
-        reason_code = "MECH-STOP" if is_unscheduled else "PROC-STOP"
-        reason_cat = "Mechanical" if is_unscheduled else "Operational / Cleaning"
-        loss_kg = round(max(0.0, float(rec.target_qty_kg or 0.0) - float(rec.output_qty_kg or 0.0)), 2)
-        desc = (
-            f"Production log downtime recorded on {rec.machine_id} "
-            f"({rec.stage_name}, {format_shift_label(rec.shift_name)}) for {rec.production_order_id}: {dw_mins} mins."
-        )
-        inc = existing_by_id.get(m_id)
-        if inc is None:
-            inc = DBMaintenanceIncident(
-                id=m_id,
-                created_at=now_utc,
-                resolved_at=now_utc,
-                technician_name="Shift Maintenance Log",
-                corrective_action="Logged during production shift reconciliation",
-                status="Resolved",
-            )
-            db.add(inc)
-        inc.machine_id = _trunc_str(rec.machine_id, 50, "UNKNOWN")
-        inc.stage_name = _trunc_str(rec.stage_name, 50, "Unknown Stage")
-        inc.shift_name = _trunc_str(rec.shift_name, 50, "Unknown Shift")
-        inc.log_date = _trunc_str(rec.log_date, 20, "1970-01-01")
-        inc.duration_mins = dw_mins
-        inc.downtime_type = _trunc_str(dw_type, 50, "scheduled")
-        inc.reason_code = _trunc_str(reason_code, 50, "PROC-STOP")
-        inc.reason_category = _trunc_str(reason_cat, 100, "Operational / Cleaning")
-        inc.description = desc
-        inc.production_order_id = _trunc_str(rec.production_order_id, 50, "")
-        inc.estimated_output_loss_kg = loss_kg
 
 
 def _apply_deferred_replacement_if_ready(

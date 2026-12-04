@@ -18,13 +18,11 @@ import { RulesConfigView } from './components/RulesConfigView.tsx';
 import { ReportsView, type ReportCategory } from './components/ReportsView.tsx';
 import { ExceptionDetailModal } from './components/ExceptionDetailModal.tsx';
 import { NotificationModal } from './components/NotificationModal.tsx';
-import { MaintenanceView } from './components/MaintenanceView.tsx';
 import { MachineComparisonSection } from './components/MachineComparisonSection.tsx';
 import { ActiveDatasetBar } from './components/ActiveDatasetBar.tsx';
 import { AppFooter } from './components/AppFooter.tsx';
 import {
   ConfigurableRules,
-  DowntimeReasonCode,
   AppNotification,
   NotificationReadStatus,
   NotificationActivityLog,
@@ -32,8 +30,6 @@ import {
   ExceptionStatus,
   ImportBatch,
   KPIAggregates,
-  MaintenanceIncident,
-  MaintenanceSummary,
   NotificationSettings,
   PerformanceException,
   ProductionRecord,
@@ -62,7 +58,6 @@ export const VALID_TABS = [
   'rules',
   'exceptions',
   'comparison',
-  'maintenance',
   'reports',
   'audit',
   'security'
@@ -211,28 +206,10 @@ export default function App() {
   });
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState<boolean>(false);
 
-  // Machine Maintenance State
-  const [maintenanceIncidents, setMaintenanceIncidents] = useState<MaintenanceIncident[]>([]);
-  const [maintenanceSummary, setMaintenanceSummary] = useState<MaintenanceSummary>({
-    total_incidents: 0,
-    total_downtime_mins: 0,
-    scheduled_downtime_mins: 0,
-    unscheduled_downtime_mins: 0,
-    scheduled_percentage: 0,
-    unscheduled_percentage: 0,
-    mttr_mins: 0,
-    in_progress_count: 0,
-    resolved_count: 0,
-    scheduled_count: 0,
-    most_frequent_reason: 'N/A',
-    highest_downtime_machine: 'N/A'
-  });
-  const [reasonCodes, setReasonCodes] = useState<DowntimeReasonCode[]>([]);
-
   // Selected Exception for Modal
   const [activeModalException, setActiveModalException] = useState<PerformanceException | null>(null);
 
-  // Load initial data from FastAPI (parallel fetch across 10 endpoints, scoped dynamically to activeBatchId)
+  // Load initial data from FastAPI (parallel fetch across 9 endpoints, scoped dynamically to activeBatchId)
   const loadAllData = async (explicitScope?: string | null | '__AUTO__') => {
     setIsLoading(true);
     setIsImportsLoading(true);
@@ -277,8 +254,8 @@ export default function App() {
     };
 
     try {
-      // Fetch core KPI summaries, validated/quarantined records, rules, imports, notifications, maintenance, and audit trail in parallel
-      const [sumRes, recRes, allRecRes, errRes, exRes, rulesRes, impRes, notifRes, maintRes, auditRes] = await Promise.all([
+      // Fetch core KPI summaries, validated/quarantined records, rules, imports, notifications, and audit trail in parallel
+      const [sumRes, recRes, allRecRes, errRes, exRes, rulesRes, impRes, notifRes, auditRes] = await Promise.all([
         fetchJsonChecked(`/api/summary${scopeQs}`),
         fetchJsonChecked(`/api/records${scopeQs}`),
         fetchJsonChecked(`/api/records?include_unvalidated=true${valAmpQs}`),
@@ -287,7 +264,6 @@ export default function App() {
         fetchJsonChecked('/api/rules'),
         fetchJsonChecked('/api/imports'),
         apiFetch('/api/notifications').then(r => (r.ok ? r.json() : { notifications: [], activities: [], approvalRequests: [], settings: null })).catch(() => ({ notifications: [], activities: [], approvalRequests: [], settings: null })),
-        apiFetch(`/api/maintenance${scopeQs}`).then(r => (r.ok ? r.json() : { incidents: [], summary: null, reasonCodes: [] })).catch(() => ({ incidents: [], summary: null, reasonCodes: [] })),
         apiFetch('/api/audit-events').then(r => (r.ok ? r.json() : { events: [] })).catch(() => ({ events: [] }))
       ]);
 
@@ -334,10 +310,6 @@ export default function App() {
       if (notifRes.approvalRequests) setThresholdApprovalRequests(notifRes.approvalRequests);
       if (notifRes.settings) setNotificationSettings(notifRes.settings);
 
-      if (maintRes.incidents) setMaintenanceIncidents(maintRes.incidents);
-      if (maintRes.summary) setMaintenanceSummary(maintRes.summary);
-      if (maintRes.reasonCodes) setReasonCodes(maintRes.reasonCodes);
-
       if (auditRes.events) setAuditEvents(auditRes.events);
       setHasLoadedDashboardData(true);
       setHasLoadedRecords(true);
@@ -360,7 +332,6 @@ export default function App() {
       setAuditEvents([]);
       setNotifications([]);
       setThresholdApprovalRequests([]);
-      setMaintenanceIncidents([]);
       setAggregates({
         total_output_kg: 0,
         total_target_kg: 0,
@@ -396,7 +367,6 @@ export default function App() {
     setAuditEvents([]);
     setNotifications([]);
     setThresholdApprovalRequests([]);
-    setMaintenanceIncidents([]);
   };
 
   // Record a simulated failed authentication attempt for RBAC/Audit testing
@@ -1131,57 +1101,6 @@ export default function App() {
     }
   };
 
-  // Machine Maintenance CRUD Handlers (create, update status/duration, delete incident)
-  const handleLogMaintenanceIncident = async (incidentData: Partial<MaintenanceIncident>) => {
-    const res = await apiFetch('/api/maintenance', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(incidentData)
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.detail || data.error || 'Failed to log maintenance incident');
-    }
-    if (data.incident) {
-      setMaintenanceIncidents(prev => [data.incident, ...prev]);
-    }
-    await loadAllData();
-  };
-
-  // Update downtime metrics, repair actions, or completion status for a logged incident
-  const handleUpdateMaintenanceIncident = async (id: string, updates: Partial<MaintenanceIncident>) => {
-    const res = await apiFetch(`/api/maintenance/${id}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(updates)
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.detail || data.error || 'Failed to update maintenance incident');
-    }
-    if (data.incident) {
-      setMaintenanceIncidents(prev => prev.map(inc => inc.id === id ? data.incident : inc));
-    }
-    await loadAllData();
-  };
-
-  // Remove a maintenance incident record and refresh maintenance summary + MTTR stats
-  const handleDeleteMaintenanceIncident = async (id: string) => {
-    const res = await apiFetch(`/api/maintenance/${id}`, {
-      method: 'DELETE'
-    });
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(data.detail || data.error || 'Failed to delete maintenance incident');
-    }
-    setMaintenanceIncidents(prev => prev.filter(inc => inc.id !== id));
-    await loadAllData();
-  };
-
 
   // 1. Public Landing Page
   if (currentView === 'landing') {
@@ -1281,7 +1200,7 @@ export default function App() {
           ) : (
             <>
               {/* Persistent Active Dataset Scope Bar shared across all operational & analytical tabs */}
-              {['dashboard', 'import', 'validation', 'analysis', 'comparison', 'maintenance', 'exceptions', 'reports'].includes(activeTab) && (
+              {['dashboard', 'import', 'validation', 'analysis', 'comparison', 'exceptions', 'reports'].includes(activeTab) && (
                 <ActiveDatasetBar
                   importHistory={importHistory}
                   activeBatchId={activeBatchId}
@@ -1315,7 +1234,6 @@ export default function App() {
                   auditEvents={auditEvents}
                   notifications={notifications}
                   thresholdApprovalRequests={thresholdApprovalRequests}
-                  maintenanceIncidents={maintenanceIncidents}
                   rules={rules}
                   currentUser={currentUser}
                   activeBatchId={activeBatchId}
@@ -1434,22 +1352,8 @@ export default function App() {
                   machinesData={machinesData}
                   exceptions={exceptions}
                   exceptionsAvailable={exceptionsAvailable}
-                  maintenanceIncidents={maintenanceIncidents}
                   activeBatchId={activeBatchId}
                   onNavigateTab={(tab) => handleSelectTab(tab)}
-                />
-              )}
-
-              {activeTab === 'maintenance' && (
-                <MaintenanceView
-                  incidents={maintenanceIncidents}
-                  summary={maintenanceSummary}
-                  reasonCodes={reasonCodes}
-                  activeBatchId={activeBatchId}
-                  onNavigateTab={(tab) => handleSelectTab(tab)}
-                  onLogIncident={handleLogMaintenanceIncident}
-                  onUpdateIncident={handleUpdateMaintenanceIncident}
-                  onDeleteIncident={handleDeleteMaintenanceIncident}
                 />
               )}
 

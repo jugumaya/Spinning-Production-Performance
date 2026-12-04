@@ -16,12 +16,12 @@ All genuine bugs, React Rules of Hooks violations, duplicate CSV escaping helper
 ## 2. Architecture & Layer Verification
 
 1. **Unidirectional Backend Dependency Flow Verified (`API -> Services -> Models / Database`):**
-   - **API Layer (`backend/app/api/`, 11 routers, 56 handler functions, 62 route decorators):** Enforces Supabase Bearer JWT authentication (`get_current_user` / `get_optional_current_user`) and DB-backed RBAC (`require_admin`, `require_production_manager_or_admin`, `require_audit_reader`), validates query/path inputs, and delegates business rules to services.
-   - **Service Layer (`backend/app/services/`, 14 modules):** Encapsulates dataset scoping (`resolve_dataset_scope`), Two-Tier structural/physical validation (`validation_service.py`), ratio-of-sums KPI math (`kpi_service.py`), exception detection (`production_service.py`, `exception_service.py`), threshold governance (`threshold_service.py`), maintenance MTTR (`maintenance_service.py`), immutable audit recording (`audit_service.py`), and multi-format report rendering (`report_service.py`).
-   - **Model & Schema Layer (`backend/app/models/`, `backend/app/schemas/`):** 10 SQLAlchemy ORM classes across 9 model files + 13 Pydantic v2 DTO schemas across 7 schema files.
+   - **API Layer (`backend/app/api/`, 10 routers, 52 handler functions, 57 route decorators):** Enforces Supabase Bearer JWT authentication (`get_current_user` / `get_optional_current_user`) and DB-backed RBAC (`require_admin`, `require_production_manager_or_admin`, `require_audit_reader`), validates query/path inputs, and delegates business rules to services.
+   - **Service Layer (`backend/app/services/`, 13 modules):** Encapsulates dataset scoping (`resolve_dataset_scope`), Two-Tier structural/physical validation (`validation_service.py`), ratio-of-sums KPI math (`kpi_service.py`), exception detection (`production_service.py`, `exception_service.py`), threshold governance (`threshold_service.py`), immutable audit recording (`audit_service.py`), and multi-format report rendering (`report_service.py`).
+   - **Model & Schema Layer (`backend/app/models/`, `backend/app/schemas/`):** 9 active SQLAlchemy ORM classes across 8 model files + 13 Pydantic v2 DTO schemas across 7 schema files.
    - **AST Internal Import Integrity:** Verified across every `.py` file (`MISSING_INTERNAL_IMPORTS: []`) — zero broken or circular module imports.
-2. **Database & Alembic 1:1 Parity Verified:**
-   - All **10 tables**, **181 columns**, and **14 indexes** defined across `backend/app/models/*.py` match `alembic/versions/0001_initial_migration.py`, `database/supabase.sql`, and `database/supabase_schema.sql`.
+2. **Database & Alembic Parity Verified:**
+   - All **9 active ORM tables** defined across `backend/app/models/*.py` align 1:1 with `alembic/versions/0001_initial_migration.py`, `database/supabase.sql`, and `database/supabase_schema.sql` (the baseline PostgreSQL DDL preserves 10 tables / 181 columns / 14 indexes non-destructively).
 3. **Frontend / Backend Route Parity Verified:**
    - Every `apiFetch()` and `apiUrl()` call across `App.tsx`, `LoginPage.tsx`, `DataImportView.tsx`, `DataValidationView.tsx`, `RulesConfigView.tsx`, and `ReportsView.tsx` maps 1:1 to mounted FastAPI endpoints.
 
@@ -39,10 +39,9 @@ All genuine bugs, React Rules of Hooks violations, duplicate CSV escaping helper
 4. **Spreadsheet & Download Header Hardening (`spreadsheet_parser.py`, `upload_storage.py`, `report_service.py`, `validation_workflow_service.py`, `frontend/src/utils/download.ts`, `ProductionPerformanceTrends.tsx`):**
    - Added `sanitize_spreadsheet_cell()` (backend) and `sanitizeSpreadsheetValue()` / `escapeCsvCell()` (frontend) to neutralize leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`) in exported CSV and Excel files while keeping numeric cells unquoted.
    - Added `sanitize_download_filename()` across file/report download endpoints to guard `Content-Disposition` response headers against path traversal or CR/LF injection.
-5. **Data Import Runtime & Auth Retry Fixes (`data_import_service.py`, `DataImportView.tsx`, `maintenance_service.py`):**
+5. **Data Import Runtime & Auth Retry Fixes (`data_import_service.py`, `DataImportView.tsx`):**
    - Fixed a `NameError` in `process_upload_records()` (`data_import_service.py`) where `evaluated` was referenced instead of `batch_evaluated` during quarantine and error serialization.
    - Wrapped multipart `XMLHttpRequest` staging (`POST /api/upload-file/stage`) in `DataImportView.tsx` so HTTP `401` triggers a single `getAccessToken(true)` refresh and replay, matching `apiFetch()`.
-   - Added concise inline comments in `maintenance_service.py` (`list_maintenance_incidents`) documenting sandbox isolation, `MAINT-PROD-*` scoping, unscheduled MTTR math, and downtime aggregation.
 6. **Inline Code Documentation & Link Hygiene:**
    - Added missing module docstrings to `__init__.py` packages, aligned model/SQL comments, consolidated 3 duplicate `escapeCSV` implementations into `frontend/src/utils/download.ts`, pruned unused props/imports/handlers across 14 frontend files, deleted 12 stale/duplicate markdown docs, and resolved all broken markdown links across `README.md` and `docs/`.
 

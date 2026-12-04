@@ -1514,4 +1514,3 @@ export const ProductionPerformanceTrends: React.FC<ProductionPerformanceTrendsPr
     </section>
   );
 };
-
