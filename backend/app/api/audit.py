@@ -23,20 +23,20 @@ router = APIRouter(
 )
 
 
-def _extract_client_ip(request: Request) -> str:
-    """Resolve originating client IP from proxy headers (`x-forwarded-for`, `x-real-ip`) or peer socket."""
-    forwarded_for = (request.headers.get("x-forwarded-for") or "").strip()
-    if forwarded_for:
-        first_hop = forwarded_for.split(",", 1)[0].strip()
-        if first_hop:
-            return first_hop[:50]
-    real_ip = (request.headers.get("x-real-ip") or "").strip()
-    if real_ip:
-        return real_ip[:50]
-    if request.client and request.client.host:
-        return str(request.client.host)[:50]
-    return "127.0.0.1"
 
+def _extract_client_ip(request: Request) -> str | None:
+    
+    client = request.client
+
+    if client is None:
+        return None
+
+    client_ip = client.host
+
+    if not client_ip:
+        return None
+
+    return client_ip
 
 @router.get("")
 def get_audit_events(
