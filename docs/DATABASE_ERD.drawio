@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-12-06T12:00:00.000Z" agent="EuroBangla-Docs" version="24.7.17" type="device">
+  <diagram id="eurobangla-spinning-erd" name="Supabase PostgreSQL ERD (9 Tables)">
+    <mxGraphModel dx="2100" dy="1550" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2200" pageHeight="1650" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Banner -->
+        <mxCell id="title-banner" value="EuroBangla IT — Spinning Production Performance Monitoring System&#xa;Supabase PostgreSQL 15+ ERD | 9 Active Tables · 163 Columns · 13 Indexes · Alembic 0001_initial_migration (0 DDL Foreign Keys)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0f172a;strokeColor=#1e293b;fontColor=#f8fafc;fontStyle=1;fontSize=14;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="2080" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- 1. users (13 cols) -->
+        <mxCell id="tbl-users" value="users (13 cols)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1d4ed8;strokeColor=#1e40af;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="110" width="380" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-users-cols" value="[PK] id : VARCHAR(50)&#xa;[UQ] supabase_user_id : VARCHAR(64)&#xa;[UQ] username : VARCHAR(100) NOT NULL&#xa;[UQ] email : VARCHAR(255) NOT NULL&#xa;full_name : VARCHAR(150) NOT NULL&#xa;[CHK] role : VARCHAR(30) ('admin','production_manager')&#xa;role_title : VARCHAR(150) NOT NULL&#xa;department : VARCHAR(150) NOT NULL&#xa;avatar_initials : VARCHAR(10) NOT NULL&#xa;password_hash : TEXT NULL&#xa;is_active : BOOLEAN DEFAULT true&#xa;created_at : TIMESTAMPTZ NOT NULL&#xa;last_login_at : TIMESTAMPTZ NULL" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-users">
+          <mxGeometry y="30" width="380" height="280" as="geometry" />
+        </mxCell>
+
+        <!-- 2. import_batches (22 cols) -->
+        <mxCell id="tbl-import-batches" value="import_batches (22 cols)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1d4ed8;strokeColor=#1e40af;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="520" y="110" width="400" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-import-batches-cols" value="[PK] id : VARCHAR(100)&#xa;filename : VARCHAR(255) NOT NULL&#xa;upload_date : TIMESTAMPTZ NOT NULL&#xa;uploaded_by : VARCHAR(100) NOT NULL&#xa;uploaded_by_id : VARCHAR(50) NULL&#xa;user_role : VARCHAR(100) NULL&#xa;total_rows / valid_rows / invalid_rows : INTEGER&#xa;warning_rows / passed_rows / exceptions_detected : INTEGER&#xa;status : VARCHAR(50) DEFAULT 'completed'&#xa;parent_batch_id : VARCHAR(100) NULL&#xa;version / correction_cycle : INTEGER&#xa;is_corrected_batch : BOOLEAN DEFAULT false&#xa;original_columns_json : TEXT DEFAULT '[]'&#xa;column_mapping_json : TEXT DEFAULT '{}'&#xa;format_verified : BOOLEAN DEFAULT false&#xa;format_verification_json : TEXT DEFAULT '{}'&#xa;is_active_scope : BOOLEAN DEFAULT false" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-import-batches">
+          <mxGeometry y="30" width="400" height="360" as="geometry" />
+        </mxCell>
+
+        <!-- 3. production_records (28 cols) -->
+        <mxCell id="tbl-production-records" value="production_records (28 cols)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#1d4ed8;strokeColor=#1e40af;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="110" width="430" height="450" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-production-records-cols" value="[PK] id : VARCHAR(100)&#xa;[IDX] import_batch_id : VARCHAR(100) DEFAULT 'BATCH-INITIAL-01'&#xa;row_index : INTEGER NOT NULL&#xa;production_order_id : VARCHAR(50) NOT NULL&#xa;[IDX] log_date : VARCHAR(20) NOT NULL&#xa;[IDX] stage_name : VARCHAR(50) NOT NULL&#xa;[IDX] machine_id : VARCHAR(50) NOT NULL&#xa;[IDX] shift_name : VARCHAR(50) NOT NULL&#xa;output_qty_kg / target_qty_kg / input_qty_kg : DOUBLE PRECISION&#xa;downtime_mins : INTEGER DEFAULT 0&#xa;batch_no : VARCHAR(50) / yarn_count : VARCHAR(50)&#xa;operator_name : VARCHAR(100) DEFAULT 'Unassigned'&#xa;target_achievement_pct / wastage_qty_kg : DOUBLE PRECISION&#xa;wastage_pct / efficiency_pct : DOUBLE PRECISION&#xa;[IDX] is_valid : BOOLEAN DEFAULT true&#xa;validation_errors_json : TEXT DEFAULT '[]'&#xa;raw_record_json : TEXT NULL&#xa;manually_edited : BOOLEAN / edit_note : TEXT&#xa;[IDX] is_deleted : BOOLEAN DEFAULT false&#xa;deleted_at : TIMESTAMPTZ / deleted_by / deletion_reason" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-production-records">
+          <mxGeometry y="30" width="430" height="420" as="geometry" />
+        </mxCell>
+
+        <!-- 4. validation_quarantine_log (21 cols) -->
+        <mxCell id="tbl-quarantine" value="validation_quarantine_log (21 cols)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#b45309;strokeColor=#92400e;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="110" width="430" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-quarantine-cols" value="[PK] id : VARCHAR(100)&#xa;record_id : VARCHAR(100) NULL&#xa;[IDX] import_batch_id : VARCHAR(100) NULL&#xa;row_index : INTEGER NOT NULL&#xa;production_order_id : VARCHAR(64) / machine_id : VARCHAR(50)&#xa;field_name : VARCHAR(64) NOT NULL&#xa;observed_value / original_value / corrected_value : TEXT&#xa;correction_status : VARCHAR(32) DEFAULT 'pending'&#xa;error_code : VARCHAR(64) NOT NULL&#xa;error_message : TEXT NOT NULL&#xa;expected_guidance / suggested_action : TEXT&#xa;severity : VARCHAR(32) DEFAULT 'critical'&#xa;is_resolved : BOOLEAN DEFAULT false&#xa;resolved_by : VARCHAR(128) / resolved_at : TIMESTAMPTZ&#xa;resolution_action : VARCHAR(64)&#xa;created_at : TIMESTAMPTZ NOT NULL" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-quarantine">
+          <mxGeometry y="30" width="430" height="360" as="geometry" />
+        </mxCell>
+
+        <!-- 5. threshold_rules (13 cols) -->
+        <mxCell id="tbl-threshold-rules" value="threshold_rules (13 cols)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#0f766e;strokeColor=#115e59;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="540" width="420" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-threshold-rules-cols" value="[PK] id : VARCHAR(50) DEFAULT 'default'&#xa;min_target_achievement_critical : DOUBLE PRECISION (75.0)&#xa;min_target_achievement_warning : DOUBLE PRECISION (85.0)&#xa;max_downtime_warning_mins : INTEGER (45)&#xa;max_downtime_critical_mins : INTEGER (75)&#xa;stage_wastage_thresholds : TEXT DEFAULT '{}'&#xa;selected_scope_json : TEXT DEFAULT '{}'&#xa;scoped_rules_json : TEXT DEFAULT '{}'&#xa;notification_settings_json : TEXT DEFAULT '{}'&#xa;flag_negative_wastage : BOOLEAN DEFAULT true&#xa;enforce_unique_shift_machine_stage : BOOLEAN DEFAULT true&#xa;last_modified_at : TIMESTAMPTZ NULL&#xa;last_modified_by : VARCHAR(100) NULL" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-threshold-rules">
+          <mxGeometry y="30" width="420" height="260" as="geometry" />
+        </mxCell>
+
+        <!-- 6. threshold_approval_requests (14 cols) -->
+        <mxCell id="tbl-threshold-reqs" value="threshold_approval_requests (14 cols)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#0f766e;strokeColor=#115e59;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="920" width="420" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-threshold-reqs-cols" value="[PK] id : VARCHAR(100)&#xa;submitted_by : VARCHAR(100) NOT NULL&#xa;user_role : VARCHAR(100) NOT NULL&#xa;user_id : VARCHAR(50) NOT NULL&#xa;submitted_at : TIMESTAMPTZ NOT NULL&#xa;parameter_name : VARCHAR(100) NOT NULL&#xa;stage_or_scope : VARCHAR(100) NOT NULL&#xa;previous_value : DOUBLE PRECISION NOT NULL&#xa;proposed_value : DOUBLE PRECISION NOT NULL&#xa;justification : TEXT NOT NULL&#xa;status : VARCHAR(50) DEFAULT 'pending'&#xa;reviewed_by : VARCHAR(100) NULL&#xa;reviewed_at : TIMESTAMPTZ NULL&#xa;review_notes : TEXT NULL" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-threshold-reqs">
+          <mxGeometry y="30" width="420" height="280" as="geometry" />
+        </mxCell>
+
+        <!-- 7. system_audit_logs (15 cols) -->
+        <mxCell id="tbl-audit-logs" value="system_audit_logs (15 cols) — Immutable Ledger" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#4338ca;strokeColor=#3730a3;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="520" y="640" width="430" height="340" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-audit-logs-cols" value="[PK] id : VARCHAR(100)&#xa;[IDX] timestamp : TIMESTAMPTZ NOT NULL&#xa;[IDX] user_id : VARCHAR(50) NOT NULL&#xa;user_name : VARCHAR(100) NOT NULL&#xa;user_role : VARCHAR(100) NOT NULL&#xa;[IDX] category : VARCHAR(50) NOT NULL&#xa;action : VARCHAR(100) NOT NULL&#xa;details : TEXT NOT NULL&#xa;target_resource : VARCHAR(100) NULL&#xa;status : VARCHAR(50) DEFAULT 'SUCCESS'&#xa;previous_value : TEXT NULL&#xa;new_value : TEXT NULL&#xa;action_result : VARCHAR(100) NULL&#xa;related_batch_id : VARCHAR(100) NULL&#xa;metadata_json : TEXT DEFAULT '{}'" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-audit-logs">
+          <mxGeometry y="30" width="430" height="330" as="geometry" />
+        </mxCell>
+
+        <!-- 8. performance_exceptions (23 cols) -->
+        <mxCell id="tbl-exceptions" value="performance_exceptions (23 cols)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#b91c1c;strokeColor=#991b1b;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="640" width="430" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-exceptions-cols" value="[PK] id : VARCHAR(100)&#xa;[IDX] record_id : VARCHAR(100) NULL&#xa;category : VARCHAR(50) NOT NULL&#xa;[IDX] severity : VARCHAR(20) NOT NULL&#xa;title : VARCHAR(200) NOT NULL&#xa;description : TEXT NOT NULL&#xa;log_date : VARCHAR(20) / stage_name : VARCHAR(50)&#xa;[IDX] machine_id : VARCHAR(50) NOT NULL&#xa;shift_name : VARCHAR(50) / production_order_id : VARCHAR(50)&#xa;triggering_rule / metric_name : VARCHAR(50)&#xa;threshold_value / actual_value : VARCHAR(50)&#xa;[IDX] status : VARCHAR(50) DEFAULT 'New Alert'&#xa;created_at / updated_at : TIMESTAMPTZ NOT NULL&#xa;assigned_to : VARCHAR(100) NULL&#xa;resolved_at : TIMESTAMPTZ / resolved_by : VARCHAR(100)&#xa;resolution_summary : TEXT NULL&#xa;review_notes_json : TEXT DEFAULT '[]'" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-exceptions">
+          <mxGeometry y="30" width="430" height="400" as="geometry" />
+        </mxCell>
+
+        <!-- 9. app_notifications (14 cols) -->
+        <mxCell id="tbl-notifications" value="app_notifications (14 cols)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#7c3aed;strokeColor=#6d28d9;fontColor=#ffffff;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="640" width="430" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="tbl-notifications-cols" value="[PK] id : VARCHAR(100)&#xa;category : VARCHAR(50) NOT NULL&#xa;severity : VARCHAR(20) NOT NULL&#xa;title : VARCHAR(255) NOT NULL&#xa;description : TEXT NOT NULL&#xa;related_record_id : VARCHAR(100) NULL&#xa;related_module : VARCHAR(50) DEFAULT 'exceptions'&#xa;[IDX] created_at : TIMESTAMPTZ NOT NULL&#xa;[IDX] read_status : VARCHAR(20) DEFAULT 'unread'&#xa;recipient_role : VARCHAR(100) DEFAULT 'Production Managers'&#xa;acknowledged : BOOLEAN DEFAULT false&#xa;acknowledged_at : TIMESTAMPTZ NULL&#xa;acknowledged_by : VARCHAR(100) NULL&#xa;metadata_json : TEXT DEFAULT '{}'" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=6;spacingTop=6;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#0f172a;fontSize=11;fontFamily=monospace;" vertex="1" parent="tbl-notifications">
+          <mxGeometry y="30" width="430" height="290" as="geometry" />
+        </mxCell>
+
+        <!-- Logical Relationship Connectors (Dashed — 0 DDL FKs) -->
+        <mxCell id="edge-users-batches" value="uploaded_by_id (logical)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=#475569;endArrow=ERmany;startArrow=ERone;fontSize=10;" edge="1" parent="1" source="tbl-users" target="tbl-import-batches">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-batches-records" value="import_batch_id (logical)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=#475569;endArrow=ERmany;startArrow=ERone;fontSize=10;" edge="1" parent="1" source="tbl-import-batches" target="tbl-production-records">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-records-quarantine" value="record_id (logical)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=#b45309;endArrow=ERmany;startArrow=ERone;fontSize=10;" edge="1" parent="1" source="tbl-production-records" target="tbl-quarantine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-records-exceptions" value="record_id (logical)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=#b91c1c;endArrow=ERmany;startArrow=ERone;fontSize=10;" edge="1" parent="1" source="tbl-production-records" target="tbl-exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-users-audit" value="user_id (logical)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=#4338ca;endArrow=ERmany;startArrow=ERone;fontSize=10;" edge="1" parent="1" source="tbl-users" target="tbl-audit-logs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-batches-audit" value="related_batch_id (logical)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=#4338ca;endArrow=ERmany;startArrow=ERone;fontSize=10;" edge="1" parent="1" source="tbl-import-batches" target="tbl-audit-logs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-users-threshreq" value="user_id (logical)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=#0f766e;endArrow=ERmany;startArrow=ERone;fontSize=10;" edge="1" parent="1" source="tbl-users" target="tbl-threshold-reqs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-exceptions-notifs" value="related_record_id (logical)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=#7c3aed;endArrow=ERmany;startArrow=ERone;fontSize=10;" edge="1" parent="1" source="tbl-exceptions" target="tbl-notifications">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,11 +1,12 @@
 """Dynamic report aggregation and multi-format export engine (CSV, XLSX, and PDF).
 
 Architectural Role (Domain & Presentation-Rendering Service Layer):
-- Called by `api/reports.py` (`/api/reports/preview/{type}`, `/api/reports/export/{type}`, `/api/reports/csv`).
+- Called by `api/reports.py` (`/api/reports/preview/{type}`, `/api/reports/export/{type}`).
 - Queries scoped `DBProductionRecord`, `DBImportBatch`, `DBPerformanceException`,
   and `DBAuditEvent` rows from PostgreSQL, builds structured KPI/summary datasets, and renders them into
   JSON previews or downloadable CSV, formatted Excel (`openpyxl`), and pure-Python vector PDF payloads.
 """
+# Standard library CSV/stream writers, JSON, UUIDs, grouping dicts, and date helpers
 import csv
 import io
 import json
@@ -14,11 +15,12 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple
 
+# Excel workbook generator, FastAPI errors, and SQLAlchemy session type
 import openpyxl
 from fastapi import HTTPException
-from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
+# Core ORM models queried across production, exception, validation, and audit reports
 from backend.app.models import (
     DBAuditEvent,
     DBImportBatch,
@@ -26,7 +28,7 @@ from backend.app.models import (
     DBProductionRecord,
     DBUser,
 )
-from backend.app.services.kpi_service import _is_valid_machine_id
+# Active/KPI eligibility filters and cell sanitization
 from backend.app.services.production_service import (
     _active_records_filter,
     _kpi_eligible_record_filter,
@@ -37,6 +39,7 @@ from backend.app.utils.date_range import validate_date_range
 from backend.app.utils.datetime_utils import iso_timestamp, utc_now
 from backend.app.utils.spreadsheet_parser import sanitize_spreadsheet_cell
 
+# Canonical human-readable headings mapped to each `/api/reports/*` report type key
 REPORT_TITLES: Dict[str, str] = {
     "production": "Production Summary Report",
     "machine_performance": "Machine Performance Report",
@@ -188,8 +191,7 @@ def build_report_data(
     selected_stages, stage_filter_empty = _normalize_stage_filters(stage_name, stage_names)
 
     search_term = (search or "").strip().lower()
-    is_sandbox = bool(batch_id and batch_id.startswith("BATCH-TEST-"))
-    scope_mode, resolved_ids = resolve_dataset_scope(db, batch_id, include_sandbox=is_sandbox)
+    scope_mode, resolved_ids = resolve_dataset_scope(db, batch_id)
     active_batch_id = (
         resolved_ids[0]
         if scope_mode in {"single", "active"} and resolved_ids
@@ -202,29 +204,10 @@ def build_report_data(
     )
 
     # Query active production records; restrict non-validation reports to fully validated KPI-eligible batches.
-    base_rec_query = db.query(DBProductionRecord).filter(
-        or_(DBProductionRecord.is_deleted == False, DBProductionRecord.is_deleted.is_(None))
-    )
-    if not is_sandbox:
-        base_rec_query = base_rec_query.filter(
-            or_(
-                DBProductionRecord.import_batch_id.is_(None),
-                ~DBProductionRecord.import_batch_id.like("BATCH-TEST-%"),
-            )
-        )
-    base_rec_query = apply_record_batch_scope(base_rec_query, db, batch_id, include_sandbox=is_sandbox)
+    base_rec_query = db.query(DBProductionRecord).filter(_active_records_filter())
+    base_rec_query = apply_record_batch_scope(base_rec_query, db, batch_id)
     if report_type != "validation":
-        eligible_batches = db.query(DBImportBatch.id).filter(
-            DBImportBatch.status == "validated",
-            DBImportBatch.invalid_rows == 0,
-            DBImportBatch.valid_rows > 0,
-        )
-        base_rec_query = base_rec_query.filter(
-            or_(
-                DBProductionRecord.import_batch_id.is_(None),
-                DBProductionRecord.import_batch_id.in_(eligible_batches),
-            )
-        )
+        base_rec_query = base_rec_query.filter(_kpi_eligible_record_filter(db))
 
     if from_date:
         base_rec_query = base_rec_query.filter(DBProductionRecord.log_date >= from_date.isoformat())
@@ -307,6 +290,7 @@ def build_report_data(
             "spinning_yield_pct": _safe_pct(out_kg, inp_kg),
         }
 
+    # Slice validated records along stage, machine, shift, and calendar granularity dimensions.
     stages_map: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     machines_map: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     shifts_map: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
@@ -323,32 +307,16 @@ def build_report_data(
     shift_performance = [_aggregate_group(rows, "Shift Name", shf) for shf, rows in sorted(shifts_map.items())]
     period_performance = [_aggregate_group(rows, "Period", bucket) for bucket, rows in sorted(buckets_map.items())]
 
+    # Query exceptions only across active, KPI-eligible production record IDs so deleted/unreleased alerts stay hidden.
     if scope_mode == "none":
         active_eligible_rec_ids = []
     else:
-        elig_query = db.query(DBProductionRecord.id).filter(
-            and_(
-                or_(DBProductionRecord.is_deleted == False, DBProductionRecord.is_deleted.is_(None)),
-                or_(
-                    DBProductionRecord.import_batch_id.is_(None),
-                    DBProductionRecord.import_batch_id.in_(
-                        db.query(DBImportBatch.id).filter(
-                            DBImportBatch.status == "validated",
-                            DBImportBatch.invalid_rows == 0,
-                            DBImportBatch.valid_rows > 0,
-                        )
-                    ),
-                ),
-            )
+        elig_query = (
+            db.query(DBProductionRecord.id)
+            .filter(_active_records_filter())
+            .filter(_kpi_eligible_record_filter(db))
         )
-        if not is_sandbox:
-            elig_query = elig_query.filter(
-                or_(
-                    DBProductionRecord.import_batch_id.is_(None),
-                    ~DBProductionRecord.import_batch_id.like("BATCH-TEST-%"),
-                )
-            )
-        elig_query = apply_record_batch_scope(elig_query, db, batch_id, include_sandbox=is_sandbox)
+        elig_query = apply_record_batch_scope(elig_query, db, batch_id)
         active_eligible_rec_ids = [row[0] for row in elig_query.all()]
 
     ex_query = (
@@ -643,7 +611,17 @@ def _select_export_table(report: Dict[str, Any]) -> Tuple[List[str], List[List[A
         rows = report.get("audit_events", [])
         headers = ["Audit ID", "Timestamp", "User", "Role", "Category", "Action", "Resource", "Status", "Details"]
         return headers, [
-            [r["id"], r["timestamp"], r["user_name"], r["user_role"], r["category"], r["action"], r["target_resource"], r["status"], r["details"]]
+            [
+                r["id"],
+                r["timestamp"],
+                r["user_name"],
+                r["user_role"],
+                r["category"],
+                r["action"],
+                r["target_resource"],
+                r["status"],
+                r["details"],
+            ]
             for r in rows
         ]
 
@@ -673,6 +651,7 @@ def _select_export_table(report: Dict[str, Any]) -> Tuple[List[str], List[List[A
 # Corporate Blue-and-White Pure-Python Vector PDF Engine (Landscape Letter)
 # ==============================================================================
 
+# Character advance widths (per 1000 font units) for built-in PDF Helvetica so columns wrap cleanly without external fonts.
 _PDF_CHAR_WIDTHS_1000: Dict[str, int] = {
     " ": 278, "!": 278, '"': 355, "#": 556, "$": 556, "%": 889, "&": 667, "'": 191,
     "(": 333, ")": 333, "*": 389, "+": 584, ",": 278, "-": 333, ".": 278, "/": 278,
@@ -1072,6 +1051,7 @@ class _BlueWhitePdfDocument:
                 if len(lines) > max_cell_lines:
                     max_cell_lines = len(lines)
 
+            # Paginate smoothly: open a continuation page and repeat table headers when a row overflows bottom margin.
             row_h = 8.0 + max_cell_lines * line_h
             if self.y - row_h < self.BOTTOM_Y:
                 self._start_continuation_page()
@@ -1478,14 +1458,14 @@ def _render_styled_pdf(report: Dict[str, Any]) -> bytes:
             ("Total Audit Events", str(len(audits)), "Immutable governance trail"),
             ("Successful Operations", str(success_cnt), "Verified actions"),
             ("Rejected / Failed", str(failed_cnt), "Flagged security/import events"),
-            ("Active Operators / Users", str(unique_users), "Distinct actors recorded"),
+            ("Active Users", str(unique_users), "Distinct actors recorded"),
         ])
         doc.draw_section_header("1. System Audit Trail & Activity Log", f"{len(audits)} events")
         _, rows = _select_export_table(report)
         doc.draw_table(
             ["Audit ID", "Timestamp", "User", "Role", "Category", "Action", "Resource", "Status", "Details"],
             rows,
-            [62, 86, 78, 66, 68, 86, 72, 52, 166],
+            [60, 82, 76, 68, 68, 84, 72, 54, 172],
             ["left", "left", "left", "left", "left", "left", "left", "center", "left"],
             empty_message="No audit events matched the selected period.",
         )
@@ -1506,6 +1486,7 @@ def render_report(
     """Serialize a built report dictionary to downloadable CSV, XLSX, or PDF bytes with MIME type."""
     headers, rows = _select_export_table(report)
 
+    # Render CSV with spreadsheet formula sanitization to keep downloaded reports safe in Excel.
     if export_format == "csv":
         buf = io.StringIO()
         writer = csv.writer(buf)
@@ -1514,6 +1495,7 @@ def render_report(
             writer.writerow([sanitize_spreadsheet_cell(val) for val in row])
         return buf.getvalue().encode("utf-8"), "text/csv"
 
+    # Render Excel XLSX workbook with cell formula neutralization.
     if export_format == "xlsx":
         wb = openpyxl.Workbook()
         ws = wb.active
@@ -1528,6 +1510,7 @@ def render_report(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
 
+    # Default export format: Corporate Blue-and-White multi-page vector PDF.
     return _render_styled_pdf(report), "application/pdf"
 
 
@@ -1628,69 +1611,3 @@ def export_report_file(
     )
     db.commit()
     return payload, media_type, filename
-
-
-def build_summary_csv_export(
-    db: Session,
-    batch_id: Optional[str] = None,
-    start_date: Optional[date] = None,
-    end_date: Optional[date] = None,
-) -> str:
-    """Build a high-level plant KPI summary CSV string computed via ratio-of-sums over KPI-eligible records."""
-    validate_date_range(start_date, end_date)
-    is_sandbox = bool(batch_id and batch_id.startswith("BATCH-TEST-"))
-    mode, _ = resolve_dataset_scope(db, batch_id, include_sandbox=is_sandbox)
-    if mode == "none":
-        records = []
-    else:
-        record_query = db.query(DBProductionRecord).filter(_active_records_filter(include_sandbox=is_sandbox))
-        record_query = apply_record_batch_scope(record_query, db, batch_id, include_sandbox=is_sandbox)
-        record_query = record_query.filter(_kpi_eligible_record_filter(db))
-        if start_date:
-            record_query = record_query.filter(DBProductionRecord.log_date >= start_date.isoformat())
-        if end_date:
-            record_query = record_query.filter(DBProductionRecord.log_date <= end_date.isoformat())
-        records = record_query.all()
-
-    valid = [r for r in records if r.is_valid and not getattr(r, "is_deleted", False)]
-    tot_out = sum(r.output_qty_kg for r in valid)
-    tot_tgt = sum(r.target_qty_kg for r in valid)
-    tot_inp = sum(r.input_qty_kg for r in valid)
-    tot_dwn = sum(r.downtime_mins for r in valid)
-    avg_ach = round((tot_out / tot_tgt) * 100.0, 2) if tot_tgt > 0 else None
-    net_wst = round(tot_inp - tot_out, 2)
-    avg_wst = round((net_wst / tot_inp) * 100.0, 2) if tot_inp > 0 else None
-    spin_yld = round((tot_out / tot_inp) * 100.0, 2) if tot_inp > 0 else None
-    unique_machines = len({str(r.machine_id).strip() for r in valid if _is_valid_machine_id(r.machine_id)})
-
-    active_record_ids = [record.id for record in records]
-    db_exceptions = (
-        db.query(DBPerformanceException)
-        .filter(DBPerformanceException.record_id.in_(active_record_ids))
-        .all()
-        if active_record_ids
-        else []
-    )
-    ex_count = len([e for e in db_exceptions if e.status != "Resolved"])
-    crit_ex_count = len([e for e in db_exceptions if e.severity == "critical" and e.status != "Resolved"])
-
-    lines = [
-        "# EuroBangla IT Spinning Production Report",
-        f"# Exported: {datetime.now(timezone.utc).isoformat()}",
-        "",
-        "Metric,Value",
-        f"Total Output (kg),{tot_out}",
-        f"Total Target (kg),{tot_tgt}",
-        f"Target Achievement (%),{avg_ach if avg_ach is not None else 'No Data Available'}",
-        f"Total Input (kg),{tot_inp}",
-        f"Net Fiber Wastage (kg),{net_wst}",
-        f"Fiber Wastage (%),{avg_wst if avg_wst is not None else 'No Data Available'}",
-        f"Spinning Yield (%),{spin_yld if spin_yld is not None else 'No Data Available'}",
-        f"Total Downtime (mins),{tot_dwn}",
-        f"Active Machines,{unique_machines}",
-        f"Valid Production Logs,{len(valid)}",
-        f"Quarantined Records,{len(records) - len(valid)}",
-        f"Active Exceptions,{ex_count}",
-        f"Critical Exceptions,{crit_ex_count}",
-    ]
-    return "\n".join(lines)

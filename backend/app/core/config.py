@@ -8,13 +8,17 @@ enforces SSL (`sslmode=require`) for remote hosts, detects Supabase PgBouncer
 poolers, and constructs explicit CORS allowlists.
 """
 
+# Stdlib logging, OS env lookup, and shell-style quoting parser for libpq DSN strings
 import logging
 import os
 import shlex
+# Pathlib for locating `.env` files cleanly across repo root, backend/, and CWD
 from pathlib import Path
 from typing import Dict, List, Optional
+# URL parsing and escaping utilities for building safe PostgreSQL connection URIs
 from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
 
+# Non-mutating `.env` parser so existing shell environment variables always take precedence
 from dotenv import dotenv_values
 
 # Project root and backend directory paths used to locate `.env` configuration files.
@@ -208,10 +212,6 @@ def normalize_database_url(raw_url: Optional[str]) -> str:
             sslmode=kv.get("sslmode"),
         )
 
-    # Reject SQLite explicitly because this application requires Supabase PostgreSQL.
-    if url.lower().startswith("sqlite"):
-        raise ValueError("SQLite is not supported. Configure a Supabase PostgreSQL DATABASE_URL.")
-
     # Ensure SQLAlchemy loads the Psycopg 3 driver (`postgresql+psycopg://`).
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql+psycopg://", 1)
@@ -272,12 +272,14 @@ def _parse_cors_origins() -> List[str]:
 class Settings:
     """Singleton configuration container holding runtime, database, Supabase Auth, CORS, and seed flags."""
 
+    # Identity & server binding settings
     PROJECT_NAME: str = "EuroBangla IT - Spinning Production Performance Monitoring, Analysis & Exception Detection System"
     API_VERSION: str = "2.2.0"
     APP_ENV: str = os.getenv("APP_ENV", "development").strip().lower()
     FASTAPI_HOST: str = os.getenv("FASTAPI_HOST", "127.0.0.1")
     FASTAPI_PORT: int = int(os.getenv("PORT") or os.getenv("FASTAPI_PORT", "8000"))
 
+    # Resolved SQLAlchemy database connection settings for Supabase PostgreSQL
     ENV_FILES_LOADED: List[str] = ENV_FILES_LOADED
     _raw_db_url, DB_CONFIG_SOURCE = _resolve_raw_database_config()
     DATABASE_URL: str = normalize_database_url(_raw_db_url) if _raw_db_url else ""
@@ -298,6 +300,7 @@ class Settings:
             "but DATABASE_URL/SUPABASE_DB_URL and DB_HOST are blank or contain placeholders."
         )
 
+    # Supabase Auth JWT & JWKS verification endpoints (reuses VITE_SUPABASE_URL if backend SUPABASE_URL omitted)
     SUPABASE_URL: str = (os.getenv("SUPABASE_URL") or os.getenv("VITE_SUPABASE_URL") or "").strip().rstrip("/")
     SUPABASE_JWKS_URL: str = (
         os.getenv("SUPABASE_JWKS_URL", "").strip()
@@ -311,12 +314,10 @@ class Settings:
     SUPABASE_JWT_AUDIENCE: str = os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated").strip() or "authenticated"
     SUPABASE_JWKS_CACHE_TTL_SECONDS: int = int(os.getenv("SUPABASE_JWKS_CACHE_TTL_SECONDS", "300"))
 
+    # Allowed frontend browser origins and optional regex for hosted preview deployments
     CORS_ORIGINS: List[str] = _parse_cors_origins()
     CORS_ORIGIN_REGEX: Optional[str] = os.getenv("CORS_ORIGIN_REGEX", "").strip() or None
 
-    ENABLE_DEMO_SEED: bool = os.getenv("ENABLE_DEMO_SEED", "false").strip().lower() in {"1", "true", "yes", "on"}
-    ENABLE_DEMO_RESET: bool = os.getenv("ENABLE_DEMO_RESET", "false").strip().lower() in {"1", "true", "yes", "on"}
-    ENABLE_QA_IMPORT_TESTS: bool = os.getenv("ENABLE_QA_IMPORT_TESTS", "false").strip().lower() in {"1", "true", "yes", "on"}
 
-
+# Shared singleton imported across FastAPI routers, services, and DB initialization
 settings = Settings()

@@ -1,12 +1,13 @@
-"""Data Import staging, validation ingestion, batch lifecycle, activation, deletion, and benchmark reset service.
+"""Data Import staging, validation ingestion, batch lifecycle, activation, and deletion service.
 
 Architectural Role (Service Layer — Data Import & Batch Lifecycle):
 - Invoked by `api/data_import.py`.
 - Preserves raw uploaded files on disk via `utils/upload_storage.py`, parses spreadsheets via
   `utils/spreadsheet_parser.py`, executes Tier 1/2 validation (`services/validation_service.py`),
-  and manages batch scope activation, deletion, resumption, and benchmark resets in PostgreSQL.
+  and manages batch scope activation, deletion, and resumption in PostgreSQL.
 """
 
+# Standard library CSV formatting, memory streams, JSON, UUIDs, and date utilities
 import csv
 import io
 import json
@@ -14,11 +15,12 @@ import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Dict, Optional, Tuple
 
+# FastAPI exceptions and SQLAlchemy query helpers
 from fastapi import HTTPException
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from backend.app.core.config import settings
+# ORM models
 from backend.app.models import (
     DBAppNotification,
     DBAuditEvent,
@@ -28,11 +30,11 @@ from backend.app.models import (
     DBUser,
     DBValidationError,
 )
+# Pure KPI aggregator and shared production state helpers
 from backend.app.services.kpi_service import compute_aggregates_from_records
 from backend.app.services.production_service import (
     _batch_to_dict,
     _collect_record_validation_errors,
-    _extract_raw_erp_dict,
     _get_validation_rule_name,
     _has_other_active_validated_batch,
     _preserve_raw_record_dict,
@@ -45,6 +47,7 @@ from backend.app.services.production_service import (
     _trunc_str,
     get_current_rules,
 )
+# Tier 1/2 validation & header mapping contracts
 from backend.app.services.validation_service import (
     EXPECTED_EXPORT_COLUMNS,
     OPTIONAL_EXPORT_FIELDS,
@@ -54,10 +57,10 @@ from backend.app.services.validation_service import (
     evaluate_raw_records,
     validate_file_headers,
 )
-from backend.app.utils.constants import INITIAL_RAW_BENCHMARK, VALIDATION_TEST_SAMPLE_RECORDS
+# Scoping, Excel parsing, and original upload preservation
 from backend.app.utils.dataset_scope import resolve_dataset_scope
 from backend.app.utils.date_range import validate_date_range
-from backend.app.utils.datetime_utils import as_utc_datetime, utc_now
+from backend.app.utils.datetime_utils import utc_now
 from backend.app.utils.spreadsheet_parser import (
     _clean_dataframe_records,
     _inspect_upload_headers,
@@ -123,6 +126,7 @@ def stage_uploaded_file_bytes(
     user_role = current_user.role_title
     ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
+    # Validate extension, non-empty payload, and 20 MB cap before parsing spreadsheet bytes.
     if ext not in ALLOWED_UPLOAD_EXTENSIONS:
         _record_failed_batch(
             db, filename, uploaded_by, uploaded_by_id, user_role,
@@ -185,6 +189,7 @@ def stage_uploaded_file_bytes(
 
     _, format_report = _inspect_upload_headers(contents, ext)
 
+    # Preserve raw source bytes on disk so clean round-trip exports keep original headers and sheet fidelity.
     staged_batch_id = f"BATCH-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
     now_utc = utc_now()
     _save_original_upload_file(staged_batch_id, filename, contents)
@@ -262,16 +267,15 @@ def process_upload_records(
     if not isinstance(column_mapping, dict):
         column_mapping = None
     staged_batch_id = payload.get("staged_batch_id")
-    batch_id_prefix = payload.get("batch_id_prefix", "BATCH")
     can_promote_to_production = (current_user.role or "").strip().lower() in {
         "admin",
         "production_manager",
     }
 
-    if not can_promote_to_production and not staged_batch_id:
+    if not can_promote_to_production:
         raise HTTPException(
             status_code=403,
-            detail="Only a staged import can be validated by this account. Production promotion requires a Production Manager or Admin.",
+            detail="Production import requires an authorized Admin or Production Manager account.",
         )
 
     if parent_batch_id and not db.query(DBImportBatch.id).filter_by(id=parent_batch_id).first():
@@ -281,13 +285,13 @@ def process_upload_records(
         failed_batch_id = _record_failed_batch(
             db, filename, uploaded_by, uploaded_by_id, user_role,
             "payload contained 0 production records.",
-            batch_prefix=batch_id_prefix,
         )
         raise HTTPException(
             status_code=400,
             detail=f"No production records provided in upload payload (Batch {failed_batch_id} logged as Failed).",
         )
 
+    # Verify staged uploads match the preserved source file on disk so client payloads cannot tamper with headers.
     if staged_batch_id:
         staged_batch = db.query(DBImportBatch).filter_by(id=staged_batch_id).first()
         original_file = _find_original_upload_file(staged_batch_id)
@@ -346,7 +350,7 @@ def process_upload_records(
         new_batch_id = existing_staged_batch.id
         batch = existing_staged_batch
     else:
-        new_batch_id = f"{batch_id_prefix}-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        new_batch_id = f"BATCH-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
         batch = DBImportBatch(
             id=new_batch_id,
             filename=_trunc_str(filename, 255, "Imported_Production_File.csv"),
@@ -368,8 +372,7 @@ def process_upload_records(
         db.add(batch)
         db.flush()
 
-    is_sandbox_batch = new_batch_id.startswith("BATCH-TEST-")
-
+    # Normalize custom column aliases and assign deterministic row IDs before Tier 1/2 rule checks.
     mapped_raw_records = apply_column_mapping_to_records(raw_records, column_mapping) if column_mapping else raw_records
     new_batch_records = []
     for row_index, row in enumerate(mapped_raw_records, start=1):
@@ -388,13 +391,13 @@ def process_upload_records(
     batch_invalid_cnt = len(batch_evaluated["records"]) - batch_valid_cnt
     batch_validation_errors_count = len(batch_evaluated["errors"])
 
+    # Keep the existing active dataset untouched if the new batch still has validation errors or needs manager release.
     has_existing_active_validated = _has_other_active_validated_batch(db, exclude_batch_id=new_batch_id)
     replacement_pending_validation = (
-        not is_sandbox_batch
-        and has_existing_active_validated
+        has_existing_active_validated
         and (batch_invalid_cnt > 0 or not can_promote_to_production)
     )
-    if not is_sandbox_batch and not replacement_pending_validation:
+    if not replacement_pending_validation:
         _set_single_active_batch(db, new_batch_id)
 
     records_to_persist = batch_evaluated["records"]
@@ -466,12 +469,13 @@ def process_upload_records(
             if evaluated_record_ids else []
         )
     }
+    # Persist detected performance exceptions and generate unread in-app alerts.
     persisted_exception_ids = _sync_scoped_exceptions(
         db,
         evaluated_batch_exceptions,
         scope_record_ids=evaluated_record_ids,
     )
-    if not is_sandbox_batch and can_promote_to_production:
+    if can_promote_to_production:
         for ex in evaluated_batch_exceptions:
             key = (ex.record_id, ex.triggering_rule)
             if key in existing_exception_keys:
@@ -524,7 +528,7 @@ def process_upload_records(
         category="FILE_UPLOAD",
         action=audit_action,
         details=(
-            f"Validated {filename} ({'sandbox' if is_sandbox_batch else ('append' if append_mode else 'replace')}): "
+            f"Validated {filename} ({'append' if append_mode else 'replace'}): "
             f"{batch_valid_cnt} valid, {batch_invalid_cnt} quarantined, "
             f"{len(batch_evaluated['exceptions'])} exceptions detected"
             + (f" | Parent batch: {parent_batch_id} (v{version}, cycle {correction_cycle})" if parent_batch_id else "")
@@ -591,57 +595,14 @@ def process_upload_records(
     }
 
 
-def execute_import_test_action(
-    db: Session,
-    current_user: DBUser,
-    payload: Dict[str, Any],
-) -> Dict[str, Any]:
-    """Execute one of the three backend QA sandbox testing options, isolated via BATCH-TEST-* prefix."""
-    if not settings.ENABLE_QA_IMPORT_TESTS:
-        raise HTTPException(status_code=404, detail="QA import test actions are disabled.")
-
-    action = str(payload.get("action", "")).strip().lower()
-
-    if action == "sample_run":
-        return process_upload_records(db, current_user, {
-            "filename": "EuroBangla_Clean_Production_Benchmark.csv",
-            "records": INITIAL_RAW_BENCHMARK,
-            "file_columns": list(INITIAL_RAW_BENCHMARK[0].keys()),
-            "append": False,
-            "batch_id_prefix": "BATCH-TEST",
-        })
-
-    if action == "test_errors":
-        return process_upload_records(db, current_user, {
-            "filename": "EuroBangla_Validation_Test_Sample.csv",
-            "records": VALIDATION_TEST_SAMPLE_RECORDS,
-            "file_columns": list(VALIDATION_TEST_SAMPLE_RECORDS[0].keys()),
-            "append": False,
-            "batch_id_prefix": "BATCH-TEST",
-        })
-
-    if action == "failed_upload":
-        return process_upload_records(db, current_user, {
-            "filename": "Corrupted_Spinning_Batch_Error.csv",
-            "records": [],
-            "append": False,
-            "batch_id_prefix": "BATCH-TEST",
-        })
-
-    raise HTTPException(status_code=400, detail="Unsupported test action. Expected 'sample_run', 'test_errors', or 'failed_upload'.")
-
-
 def list_imports(
     db: Session,
-    include_sandbox: bool = False,
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
 ) -> list[Dict[str, Any]]:
-    """List import batch history ordered newest-first, hiding QA sandbox batches unless requested or enabled."""
+    """List import batch history ordered newest-first."""
     validate_date_range(start_date, end_date)
-    query = db.query(DBImportBatch)
-    if not include_sandbox and not settings.ENABLE_QA_IMPORT_TESTS:
-        query = query.filter(~DBImportBatch.id.like("BATCH-TEST-%"))
+    query = db.query(DBImportBatch).filter(~DBImportBatch.id.like("BATCH-TEST-%"))
     query = query.order_by(DBImportBatch.upload_date.desc())
     if start_date:
         query = query.filter(DBImportBatch.upload_date >= datetime.combine(start_date, time.min, tzinfo=timezone.utc))
@@ -671,13 +632,15 @@ def get_original_batch_file(db: Session, batch_id: str) -> Tuple[bytes, str, str
     return file_path.read_bytes(), media_type, str(b.filename)
 
 
-def activate_dataset(db: Session, batch_id: str, current_user: DBUser) -> Dict[str, Any]:
+def activate_dataset(
+    db: Session,
+    batch_id: str,
+    current_user: DBUser,
+) -> Dict[str, Any]:
     """Switch the shared Active Dataset pointer to an already-uploaded production batch and log an audit event."""
     b = db.query(DBImportBatch).filter_by(id=batch_id).first()
     if not b:
         raise HTTPException(status_code=404, detail=f"Import batch '{batch_id}' not found.")
-    if batch_id.startswith("BATCH-TEST-"):
-        raise HTTPException(status_code=400, detail="QA sandbox batches cannot be activated as production datasets.")
     if b.status == "failed":
         raise HTTPException(status_code=409, detail="Failed uploads cannot be activated as an active dataset.")
     if b.status == "uploaded":
@@ -707,7 +670,10 @@ def activate_dataset(db: Session, batch_id: str, current_user: DBUser) -> Dict[s
     }
 
 
-def deactivate_active_dataset(db: Session, current_user: DBUser) -> Dict[str, Any]:
+def deactivate_active_dataset(
+    db: Session,
+    current_user: DBUser,
+) -> Dict[str, Any]:
     """Clear the active dataset flag on all production batches so dashboards show a clean empty state without deleting data."""
     (
         db.query(DBImportBatch)
@@ -732,7 +698,11 @@ def deactivate_active_dataset(db: Session, current_user: DBUser) -> Dict[str, An
     return {"success": True, "active_batch_id": None}
 
 
-def delete_dataset_batch(db: Session, batch_id: str, current_user: DBUser) -> Dict[str, Any]:
+def delete_dataset_batch(
+    db: Session,
+    batch_id: str,
+    current_user: DBUser,
+) -> Dict[str, Any]:
     """Permanently delete a batch, its records, exceptions, quarantine errors, and stored file."""
     b = db.query(DBImportBatch).filter_by(id=batch_id).first()
     if not b:
@@ -778,6 +748,7 @@ def delete_dataset_batch(db: Session, batch_id: str, current_user: DBUser) -> Di
     db.delete(b)
     db.flush()
 
+    # If the deleted batch was active, promote the newest remaining clean production batch automatically.
     next_active_id: Optional[str] = None
     if was_active:
         next_batch = (
@@ -920,101 +891,3 @@ def get_import_batch_details(db: Session, batch_id: str) -> Dict[str, Any]:
             for a in batch_audits
         ],
     }
-
-
-def reset_sample_benchmark(db: Session) -> Dict[str, Any]:
-    """Reset production tables to the bundled benchmark sample dataset when ENABLE_DEMO_RESET is enabled."""
-    if not settings.ENABLE_DEMO_RESET:
-        raise HTTPException(status_code=404, detail="Demo reset is disabled.")
-    db.query(DBValidationError).delete()
-    db.query(DBProductionRecord).delete()
-    db.query(DBPerformanceException).delete()
-    db.commit()
-
-    rules = get_current_rules(db)
-    evaluated = evaluate_raw_records(INITIAL_RAW_BENCHMARK, rules, batch_id="BATCH-INITIAL-01")
-    valid_count = len([r for r in evaluated["records"] if r.is_valid])
-
-    init_batch = db.query(DBImportBatch).filter_by(id="BATCH-INITIAL-01").first()
-    if init_batch is None:
-        init_batch = DBImportBatch(
-            id="BATCH-INITIAL-01",
-            filename="benchmark-sample",
-            upload_date=utc_now(),
-            uploaded_by="Demo Data",
-            uploaded_by_id="USR-DEMO",
-            user_role="Demo",
-        )
-        db.add(init_batch)
-    init_batch.upload_date = utc_now()
-    init_batch.uploaded_by = "Demo Data"
-    init_batch.uploaded_by_id = "USR-DEMO"
-    init_batch.user_role = "Demo"
-    init_batch.total_rows = len(evaluated["records"])
-    init_batch.valid_rows = valid_count
-    init_batch.invalid_rows = len(evaluated["records"]) - valid_count
-    init_batch.exceptions_detected = len(evaluated["exceptions"])
-    init_batch.status = "validated" if valid_count == len(evaluated["records"]) else "validation_required"
-    init_batch.version = 1
-    init_batch.correction_cycle = 0
-    init_batch.is_corrected_batch = False
-    db.flush()
-
-    for idx, r in enumerate(evaluated["records"]):
-        rec = DBProductionRecord(
-            id=r.id,
-            import_batch_id="BATCH-INITIAL-01",
-            row_index=r.row_index,
-            production_order_id=_trunc_str(r.production_order_id, 50, "UNKNOWN"),
-            log_date=_trunc_str(r.log_date, 20, "1970-01-01"),
-            stage_name=_trunc_str(r.stage_name, 50, "Unknown Stage"),
-            machine_id=_trunc_str(r.machine_id, 50, "UNKNOWN"),
-            shift_name=_trunc_str(r.shift_name, 50, "Unknown Shift"),
-            output_qty_kg=r.output_qty_kg,
-            target_qty_kg=r.target_qty_kg,
-            input_qty_kg=r.input_qty_kg,
-            downtime_mins=r.downtime_mins,
-            batch_no=_trunc_str(r.batch_no, 50, "BATCH-STD"),
-            operator_name=_trunc_str(r.operator_name, 100, "Unassigned"),
-            yarn_count=_trunc_str(r.yarn_count, 50, "30s Ne Combed"),
-            target_achievement_pct=r.target_achievement_pct,
-            wastage_qty_kg=r.wastage_qty_kg,
-            wastage_pct=r.wastage_pct,
-            efficiency_pct=r.efficiency_pct,
-            is_valid=r.is_valid,
-            validation_errors_json=json.dumps([
-                e.dict() if hasattr(e, "dict") else e.model_dump() for e in r.validation_errors
-            ]),
-            raw_record_json=json.dumps(_extract_raw_erp_dict(INITIAL_RAW_BENCHMARK[idx])),
-            is_deleted=False,
-        )
-        db.add(rec)
-
-    db.flush()
-
-    for ex in evaluated["exceptions"]:
-        d_ex = DBPerformanceException(
-            id=ex.id,
-            record_id=ex.record_id,
-            category=_trunc_str(ex.category, 50, "PERFORMANCE_ACHIEVEMENT"),
-            severity=_trunc_str(ex.severity, 20, "warning"),
-            title=_trunc_str(ex.title, 200, "Performance Exception"),
-            description=ex.description,
-            log_date=_trunc_str(ex.log_date, 20, "1970-01-01"),
-            stage_name=_trunc_str(ex.stage_name, 50, "Unknown Stage"),
-            machine_id=_trunc_str(ex.machine_id, 50, "UNKNOWN"),
-            shift_name=_trunc_str(ex.shift_name, 50, "Unknown Shift"),
-            production_order_id=_trunc_str(ex.production_order_id, 50, "UNKNOWN"),
-            triggering_rule=_trunc_str(ex.triggering_rule, 50, "RULE"),
-            metric_name=_trunc_str(ex.metric_name, 50, "Metric"),
-            threshold_value=_trunc_str(ex.threshold_value, 50, ""),
-            actual_value=_trunc_str(ex.actual_value, 50, ""),
-            status=_trunc_str(ex.status, 50, "New Alert"),
-            created_at=as_utc_datetime(ex.created_at) or utc_now(),
-            updated_at=as_utc_datetime(ex.updated_at) or utc_now(),
-        )
-        db.add(d_ex)
-
-    db.flush()
-    db.commit()
-    return {"success": True, "message": "Benchmark dataset restored successfully"}

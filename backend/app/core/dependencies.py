@@ -4,30 +4,35 @@ Architectural Role (Cross-Cutting Dependency Injection Layer):
 - `get_db()`: Opens a request-scoped SQLAlchemy session (`SessionLocal`) and guarantees cleanup.
 - `get_current_user()`: Extracts the Supabase `Authorization: Bearer <jwt>` header sent by
   `frontend/src/utils/api.ts:apiFetch()`, verifies it cryptographically via `core/security.py`,
-  and resolves or auto-provisions the matching `DBUser` row in PostgreSQL (`users` table).
+  and resolves an active, manually authorized `DBUser` row in PostgreSQL (`users` table)
+  with role `'admin'` or `'production_manager'` (no auto-provisioning).
 - `require_admin()` / `require_production_manager_or_admin()` / `require_audit_reader()`: Enforce
   server-side Role-Based Access Control (RBAC) using authoritative database roles—never client claims.
 """
 
-import re
-import uuid
+# Typing helpers for FastAPI dependencies and JWT claim dictionaries
 from typing import Any, Dict, Generator, Optional
 
+# FastAPI dependency injection, Authorization header reader, and HTTP 401/403 exceptions
 from fastapi import Depends, Header, HTTPException, status
+# Case-insensitive SQL function helper and unique constraint race handler
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+# Runtime environment checks (DATABASE_URL presence)
 from backend.app.core.config import settings
+# Cryptographic Supabase JWT verification helper
 from backend.app.core.security import verify_supabase_jwt
+# Request-scoped SQLAlchemy session factory connected to Supabase PostgreSQL
 from backend.app.database.supabase_client import SessionLocal
+# Authoritative application RBAC user table
 from backend.app.models.user import DBUser
-from backend.app.utils.datetime_utils import utc_now
 
 # Strictly approved canonical RBAC roles.
-APPROVED_ROLES = {"admin", "operator", "production_manager"}
+APPROVED_ROLES = {"admin", "production_manager"}
 
-# Role authorized for full application administration, threshold configuration, and approvals.
+# Role authorized for full application administration, user/role governance, and threshold configuration.
 ADMIN_ROLES = {"admin"}
 
 # Roles allowed to manage production performance, exceptions, validations, reports, and audit reads.
@@ -36,138 +41,125 @@ PRIVILEGED_ROLES = {"admin", "production_manager"}
 
 def _normalize_role_value(raw_role: Optional[str]) -> str:
     """Normalize a stored role label into its canonical lowercase identifier."""
-    normalized = str(raw_role or "").strip().lower().replace("-", "_").replace(" ", "_")
-    return normalized
+    return str(raw_role or "").strip().lower().replace("-", "_").replace(" ", "_")
 
 
 def get_db() -> Generator[Session, None, None]:
     """Provide a request-scoped SQLAlchemy session and ensure it closes cleanly after the request."""
+    # Ensure database configuration exists before opening a session
     if SessionLocal is None:
         settings.require_database_url()
     db = SessionLocal()
     try:
+        # Yield session to the FastAPI route handler / downstream service
         yield db
     finally:
+        # Always return connection to the SQLAlchemy pool after response completes or errors
         db.close()
 
 
-def _derive_avatar_initials(full_name: str, email: str) -> str:
-    """Compute 2-letter avatar initials from the user's display name or email prefix."""
-    parts = [p for p in re.split(r"\s+", full_name.strip()) if p]
-    if len(parts) >= 2:
-        return f"{parts[0][0]}{parts[-1][0]}".upper()[:10]
-    if parts:
-        return parts[0][:2].upper()
-    return (email[:2] or "EB").upper()
+def _validate_authorized_db_user(user: Optional[DBUser]) -> DBUser:
+    """Ensure a matched PostgreSQL user row is active and holds an approved RBAC role."""
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Your Supabase Auth account is not authorized to access this system. "
+                "Please contact an Admin to register your account with an Admin or Production Manager role."
+            ),
+        )
+    if not bool(user.is_active):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account has been deactivated. Please contact an Admin to restore access.",
+        )
+    if _normalize_role_value(user.role) not in APPROVED_ROLES:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account does not hold an authorized role (Admin or Production Manager).",
+        )
+    return user
 
 
-def _unique_username_candidate(db: Session, base: str, sub: str) -> str:
-    """Sanitize a preferred username and append a short UUID suffix if it already exists in `users`."""
-    clean_base = re.sub(r"[^a-zA-Z0-9._-]+", "", base.lower()).strip("._-") or f"user_{sub[:8]}"
-    candidate = clean_base[:80]
-    if not db.query(DBUser.id).filter(func.lower(DBUser.username) == candidate.lower()).first():
-        return candidate
-    suffix = sub.replace("-", "")[:6].lower() or uuid.uuid4().hex[:6]
-    return f"{clean_base[:72]}_{suffix}"[:100]
-
-
-def _resolve_or_provision_supabase_user(db: Session, claims: Dict[str, Any]) -> Optional[DBUser]:
-    """Map verified Supabase Auth JWT claims to an active `users` row, linking or provisioning on first login."""
+def _resolve_authorized_supabase_user(db: Session, claims: Dict[str, Any]) -> DBUser:
+    """Map verified Supabase Auth JWT claims to a manually authorized active `users` row (no auto-provisioning)."""
     sub = str(claims.get("sub") or "").strip()
     if not sub:
-        return None
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication token is missing subject claim.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     # 1. Exact lookup by verified Supabase Auth user UUID (`sub`).
     user = db.query(DBUser).filter(DBUser.supabase_user_id == sub).first()
-    if user:
-        return user if bool(user.is_active) else None
+    if user is not None:
+        return _validate_authorized_db_user(user)
 
     email = str(claims.get("email") or "").strip().lower()
     user_meta = claims.get("user_metadata") if isinstance(claims.get("user_metadata"), dict) else {}
-    app_meta = claims.get("app_metadata") if isinstance(claims.get("app_metadata"), dict) else {}
     email_verified_claim = claims.get("email_verified")
     if email_verified_claim is None:
         email_verified_claim = user_meta.get("email_verified")
 
-    # 2. Link pre-seeded / pre-provisioned RBAC account by verified email without duplicating rows.
+    # 2. Bind `supabase_user_id` on first sign-in ONLY to a pre-existing Admin-authorized `users` row matching verified email.
     if email and email_verified_claim is not False:
         existing_by_email = db.query(DBUser).filter(func.lower(DBUser.email) == email).first()
-        if existing_by_email:
+        if existing_by_email is not None:
             # Never hijack an account already bound to a different Supabase user ID.
             if existing_by_email.supabase_user_id and existing_by_email.supabase_user_id != sub:
-                return None
-            existing_by_email.supabase_user_id = sub
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="This account email is linked to a different Supabase authentication identity.",
+                )
+            authorized_user = _validate_authorized_db_user(existing_by_email)
+            authorized_user.supabase_user_id = sub
             try:
                 db.commit()
-                db.refresh(existing_by_email)
+                db.refresh(authorized_user)
             except IntegrityError:
                 db.rollback()
-                existing_by_email = db.query(DBUser).filter(DBUser.supabase_user_id == sub).first()
-            return existing_by_email if (existing_by_email and bool(existing_by_email.is_active)) else None
+                existing = db.query(DBUser).filter(DBUser.supabase_user_id == sub).first()
+                return _validate_authorized_db_user(existing)
+            return authorized_user
 
-    # 3. Auto-provision new verified Supabase user with strictly least-privilege 'operator' role.
-    # Roles/permissions are NEVER derived from frontend payloads or client-mutable JWT metadata.
-    display_name = str(
-        user_meta.get("full_name")
-        or user_meta.get("name")
-        or (email.split("@", 1)[0].replace(".", " ").replace("_", " ").title() if email else "Spinning Operator")
-    ).strip()[:150] or "Spinning Operator"
-    safe_email = (email or f"{sub}@supabase.local")[:255]
-    username = _unique_username_candidate(db, safe_email.split("@", 1)[0], sub)
-    initials = _derive_avatar_initials(display_name, safe_email)
-
-    _ = app_meta  # Explicitly ignored for privilege decisions; DB RBAC table is authoritative.
-
-    new_user = DBUser(
-        id=f"USR-{uuid.uuid4().hex[:8].upper()}",
-        supabase_user_id=sub,
-        username=username,
-        email=safe_email,
-        full_name=display_name,
-        role="operator",
-        role_title="Operator (Spinning Mill Operator)",
-        department="Spinning Operations",
-        avatar_initials=initials,
-        password_hash=None,
-        is_active=True,
-        created_at=utc_now(),
+    # 3. Strictly deny unrecognized Supabase Auth accounts — never auto-provision new rows.
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=(
+            "Your Supabase Auth account is not authorized to access this system. "
+            "Please contact an Admin to register your account with an Admin or Production Manager role."
+        ),
     )
-    db.add(new_user)
-    try:
-        db.commit()
-        db.refresh(new_user)
-        return new_user
-    except IntegrityError:
-        db.rollback()
-        existing = db.query(DBUser).filter(DBUser.supabase_user_id == sub).first()
-        if existing and bool(existing.is_active):
-            return existing
-        return None
 
 
 def get_optional_current_user(
     authorization: Optional[str] = Header(None, alias="Authorization"),
     db: Session = Depends(get_db),
 ) -> Optional[DBUser]:
-    """Extract and verify a Bearer JWT if present, returning None for anonymous or invalid tokens."""
+    """Extract and verify a Bearer JWT if present; raise 403 if JWT is valid but user is not authorized."""
+    # Missing Authorization header -> anonymous request
     if not authorization:
         return None
     parts = authorization.strip().split(" ", 1)
+    # Reject non-Bearer schemes cleanly
     if len(parts) != 2 or parts[0].lower() != "bearer":
         return None
 
+    # Verify cryptographic signature, expiration, audience, and issuer of the Supabase JWT
     token = parts[1].strip()
     claims = verify_supabase_jwt(token)
     if not claims:
         return None
 
-    return _resolve_or_provision_supabase_user(db, claims)
+    # Enforce strict manual PostgreSQL authorization (raises HTTP 403 if not authorized or inactive)
+    return _resolve_authorized_supabase_user(db, claims)
 
 
 def get_current_user(
     current_user: Optional[DBUser] = Depends(get_optional_current_user),
 ) -> DBUser:
-    """FastAPI dependency enforcing an authenticated, active user (raises HTTP 401 otherwise)."""
+    """FastAPI dependency enforcing an authenticated, active, authorized user (raises HTTP 401/403 otherwise)."""
     if current_user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -194,7 +186,7 @@ def _has_privileged_role(user: Optional[DBUser]) -> bool:
 def require_admin(
     current_user: DBUser = Depends(get_current_user),
 ) -> bool:
-    """RBAC guard restricting administrative and threshold-configuration endpoints to Admins (HTTP 403 otherwise)."""
+    """RBAC guard restricting administrative, user-governance, and threshold-configuration endpoints to Admins."""
     if _has_admin_role(current_user):
         return True
     raise HTTPException(

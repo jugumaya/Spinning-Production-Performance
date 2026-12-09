@@ -2,43 +2,41 @@
 
 Architectural Role (Service Layer — Application Bootstrap):
 - Executed once during FastAPI lifespan startup (`backend/app/main.py`).
-- Runs idempotent `CREATE TABLE IF NOT EXISTS` (`Base.metadata.create_all`) and non-breaking
-  column drift checks before seeding default threshold rules, baseline audit marker, and
-  RBAC user profiles (with optional `ENABLE_DEMO_SEED` operational sample data).
+- Verifies that Alembic (`alembic upgrade head`) has initialized all 9 required
+  Supabase PostgreSQL tables before seeding default threshold rules and the baseline
+  audit initialization marker. Users are never auto-seeded and must be registered manually.
 """
 
+# Standard library JSON and logging helpers
 import json
 import logging
-from datetime import datetime, timezone
 
+# SQLAlchemy runtime inspector and parameterized raw SQL runner for startup compatibility checks
 from sqlalchemy import inspect, text
 
+# Application environment flags, engine/session accessors, ORM models, and baseline constants
 from backend.app.core.config import settings
-from backend.app.database.supabase_client import Base, SessionLocal, get_active_engine
+from backend.app.database.supabase_client import SessionLocal, get_active_engine
 from backend.app.models import (
-    DBAppNotification,
     DBAuditEvent,
     DBConfigRule,
-    DBImportBatch,
-    DBProductionRecord,
-    DBUser,
 )
-from backend.app.utils.constants import (
-    DEFAULT_STAGE_WASTAGE_DICT,
-    INITIAL_RAW_BENCHMARK,
-)
+from backend.app.utils.constants import DEFAULT_STAGE_WASTAGE_DICT
 from backend.app.utils.datetime_utils import utc_now
 
+# Bootstrap diagnostic logger scoped to database startup initialization
 logger = logging.getLogger("eurobangla.bootstrap")
 
 
 def ensure_schema_compatibility() -> None:
-    """Startup schema-drift safety check: adds missing non-breaking columns when upgrading older DBs."""
+    """Startup schema-drift safety check: aligns constraints/columns when upgrading older DBs."""
     try:
+        # Inspect live PostgreSQL metadata before running idempotent ALTER/UPDATE statements.
         active_engine = get_active_engine()
         inspector = inspect(active_engine)
         table_names = set(inspector.get_table_names())
 
+        # Backfill soft-delete and raw JSON payload columns on legacy `production_records` schemas.
         if "production_records" in table_names:
             existing_cols = {col["name"] for col in inspector.get_columns("production_records")}
             alter_statements = []
@@ -62,6 +60,7 @@ def ensure_schema_compatibility() -> None:
                         text("UPDATE production_records SET is_deleted = FALSE WHERE is_deleted IS NULL")
                     )
 
+        # Backfill header-mapping, format-verification, and active-scope flags on `import_batches`.
         if "import_batches" in table_names:
             batch_cols = {col["name"] for col in inspector.get_columns("import_batches")}
             batch_alters = []
@@ -91,6 +90,7 @@ def ensure_schema_compatibility() -> None:
                         text("UPDATE import_batches SET is_active_scope = FALSE WHERE is_active_scope IS NULL")
                     )
 
+        # Ensure `users` carries Supabase Auth UUID bindings and strict 2-role RBAC enforcement.
         if "users" in table_names:
             user_cols = {col["name"]: col for col in inspector.get_columns("users")}
             existing_user_indexes = {idx["name"] for idx in inspector.get_indexes("users")}
@@ -108,6 +108,18 @@ def ensure_schema_compatibility() -> None:
                 if pw_col is not None and not pw_col.get("nullable", True):
                     conn.execute(text("ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL"))
 
+                # Remove synthetic demo user if present from older environments.
+                conn.execute(
+                    text(
+                        """
+                        DELETE FROM users
+                        WHERE id = 'USR-DEMO-DISHA'
+                           OR LOWER(TRIM(email)) = 'disha.demo@eurobangla-it.com'
+                        """
+                    )
+                )
+
+                # Normalize legacy supervisor/QA role strings to canonical `production_manager`.
                 conn.execute(
                     text(
                         """
@@ -121,6 +133,17 @@ def ensure_schema_compatibility() -> None:
                             'production manager',
                             'gm'
                         )
+                        """
+                    )
+                )
+                # Preserve legacy operator rows safely as deactivated production_manager rows for admin review.
+                conn.execute(
+                    text(
+                        """
+                        UPDATE users
+                        SET role = 'production_manager',
+                            is_active = FALSE
+                        WHERE LOWER(TRIM(role)) NOT IN ('admin', 'production_manager')
                         """
                     )
                 )
@@ -148,16 +171,6 @@ def ensure_schema_compatibility() -> None:
                     text(
                         """
                         UPDATE users
-                        SET role_title = 'Demo Account — Production Manager (QA & Testing)'
-                        WHERE id = 'USR-DEMO-DISHA'
-                           OR role_title = 'Demo Account — Shift Supervisor (QA & Testing)'
-                        """
-                    )
-                )
-                conn.execute(
-                    text(
-                        """
-                        UPDATE users
                         SET role_title = 'Admin (Plant Operations Administrator)'
                         WHERE LOWER(TRIM(role)) = 'admin'
                           AND role_title = 'Admin (Plant Operations General Manager)'
@@ -173,25 +186,30 @@ def ensure_schema_compatibility() -> None:
                           AND (
                               LOWER(role_title) LIKE '%supervisor%'
                               OR LOWER(role_title) LIKE '%general manager%'
+                              OR LOWER(role_title) LIKE '%operator%'
                           )
                         """
                     )
                 )
 
-                if active_engine.dialect.name != "sqlite":
-                    existing_checks = {
-                        chk.get("name")
-                        for chk in inspector.get_check_constraints("users")
-                        if chk.get("name")
-                    }
-                    if "chk_users_role_allowed" not in existing_checks:
-                        conn.execute(
-                            text(
-                                "ALTER TABLE users ADD CONSTRAINT chk_users_role_allowed "
-                                "CHECK (role IN ('admin', 'operator', 'production_manager'))"
-                            )
+                checks_by_name = {
+                    chk.get("name"): str(chk.get("sqltext") or "")
+                    for chk in inspector.get_check_constraints("users")
+                    if chk.get("name")
+                }
+                existing_role_chk = checks_by_name.get("chk_users_role_allowed")
+                if existing_role_chk is not None and "operator" in existing_role_chk.lower():
+                    conn.execute(text("ALTER TABLE users DROP CONSTRAINT IF EXISTS chk_users_role_allowed"))
+                    existing_role_chk = None
+                if existing_role_chk is None:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE users ADD CONSTRAINT chk_users_role_allowed "
+                            "CHECK (role IN ('admin', 'production_manager'))"
                         )
+                    )
 
+        # Normalize recipient labels on existing alert records to current RBAC group names.
         if "app_notifications" in table_names:
             with active_engine.begin() as conn:
                 conn.execute(
@@ -213,6 +231,7 @@ def ensure_schema_compatibility() -> None:
                     )
                 )
 
+        # Add scoped rule and notification JSON columns on older `threshold_rules` schemas.
         if "threshold_rules" in table_names:
             rule_cols = {col["name"] for col in inspector.get_columns("threshold_rules")}
             rule_alters = []
@@ -258,19 +277,37 @@ def ensure_schema_compatibility() -> None:
         logger.warning("Schema compatibility check skipped or warned: %s", exc)
 
 
-def init_database_defaults() -> None:
-    """Initialize essential threshold rules, auth accounts, and system metadata.
+# All 9 tables required before FastAPI accepts traffic; Alembic creates them beforehand.
+REQUIRED_APPLICATION_TABLES = (
+    "users",
+    "threshold_rules",
+    "import_batches",
+    "production_records",
+    "validation_quarantine_log",
+    "performance_exceptions",
+    "threshold_approval_requests",
+    "app_notifications",
+    "system_audit_logs",
+)
 
-    Operational production/notification sample data is ONLY seeded when
-    `ENABLE_DEMO_SEED=true` so fresh ERP databases remain cleanly empty until upload.
-    """
+
+def init_database_defaults() -> None:
+    """Verify Alembic-managed PostgreSQL schema exists and initialize default threshold rules."""
+    # Fail loudly on uninitialized databases rather than implicitly running `create_all()`.
     active_engine = get_active_engine()
-    Base.metadata.create_all(bind=active_engine)
+    existing_tables = set(inspect(active_engine).get_table_names())
+    missing_tables = [tbl for tbl in REQUIRED_APPLICATION_TABLES if tbl not in existing_tables]
+    if missing_tables:
+        raise RuntimeError(
+            "Supabase PostgreSQL schema is not initialized (missing tables: "
+            f"{', '.join(missing_tables)}). Run 'alembic upgrade head' before starting FastAPI."
+        )
     ensure_schema_compatibility()
     if SessionLocal is None:
         settings.require_database_url()
     session = SessionLocal()
     try:
+        # Ensure the singleton `default` KPI threshold row always exists before dashboard or import calls.
         rule = session.query(DBConfigRule).filter_by(id="default").first()
         if not rule:
             rule = DBConfigRule(
@@ -300,101 +337,7 @@ def init_database_defaults() -> None:
             )
             session.add(rule)
 
-        if settings.ENABLE_DEMO_SEED:
-            if session.query(DBProductionRecord).count() == 0:
-                existing_batch = session.query(DBImportBatch).filter_by(id="BATCH-INITIAL-01").first()
-                if not existing_batch:
-                    session.add(
-                        DBImportBatch(
-                            id="BATCH-INITIAL-01",
-                            filename="EuroBangla_Clean_Production_Benchmark.csv",
-                            upload_date=utc_now(),
-                            uploaded_by="Jugumaya Saha Disha",
-                            uploaded_by_id="USR-QA-01",
-                            user_role="Production Manager (Lead QA & Spinning Operations)",
-                            total_rows=len(INITIAL_RAW_BENCHMARK),
-                            valid_rows=len(INITIAL_RAW_BENCHMARK),
-                            invalid_rows=0,
-                            exceptions_detected=2,
-                            status="completed",
-                            parent_batch_id=None,
-                            version=1,
-                            correction_cycle=0,
-                            is_corrected_batch=False,
-                            is_active_scope=True,
-                        )
-                    )
-
-                for idx, r in enumerate(INITIAL_RAW_BENCHMARK):
-                    out_q = float(r["output_qty_kg"])
-                    tgt_q = float(r["target_qty_kg"])
-                    inp_q = float(r["input_qty_kg"])
-                    ach = round((out_q / tgt_q) * 100.0, 2) if tgt_q > 0 else 0.0
-                    wst_kg = round(inp_q - out_q, 2)
-                    wst_pct = round((wst_kg / inp_q) * 100.0, 2) if inp_q > 0 else 0.0
-                    eff = round((out_q / inp_q) * 100.0, 2) if inp_q > 0 else 0.0
-
-                    session.add(
-                        DBProductionRecord(
-                            id=f"REC-{idx+1:04d}",
-                            import_batch_id="BATCH-INITIAL-01",
-                            row_index=idx,
-                            production_order_id=r["production_order_id"],
-                            log_date=r["log_date"],
-                            stage_name=r["stage_name"],
-                            machine_id=r["machine_id"],
-                            shift_name=r["shift_name"],
-                            output_qty_kg=out_q,
-                            target_qty_kg=tgt_q,
-                            input_qty_kg=inp_q,
-                            downtime_mins=int(r.get("downtime_mins", 0)),
-                            batch_no=r.get("batch_no", "BATCH-STD"),
-                            operator_name=r.get("operator_name", "Unassigned"),
-                            yarn_count=r.get("yarn_count", "30s Ne Combed"),
-                            target_achievement_pct=ach,
-                            wastage_qty_kg=wst_kg,
-                            wastage_pct=wst_pct,
-                            efficiency_pct=eff,
-                            is_valid=True,
-                            validation_errors_json="[]",
-                            raw_record_json=json.dumps(r),
-                        )
-                    )
-
-            if session.query(DBAppNotification).count() == 0:
-                session.add(
-                    DBAppNotification(
-                        id="NOTIF-EX-001",
-                        category="PRODUCTION_EXCEPTION",
-                        severity="critical",
-                        title="CRITICAL ALERT: Severe Target Deficit on Ring Spinning RF-08",
-                        description="Machine RF-08 recorded only 78.1% Target Achievement (2420 kg actual vs 3100 kg planned) during Shift A (Morning Shift) due to prolonged traveler breakdown (85 mins downtime).",
-                        related_record_id="REC-0013",
-                        related_module="exceptions",
-                        created_at=datetime(2026, 10, 26, 8, 15, 0, tzinfo=timezone.utc),
-                        read_status="unread",
-                        recipient_role="Production Managers",
-                        acknowledged=False,
-                        metadata_json=json.dumps({"machine_id": "RF-08", "stage_name": "Ring Spinning", "shift_name": "Shift A"}),
-                    )
-                )
-                session.add(
-                    DBAppNotification(
-                        id="NOTIF-THR-001",
-                        category="THRESHOLD_APPROVAL",
-                        severity="warning",
-                        title="PENDING APPROVAL: Wastage Threshold Request for Carding",
-                        description="Production Manager Rashidul Hasan requested temporary 0.5% wastage tolerance increase for Carding stage due to high trash content in raw cotton Lot #B-9022.",
-                        related_record_id="REQ-THR-001",
-                        related_module="rules",
-                        created_at=datetime(2026, 10, 26, 7, 45, 0, tzinfo=timezone.utc),
-                        read_status="unread",
-                        recipient_role="Admin",
-                        acknowledged=False,
-                        metadata_json=json.dumps({"stage_name": "Carding", "proposed_value": 6.0}),
-                    )
-                )
-
+        # Guarantee a baseline system audit marker so Audit Tracker is never uninitialized.
         if session.query(DBAuditEvent).count() == 0:
             session.add(
                 DBAuditEvent(
@@ -408,49 +351,6 @@ def init_database_defaults() -> None:
                     details="SQLAlchemy persistent storage initialized with spinning production schemas.",
                     target_resource="Relational Database",
                     status="SUCCESS",
-                    ip_address="127.0.0.1",
-                )
-            )
-
-        if session.query(DBUser).count() == 0:
-            now_dt = utc_now()
-            seed_users = [
-                ("USR-QA-01", "disha.qa", "jugumayasahadisha@gmail.com", "Jugumaya Saha Disha", "production_manager", "Production Manager (Lead QA & Spinning Operations)", "Quality Assurance & Spinning Operations", "JD"),
-                ("USR-GM-02", "tariqul.gm", "tariqul.islam@eurobangla-it.com", "Engr. Tariqul Islam", "admin", "Admin (Plant Operations Administrator)", "Executive Plant Administration", "TI"),
-                ("USR-SUP-03", "rashidul.sup", "rashidul.hasan@eurobangla-it.com", "Rashidul Hasan", "production_manager", "Production Manager (Ring Spinning Floor - Shift B)", "Ring Spinning Floor - Shift B (Evening Shift)", "RH"),
-                ("USR-OP-04", "karim.op", "karim.uddin@eurobangla-it.com", "Karim Uddin", "operator", "Operator (Spinning Frame Mill Operator)", "Ring Frame Bank #3", "KU"),
-            ]
-            for uid, uname, uemail, fname, urole, rtitle, dept, initials in seed_users:
-                session.add(
-                    DBUser(
-                        id=uid,
-                        username=uname,
-                        email=uemail,
-                        full_name=fname,
-                        role=urole,
-                        role_title=rtitle,
-                        department=dept,
-                        avatar_initials=initials,
-                        password_hash=None,
-                        is_active=True,
-                        created_at=now_dt,
-                    )
-                )
-
-        if not session.query(DBUser).filter(DBUser.username == "disha").first():
-            session.add(
-                DBUser(
-                    id="USR-DEMO-DISHA",
-                    username="disha",
-                    email="disha.demo@eurobangla-it.com",
-                    full_name="Disha (Demo Testing Account)",
-                    role="production_manager",
-                    role_title="Demo Account — Production Manager (QA & Testing)",
-                    department="Quality Assurance & Spinning Operations (Demo)",
-                    avatar_initials="DD",
-                    password_hash=None,
-                    is_active=True,
-                    created_at=utc_now(),
                 )
             )
 

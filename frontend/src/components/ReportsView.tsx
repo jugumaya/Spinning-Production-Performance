@@ -2,7 +2,9 @@
  * Reports & Analytics Export hub rendering live backend previews across 5 operational report
  * tabs with CSV, multi-sheet Excel (.xlsx), PDF downloads, and browser Print support.
  */
+// React hooks for synchronized filter state, backend preview caching, and tab switching
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+// UI icons for export actions, report category tabs, and filter controls
 import {
   Printer,
   Download,
@@ -18,6 +20,7 @@ import {
   AlertTriangle,
   CheckCircle
 } from 'lucide-react';
+// Chart.js primitives and React wrapper for stage output vs. target comparison charts
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -30,6 +33,7 @@ import {
   Legend
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
+// Domain types for aggregates, production records, exceptions, thresholds, and import batches
 import {
   ConfigurableRules,
   ImportBatch,
@@ -37,11 +41,15 @@ import {
   PerformanceException,
   ProductionRecord
 } from '../types/index.ts';
+// Factory threshold defaults, canonical stages, and shift label formatter
 import { DEFAULT_RULES, SPINNING_STAGES, formatShiftLabel } from '../utils/spinningConstants.ts';
+// Authenticated fetch helper for live report previews and binary CSV/XLSX/PDF downloads
 import { apiFetch } from '../utils/api.ts';
+// Shared date range and multi-select stage filter components
 import { DateRangeFilter, DATE_RANGE_DEFAULT, isInDateRange, useSharedDateRange } from './DateRangeFilter.tsx';
 import { MultiSelectStageFilter } from './MultiSelectStageFilter.tsx';
 import { downloadBlobFile } from '../utils/download.ts'; // Shared Blob download helper
+// Client-side fallback KPI calculation helpers matching backend spinning formulas
 import {
   calculateNetWastageKg,
   calculateSpinningYieldPct,
@@ -61,6 +69,7 @@ ChartJS.register(
   Legend
 );
 
+// Props supplied by the parent app shell for live records, aggregates, and export permissions
 interface ReportsViewProps {
   aggregates: KPIAggregates;
   records: ProductionRecord[];
@@ -74,6 +83,7 @@ interface ReportsViewProps {
   onRefreshData?: () => Promise<void> | void;
 }
 
+// Canonical report tab identifiers, backend API type slugs, and formal report titles
 export type ReportCategory = 'production' | 'kpi' | 'machine' | 'validation' | 'exceptions';
 
 const REPORT_API_TYPES: Record<ReportCategory, string> = {
@@ -92,6 +102,7 @@ export const REPORT_TAB_TITLES: Record<ReportCategory, string> = {
   exceptions: 'Exception Summary Report',
 };
 
+// Validation report metrics and rule breakdown structures returned by backend preview API
 interface ValidationSummaryPayload {
   total_records: number;
   valid_records: number;
@@ -109,6 +120,7 @@ interface ValidationErrorBreakdownItem {
   sample_message: string;
 }
 
+// Exception analytics summary and category breakdown structures returned by backend preview API
 interface ExceptionSummaryPayload {
   total_exceptions: number;
   critical_count: number;
@@ -126,6 +138,7 @@ interface ExceptionCategoryBreakdownItem {
   resolved: number;
 }
 
+// Unified preview response contract returned by `/api/reports/preview/{report_type}`
 interface ReportPreviewData {
   report_type?: string;
   title?: string;
@@ -217,6 +230,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return counts;
   }, [records, uniqueStages]);
 
+  // Ordered stage selections and compact display label for the report banner header
   const orderedSelectedStages = useMemo(
     () => uniqueStages.filter(s => selectedStages.has(s)),
     [uniqueStages, selectedStages]
@@ -241,6 +255,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setPreviewPage(1);
   };
 
+  // Resolve active report display title and backend API route identifier
   const activeReportTitle = REPORT_TAB_TITLES[activeReportTab];
   const reportApiType = REPORT_API_TYPES[activeReportTab];
 
@@ -303,6 +318,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     reportSnapshot?.type === reportApiType && reportSnapshot.query === reportQuery
   ) ? reportSnapshot.data : null;
 
+  // Flags whether any report toolbar filter differs from default unfiltered state
   const isFiltered =
     dateRange.preset !== 'all' ||
     Boolean(dateRange.fromDate || dateRange.toDate) ||

@@ -1,0 +1,12 @@
+flowchart LR
+    ERP["Upstream Textile ERP\n(Read-Only File Exports:\n.csv, .xls, .xlsx <= 20MB)"]
+    ADM["Plant Administrator\n(role: admin)\nFull Rules, Approvals & User Gov"]
+    PM["Production Manager\n(role: production_manager)\nImport, Quarantine, KPIs, Triage, Reports"]
+    SUPA["Supabase Cloud\nAuth (JWKS/HS256) + PostgreSQL 15+"]
+    SYS(("EuroBangla IT\nSpinning Production\nMonitoring & Exception\nDetection System"))
+
+    ERP -->|"Manual Spreadsheet Export\n(Zero ERP Write-Back)"| PM
+    ERP -->|"Manual Spreadsheet Export\n(Zero ERP Write-Back)"| ADM
+    ADM <-->|"HTTPS + Supabase JWT"| SYS
+    PM <-->|"HTTPS + Supabase JWT"| SYS
+    SYS <-->|"JWT Verification & SQLAlchemy SSL\n(9 Tables, 0 IP Tracking)"| SUPA

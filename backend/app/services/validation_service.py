@@ -9,18 +9,22 @@ Architectural Role (Domain / Service Layer):
   * Tier 2 (Operational): Checks non-negative output/input, positive target (> 0), composite duplicate keys,
     mass balance (output <= input), and evaluates KPI thresholds to generate `PerformanceExceptionSchema` alerts.
 """
+# Standard library math, regex, date/time handling, and typing utilities
 import math
 import re
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+# Shared schemas for configurable rules, production rows, quarantine errors, and exceptions
 from backend.app.schemas import (
     ConfigurableRulesSchema,
     PerformanceExceptionSchema,
     ProductionRecordSchema,
     ValidationErrorSchema,
 )
-from backend.app.utils.constants import format_shift_label
+# Human-readable shift label formatter and invalid machine tokens
+from backend.app.utils.constants import INVALID_MACHINE_TOKENS, format_shift_label
+# Re-exported ERP column canonicalization and header verification helpers
 from backend.app.utils.erp_headers import (
     ALL_KNOWN_COLUMNS,
     EXPECTED_EXPORT_COLUMNS,
@@ -31,6 +35,7 @@ from backend.app.utils.erp_headers import (
     validate_file_headers,
 )
 
+# Public surface preserved for callers importing header helpers directly from `validation_service`.
 __all__ = [
     "ALL_KNOWN_COLUMNS",
     "EXPECTED_EXPORT_COLUMNS",
@@ -51,10 +56,11 @@ __all__ = [
     "validate_single_raw_record",
 ]
 
+# Allowed canonical cotton spinning stages and 8-hour plant shifts
 VALID_STAGES = {"Blow Room", "Carding", "Drawing", "Simplex", "Ring Spinning", "Winding"}
 VALID_SHIFTS = {"Shift A", "Shift B", "Shift C"}
-INVALID_MACHINE_TOKENS = {"", "UNKNOWN", "M-UNKNOWN", "NULL", "NONE", "NAN", "N/A", "NA", "TBD", "-", "?", "UNDEFINED", "UNASSIGNED"}
 
+# Strict ISO-8601 calendar date shape enforced on `log_date`
 _DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -151,6 +157,7 @@ def validate_single_raw_record(
     row_errors: List[ValidationErrorSchema] = []
     row_exceptions: List[PerformanceExceptionSchema] = []
 
+    # Extract primary identifying dimensions before running Tier 1 and Tier 2 validation gates.
     rec_id = record_id or r.get("_record_id") or f"REC-{idx+1:04d}"
     rec_batch_id = r.get("_existing_batch_id") or r.get("_import_batch_id") or r.get("import_batch_id") or batch_id
 
@@ -160,6 +167,7 @@ def validate_single_raw_record(
     m_id = _clean_str(r.get("machine_id"))
     shf = _clean_str(r.get("shift_name"))
 
+    # Local helper to stamp structured quarantine items with consistent row indexing and batch context.
     def make_err(
         field: str,
         code: str,
@@ -186,7 +194,7 @@ def validate_single_raw_record(
             import_batch_id=rec_batch_id
         )
 
-    # Tier 1: Core Mandatory Columns check
+    # Tier 1: Core Mandatory Columns check (reject blanks, invalid enums, placeholders, or malformed dates)
     if not p_id:
         row_errors.append(make_err("production_order_id", "MISSING_FIELD", "Production Order ID is mandatory", r.get("production_order_id"), "Provide non-empty ERP Production Order ID"))
     if not l_date:
@@ -204,7 +212,7 @@ def validate_single_raw_record(
     elif shf not in VALID_SHIFTS:
         row_errors.append(make_err("shift_name", "INVALID_CATEGORY", f"Unknown shift '{shf}'. Expected Shift A (Morning Shift), Shift B (Evening Shift), or Shift C (Night Shift)", r.get("shift_name"), "Select Shift A (Morning Shift), Shift B (Evening Shift), or Shift C (Night Shift)"))
 
-    # Composite Key Check
+    # Composite Key Check: flag duplicate machine-shift-stage-date submissions when uniqueness rule is enabled.
     comp_key, has_comp_key = build_composite_key(r)
     if rules.enforce_unique_shift_machine_stage and has_comp_key and duplicate_conflict is not None:
         orig_idx, orig_po = duplicate_conflict
@@ -249,6 +257,7 @@ def validate_single_raw_record(
     else:
         inp_qty = inp_parsed if inp_parsed is not None else -1.0
 
+    # Downtime is optional in uploads (defaults to 0 mins), but when provided must fall within an 8-hour (480-min) shift.
     dw_parsed, dw_status = _parse_float_field(r.get("downtime_mins"))
     if dw_status == "missing":
         dw_mins = 0
@@ -262,7 +271,7 @@ def validate_single_raw_record(
         elif dw_mins > 480:
             row_errors.append(make_err("downtime_mins", "OUT_OF_RANGE", f"Downtime ({dw_mins} mins) exceeds 480 minutes per 8-hour shift", r.get("downtime_mins"), "Shift downtime must be between 0 and 480 minutes"))
 
-    # Boundary checks
+    # Boundary checks on target, output, and input weights
     if tgt_status == "ok" and tgt_qty <= 0:
         row_errors.append(make_err("target_qty_kg", "INVALID_TARGET", "Planned target quota must be strictly positive", r.get("target_qty_kg"), "Enter positive planned target (> 0 kg)"))
     if out_status == "ok" and out_qty < 0:
@@ -270,10 +279,11 @@ def validate_single_raw_record(
     if inp_status == "ok" and inp_qty < 0:
         row_errors.append(make_err("input_qty_kg", "NEGATIVE_QTY", "Input quantity cannot be negative", r.get("input_qty_kg"), "Enter non-negative input weight (>= 0 kg)"))
 
-    # Tier 2: Physical Mass-Balance Check
+    # Tier 2: Physical Mass-Balance Check (a spinning machine cannot output more fiber weight than fed into it)
     if rules.flag_negative_wastage and out_status == "ok" and inp_status == "ok" and out_qty > inp_qty and inp_qty >= 0:
         row_errors.append(make_err("output_qty_kg", "INCONSISTENT_WASTAGE", f"Physical mass violation: Output ({out_qty} kg) exceeds Input ({inp_qty} kg)", f"Out: {out_qty} / In: {inp_qty}", f"Ensure output_qty_kg <= input_qty_kg ({inp_qty} kg) or swap transposed columns"))
 
+    # Only critical severity violations block KPI inclusion; warning rows stay valid.
     is_valid = not any(e.severity == "critical" for e in row_errors)
 
     # Non-blocking Warnings (do NOT set is_valid = False)
@@ -284,7 +294,7 @@ def validate_single_raw_record(
         ach_warn = round((out_qty / tgt_qty) * 100.0, 1)
         row_errors.append(make_err("output_qty_kg", "OUT_OF_RANGE", f"Unusually high target achievement ({ach_warn}% > 150%): verify shift target vs output weight", f"{out_qty} / {tgt_qty}", "Confirm high achievement against production shift sheet (non-blocking warning)", severity="warning"))
 
-    # Safe Math KPI Calculation (strictly only for validated rows)
+    # Safe Math KPI Calculation (strictly only for validated rows; invalid rows stay None so bad data never computes ratios)
     ach_pct = round((out_qty / tgt_qty) * 100.0, 2) if (is_valid and tgt_qty > 0) else None
     wst_kg = round(inp_qty - out_qty, 2) if is_valid else None
     wst_pct = round((wst_kg / inp_qty) * 100.0, 2) if (is_valid and wst_kg is not None and inp_qty > 0) else None
@@ -316,6 +326,7 @@ def validate_single_raw_record(
         edit_note=_clean_str(r.get("edit_note")) or None
     )
 
+    # Resolve scoped (stage||shift||machine) limits first, then fall back to plant/stage defaults.
     stage_thresholds = rules.stage_wastage_thresholds
     eff = resolve_effective_thresholds(rules, stg, shf, m_id)
     eff_ach_crit = eff["min_target_achievement_critical"]
@@ -326,7 +337,7 @@ def validate_single_raw_record(
     eff_wst_crit = eff["wastage_critical_pct"]
     eff_wst_warn = eff["wastage_warning_pct"]
 
-    # Dynamic Exception Detection on valid records ONLY
+    # Dynamic Exception Detection on valid records ONLY (critical checks preempt warning alerts for the same metric)
     if is_valid and ach_pct is not None:
         if ach_pct < eff_ach_crit:
             row_exceptions.append(PerformanceExceptionSchema(
@@ -480,6 +491,7 @@ def resolve_effective_thresholds(
     machine_id: str,
 ) -> Dict[str, Any]:
     """Resolves threshold limits for a specific (stage, shift, machine), falling back to factory/stage defaults."""
+    # Check scoped rules first (`stage||shift||machine`); otherwise fall back to plant and stage rules.
     scoped_rules = getattr(rules, "scoped_rules", None) or {}
     scope_key = build_scope_key(stage_name, shift_name, machine_id)
     scoped = scoped_rules.get(scope_key)
@@ -487,6 +499,7 @@ def resolve_effective_thresholds(
     default_warn_wst = float(stage_thresh.warning_pct) if stage_thresh is not None else 3.0
     default_crit_wst = float(stage_thresh.critical_pct) if stage_thresh is not None else 5.0
 
+    # Return granular scoped override when configured for this exact stage, shift, and machine.
     if scoped is not None:
         return {
             "min_target_achievement_critical": float(scoped.min_target_achievement_critical),
@@ -499,6 +512,7 @@ def resolve_effective_thresholds(
             "is_scoped": True,
         }
 
+    # Fall back to global achievement/downtime rules and per-stage wastage limits.
     return {
         "min_target_achievement_critical": float(rules.min_target_achievement_critical),
         "min_target_achievement_warning": float(rules.min_target_achievement_warning),
@@ -517,6 +531,7 @@ def evaluate_raw_records(records_raw: List[Dict[str, Any]], rules: ConfigurableR
     quarantine_errors = []
     exceptions = []
 
+    # Track the first occurrence of each (log_date, machine_id, shift_name, stage_name) composite key.
     seen_keys: Dict[str, Tuple[int, str]] = {}
 
     for idx, r in enumerate(records_raw):
@@ -529,6 +544,7 @@ def evaluate_raw_records(records_raw: List[Dict[str, Any]], rules: ConfigurableR
             else:
                 seen_keys[comp_key] = (idx, p_id)
 
+        # Evaluate row structure, duplicate status, and rule thresholds sequentially per row.
         single = validate_single_raw_record(
             r,
             idx=idx,

@@ -2,7 +2,9 @@
  * Executive KPI overview combining plant-wide ratio-of-sums metrics, stage/shift
  * summaries, active exception triage, and unified production trend charts.
  */
+// React hooks for derived KPI memoization and local trend chart granularity
 import React, { useMemo, useState } from 'react';
+// Lucide icons for KPI cards, navigation arrows, alerts, and refresh controls
 import {
   ArrowRight,
   BarChart3,
@@ -17,67 +19,62 @@ import {
   Target,
   Trash2
 } from 'lucide-react';
+// Report section key type used when deep-linking to ReportsView cards
 import type { ReportCategory } from './ReportsView.tsx';
+// Embedded dual-chart production trend & machine comparison panel
 import {
   ProductionPerformanceTrends,
 } from './ProductionPerformanceTrends.tsx';
+// Time-series bucketing granularity type ('daily' | 'weekly' | 'monthly' | 'yearly')
 import type { Granularity } from './ProductionPerformanceTrends.tsx';
+// Shared cross-view date range filter state hook
 import { useSharedDateRange } from './DateRangeFilter.tsx';
+// Shared application domain models
 import type {
-  AppNotification,
-  AuditEvent,
   ConfigurableRules,
   ImportBatch,
   KPIAggregates,
   PerformanceException,
   ProductionRecord,
-  SpinningStage,
-  ThresholdApprovalRequest,
-  UserSession,
   ValidationError
 } from '../types/index.ts';
+// Default threshold rules and shift label display helper
 import { DEFAULT_RULES, formatShiftLabel } from '../utils/spinningConstants.ts';
+// Authoritative KPI ratio-of-sums formulas
 import {
   calculateNetWastageKg,
   calculateSpinningYieldPct,
   calculateTargetAchievementPct,
   calculateWastagePct
 } from '../utils/engine.ts';
+// Validated record filter and canonical shift normalizer
 import {
   getValidatedRecords,
   normalizeShiftName
 } from '../utils/machineComparison.ts';
 import { formatFactoryDateTime } from '../utils/dateRange.ts'; // Shared ISO/SQL timestamp formatter
 
+// Props passed from App.tsx into the Executive Dashboard module
 interface DashboardViewProps {
-  aggregates: KPIAggregates;
-  stagesData: Record<string, any>;
-  shiftsData: Record<string, any>;
-  machinesData: any[];
-  datesData: any[];
-  exceptions: PerformanceException[];
-  exceptionsAvailable?: boolean;
-  records?: ProductionRecord[];
-  validationRecords?: ProductionRecord[];
-  validationErrors?: ValidationError[];
-  importHistory?: ImportBatch[];
-  auditEvents?: AuditEvent[];
-  notifications?: AppNotification[];
-  thresholdApprovalRequests?: ThresholdApprovalRequest[];
-  rules?: ConfigurableRules;
-  currentUser?: UserSession;
-  activeBatchId?: string | null;
-  isLoading?: boolean;
-  apiError?: string | null;
-  hasLoadedDashboardData?: boolean;
-  hasLoadedRecords?: boolean;
-  lastUpdatedAt?: string | null;
-  onRefreshData?: () => void;
-  onSelectException: (exception: PerformanceException) => void;
-  onNavigateTab: (tab: string) => void;
-  onOpenReportSection?: (reportTab: ReportCategory) => void;
-  onSelectStage?: (stage: SpinningStage) => void;
-  onOpenNotifications?: () => void;
+  aggregates: KPIAggregates; // Backend-computed KPI summary totals
+  shiftsData: Record<string, any>; // Shift-grouped aggregates from API
+  machinesData: any[]; // Machine summary rows from API
+  exceptions: PerformanceException[]; // Detected exceptions for the active batch
+  records?: ProductionRecord[]; // Active dataset validated production logs
+  validationRecords?: ProductionRecord[]; // All active records including quarantined rows
+  validationErrors?: ValidationError[]; // Active validation log entries
+  importHistory?: ImportBatch[]; // Uploaded batch ledger for batch metadata display
+  rules?: ConfigurableRules; // Active KPI & wastage threshold limits
+  activeBatchId?: string | null; // Currently selected dataset scope ('ALL', ID, or null)
+  isLoading?: boolean; // True while initial workspace data loads
+  apiError?: string | null; // Error banner text if backend requests fail
+  hasLoadedDashboardData?: boolean; // Whether initial dashboard payload succeeded at least once
+  hasLoadedRecords?: boolean; // Whether production records query resolved
+  lastUpdatedAt?: string | null; // Timestamp of last successful API refresh
+  onRefreshData?: () => void; // Reloads dashboard telemetry from FastAPI
+  onSelectException: (exception: PerformanceException) => void; // Opens ExceptionDetailModal
+  onNavigateTab: (tab: string) => void; // Navigates to another module tab
+  onOpenReportSection?: (reportTab: ReportCategory) => void; // Jumps straight to a report tab
 }
 
 /**
@@ -107,6 +104,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   // Filter out invalid/deleted records once so all KPI cards share one clean source
   const validCompRecords = useMemo(() => getValidatedRecords(records), [records]);
+  // Shared date range filter & active trend bucketing interval ('daily' by default)
   const [dateRange, setDateRange] = useSharedDateRange();
   const [granularity, setGranularity] = useState<Granularity>('daily');
   const fromDate = dateRange.fromDate;
@@ -269,6 +267,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   }, [validCompRecords, records.length, shiftsData]);
 
+  // Normalization ceiling used to scale each shift's horizontal Output Share bar
   const maxShiftOutput = useMemo(
     () => Math.max(1, ...shiftBreakdown.map(s => s.outputKg)),
     [shiftBreakdown]
@@ -280,6 +279,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return source.filter(r => !r.is_deleted);
   }, [validationRecords, records]);
 
+  // Count unresolved non-blocking warning alerts across validation logs or embedded row flags
   const warningIssuesCount = useMemo(() => {
     if (validationErrors && validationErrors.length > 0) {
       return validationErrors.filter(e => !e.is_resolved && !e.resolved && e.severity === 'warning').length;
@@ -293,6 +293,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return count;
   }, [validationErrors, effectiveValidationRecords]);
 
+  // Consolidated validation quality metrics shown in Section 6
   const validationStats = useMemo(() => {
     const total = effectiveValidationRecords.length > 0 ? effectiveValidationRecords.length : aggregates.total_records;
     const valid =
@@ -320,8 +321,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     const productionBatches = importHistory.filter(
       b =>
-        b.batch_scope !== 'sandbox' &&
-        !String(b.id || '').startsWith('BATCH-TEST-') &&
         b.status !== 'failed' &&
         b.status !== 'superseded'
     );
@@ -331,6 +330,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   }, [importHistory, activeBatchId]);
 
+  // Display pulsing placeholder skeleton while initial API fetch is in flight
   if (isLoading && records.length === 0 && !apiError) {
     return (
       <div className="space-y-5 animate-pulse" aria-busy="true" aria-label="Loading production dashboard">
@@ -345,6 +345,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   }
 
+  // Render an explicit error panel rather than misleading zero metrics if the initial load failed
   if (!isLoading && apiError && !hasLoadedDashboardData) {
     return (
       <div className="bg-white border border-rose-200 rounded-2xl p-8 text-center space-y-3" role="alert">
@@ -404,6 +405,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
+      {/* Empty Active Dataset Callout */}
       {activeBatchId === null && (
         <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -452,6 +454,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
+      {/* Database Summary Fallback Notice */}
       {hasLoadedRecords && records.length === 0 && (
         <div role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
           No active production records were returned. KPI values reflect the successfully loaded database summary.

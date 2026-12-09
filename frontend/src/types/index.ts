@@ -4,6 +4,7 @@
  */
 // ---------------- PRODUCTION LOG & KPI RECORD TYPES ----------------
 
+// Canonical six-stage cotton spinning sequence enforced across validation and KPI charts
 export type SpinningStage = 
   | 'Blow Room'
   | 'Carding'
@@ -12,6 +13,7 @@ export type SpinningStage =
   | 'Ring Spinning'
   | 'Winding';
 
+// Three 8-hour factory shifts per production day
 export type ShiftName = 'Shift A' | 'Shift B' | 'Shift C';
 
 // Raw spreadsheet/ERP row prior to Two-Tier validation and numeric coercion
@@ -32,6 +34,7 @@ export interface RawProductionRecord {
   edit_note?: string | null;
 }
 
+// Validated production record enriched with computed KPIs and soft-delete flags
 export interface ProductionRecord {
   id: string;
   import_batch_id?: string | null;
@@ -69,6 +72,7 @@ export interface ProductionRecord {
 
 // ---------------- TWO-TIER VALIDATION & FORMAT VERIFICATION TYPES ----------------
 
+// Machine-readable error codes emitted by Tier-1/Tier-2 validation checks
 export type ValidationErrorCode = 
   | 'MISSING_FIELD'
   | 'INVALID_TYPE'
@@ -80,15 +84,16 @@ export type ValidationErrorCode =
   | 'INVALID_CATEGORY'
   | 'OUT_OF_RANGE';
 
+// Remediation lifecycle state tracked per quarantined validation fault
 export type CorrectionStatus =
   | 'pending'
-  | 'auto_fixed'
   | 'manually_edited'
   | 'deleted'
   | 'warning'
   | 'warning_verified'
   | 'resolved';
 
+// Single field-level validation issue or warning surfaced in Validation Lab
 export interface ValidationError {
   id?: string;
   row_index: number;
@@ -119,19 +124,7 @@ export interface ValidationError {
   resolved?: boolean;
 }
 
-export interface FormatVerificationResult {
-  is_format_valid: boolean;
-  can_proceed_to_validation: boolean;
-  required_columns: string[];
-  found_columns: string[];
-  mapped_columns: Record<string, string>;
-  matched_columns: string[];
-  missing_columns: string[];
-  unexpected_columns: string[];
-  mapping_suggestions: Record<string, string>;
-  messages: string[];
-}
-
+// Structural spreadsheet diagnostic report returned by /api/upload-file/stage
 export interface ERPFormatReport {
   is_erp_format_match: boolean;
   total_columns: number;
@@ -157,6 +150,7 @@ export interface ERPFormatReport {
   structure_issues: string[];
 }
 
+// Staged file payload passed from Data Import preview into Validation Lab
 export interface StagedImportPayload {
   staged_batch_id: string;
   filename: string;
@@ -223,11 +217,13 @@ export interface PerformanceException {
 
 // ---------------- THRESHOLD RULES & GOVERNANCE TYPES ----------------
 
+// Stage-specific fiber wastage warning and critical percentage thresholds
 export interface StageWastageThreshold {
   warning_pct: number;
   critical_pct: number;
 }
 
+// Machine+shift+stage override profile stored inside ConfigurableRules.scoped_rules
 export interface ScopedThresholdRule {
   stage_name: string;
   shift_name: string;
@@ -242,6 +238,7 @@ export interface ScopedThresholdRule {
   updated_by?: string;
 }
 
+// Active plant threshold rules plus scoped override configuration
 export interface ConfigurableRules {
   min_target_achievement_critical: number; // e.g., 75%
   min_target_achievement_warning: number; // e.g., 85%
@@ -263,61 +260,9 @@ export interface ConfigurableRules {
   last_modified_by?: string;
 }
 
-export interface RuleChangeLogEntry {
-  id: string;
-  timestamp: string;
-  changed_by: string;
-  user_role: string;
-  rule_category: 'Target Achievement' | 'Stage Wastage' | 'Downtime Limits' | 'Data Integrity';
-  parameter_name: string;
-  stage_or_scope: string; // e.g. "Carding", "Blow Room", "Factory Global"
-  previous_value: string | number;
-  new_value: string | number;
-  change_reason: string;
-}
-
-export interface RecordCorrectionLogEntry {
-  id: string;
-  row_index: number;
-  timestamp: string;
-  corrected_by: string;
-  user_role: string;
-  machine_id: string;
-  stage_name: string;
-  shift_name: string;
-  log_date: string;
-  production_order_id: string;
-  field_name: string;
-  original_faulty_value: string | number;
-  corrected_value: string | number;
-  remediation_type: 'Quick-Fix Preset' | 'Manual Field Edit';
-  audit_reason: string;
-  validation_code: string;
-  quarantine_status: 'Cleared & Released to KPIs' | 'Pending Remaining Warnings';
-}
-
-export interface RuleApplicationDetail {
-  id: string;
-  machine_id: string;
-  stage_name: string;
-  shift_name: string;
-  log_date: string;
-  production_order_id: string;
-  rule_id: string;
-  rule_name: string;
-  rule_category: string;
-  severity: 'critical' | 'warning';
-  applied_by: string;
-  applied_at: string;
-  threshold_benchmark: string | number;
-  actual_observed_value: string | number;
-  variance_deviation: string;
-  operational_impact: string;
-  remediation_status: string;
-}
-
 // ---------------- IMPORT BATCH LIFECYCLE & KPI AGGREGATE TYPES ----------------
 
+// Metadata and validation gate status for a single uploaded ERP dataset batch
 export interface ImportBatch {
   id: string;
   filename: string;
@@ -345,7 +290,6 @@ export interface ImportBatch {
     | 'superseded'
     | 'failed';
   status_label?: string;
-  batch_scope?: 'production' | 'sandbox';
   eligible_for_kpi?: boolean;
   original_file_preserved?: boolean;
   parent_batch_id?: string | null;
@@ -356,10 +300,10 @@ export interface ImportBatch {
   original_columns?: string[];
   column_mapping?: Record<string, string>;
   format_verified?: boolean;
-  format_verification?: FormatVerificationResult | null;
   is_active_scope?: boolean;
 }
 
+// Revalidation summary returned after editing or soft-deleting quarantined rows
 export interface BatchRevalidationResult {
   success: boolean;
   batch_id?: string | null;
@@ -384,15 +328,7 @@ export interface ERPExportFieldSpec {
   description: string;
 }
 
-export interface ImportSpecification {
-  supported_formats: string[];
-  max_file_size_mb: number;
-  max_file_size_bytes: number;
-  required_fields: ERPExportFieldSpec[];
-  optional_fields: ERPExportFieldSpec[];
-  validation_rules: string[];
-}
-
+// Plant-wide ratio-of-sums KPI aggregates returned by /api/summary
 export interface KPIAggregates {
   total_output_kg: number;
   total_target_kg: number;
@@ -504,16 +440,14 @@ export interface NotificationSettings {
   sound_alert_enabled: boolean;
 }
 
-// Backward compatibility alias so legacy references resolve smoothly
-export type EmailNotification = AppNotification;
-export type EmailDeliveryStatus = 'Delivered' | 'Read' | 'Unread' | 'Acknowledged';
-
 // ---------------- RBAC & SECURITY AUDIT TYPES ----------------
 
 // ---------------- RBAC & SECURITY AUDIT TYPES (MODULE 10 & 12) ----------------
 
-export type UserRole = 'admin' | 'operator' | 'production_manager';
+// Canonical RBAC roles enforced by FastAPI security dependencies and UI guards
+export type UserRole = 'admin' | 'production_manager';
 
+// Authenticated user identity and server-derived permission flags
 export interface UserSession {
   userId: string;
   supabaseUserId?: string | null;
@@ -525,6 +459,7 @@ export interface UserSession {
   avatarInitials: string;
   permissions: {
     isAdmin?: boolean;
+    canManageUsers?: boolean;
     canConfigureThresholds: boolean;
     canRequestThresholdChanges?: boolean;
     canUpdateExceptions: boolean;
@@ -537,8 +472,25 @@ export interface UserSession {
   };
 }
 
+// Admin-managed Supabase Auth user authorization record returned by /api/users
+export interface ManagedUserRecord {
+  id: string;
+  supabase_user_id?: string | null;
+  username: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  role_title: string;
+  department: string;
+  avatar_initials: string;
+  is_active: boolean;
+  created_at: string | null;
+  last_login_at: string | null;
+}
+
 export type AuditCategory =
   | 'AUTH'                 // User Login, Logout, Failed Login Attempts
+  | 'USER_MANAGEMENT'      // Admin User Authorization, Role Assignment, Status & Revocation
   | 'FILE_UPLOAD'          // CSV / Excel File Ingestion
   | 'USER_OPERATION'       // Data Validation, KPI Calculation, Exception Detection, Report Generation/Download
   | 'NOTIFICATION_ACTIVITY'// Integrated In-App Notification & Alert Tracking (Audit Tracker & Activity Log)
@@ -547,8 +499,9 @@ export type AuditCategory =
   | 'THRESHOLD_CHANGE'     // KPI Threshold Modifications
   | 'EXCEPTION_WORKFLOW';  // Exception Lifecycle Status Transitions
 
-export type AuditStatus = 'SUCCESS' | 'FAILED' | 'BLOCKED' | 'SIMULATED' | 'WARNING';
+export type AuditStatus = 'SUCCESS' | 'FAILED' | 'BLOCKED' | 'WARNING';
 
+// Immutable security and operational audit record
 export interface AuditEvent {
   id: string;
   timestamp: string;
@@ -565,6 +518,4 @@ export interface AuditEvent {
   action_result?: string;
   related_batch_id?: string;
   metadata?: Record<string, any>;
-  ipAddress?: string;
-  ip_address?: string;
 }

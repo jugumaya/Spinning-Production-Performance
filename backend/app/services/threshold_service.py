@@ -7,13 +7,16 @@ Architectural Role (Service Layer — Threshold Rules & Exception Recalibration)
   and emits `DBAuditEvent` and `DBAppNotification` rows.
 """
 
+# Standard library JSON serializer, UUID generator, and typing helpers
 import json
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+# FastAPI exceptions and SQLAlchemy database session type
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+# ORM tables touched during rule updates, approval requests, alert notifications, and audit logging
 from backend.app.models import (
     DBAppNotification,
     DBAuditEvent,
@@ -24,7 +27,7 @@ from backend.app.models import (
     DBThresholdApprovalRequest,
     DBUser,
 )
-from backend.app.services.kpi_service import _is_valid_machine_id
+# Production/exception synchronization helpers and rule evaluator
 from backend.app.services.production_service import (
     _active_records_filter,
     _kpi_eligible_record_filter,
@@ -34,11 +37,13 @@ from backend.app.services.production_service import (
     get_current_rules,
 )
 from backend.app.services.validation_service import build_scope_key, evaluate_raw_records
+# Spinning catalog constants, dataset scope resolvers, and UTC helpers
 from backend.app.utils.constants import (
     DEFAULT_STAGE_MACHINES,
     DEFAULT_STAGE_WASTAGE_DICT,
     VALID_SHIFT_NAMES,
     format_shift_label,
+    is_valid_machine_id,
 )
 from backend.app.utils.dataset_scope import apply_record_batch_scope, resolve_dataset_scope
 from backend.app.utils.datetime_utils import iso_timestamp, utc_now
@@ -131,7 +136,7 @@ def _resolve_machine_stage_associations(
     if machines and stages:
         rec_rows = (
             db.query(DBProductionRecord.machine_id, DBProductionRecord.stage_name)
-            .filter(_active_records_filter(include_sandbox=True))
+            .filter(_active_records_filter())
             .filter(DBProductionRecord.stage_name.in_(stages))
             .filter(DBProductionRecord.machine_id.in_(machines))
             .distinct()
@@ -158,6 +163,7 @@ def _resolve_machine_stage_associations(
 def _recalculate_exceptions(db: Session, rule: DBConfigRule) -> int:
     """Re-evaluate all eligible production records against updated rules and auto-resolve obsolete alerts."""
     _ = rule
+    # Load all active KPI-eligible production rows ordered stably per batch so ID remapping matches `evaluate_raw_records`.
     db_records = (
         db.query(DBProductionRecord)
         .filter(_active_records_filter())
@@ -167,6 +173,7 @@ def _recalculate_exceptions(db: Session, rule: DBConfigRule) -> int:
     )
     rules_obj = get_current_rules(db)
 
+    # Group records by import batch so rule evaluation matches the original ingestion grouping.
     records_by_batch: Dict[Optional[str], list] = {}
     for rec in db_records:
         records_by_batch.setdefault(rec.import_batch_id, []).append(rec)
@@ -176,6 +183,7 @@ def _recalculate_exceptions(db: Session, rule: DBConfigRule) -> int:
     for bid, batch_recs in records_by_batch.items():
         raw_list = [_record_to_raw_dict(r) for r in batch_recs]
         evaluated = evaluate_raw_records(raw_list, rules_obj, batch_id=bid)
+        # Map transient evaluation record IDs back to persistent database primary keys.
         id_remap = {
             eval_r.id: db_r.id
             for db_r, eval_r in zip(batch_recs, evaluated["records"])
@@ -198,6 +206,7 @@ def _recalculate_exceptions(db: Session, rule: DBConfigRule) -> int:
             if b:
                 b.exceptions_detected = len(valid_exceptions)
 
+    # Close open alerts belonging to archived/soft-deleted records no longer in the active KPI scope.
     stale_query = db.query(DBPerformanceException).filter(DBPerformanceException.status != "Resolved")
     if all_valid_record_ids:
         stale_query = stale_query.filter(
@@ -248,34 +257,35 @@ def get_stage_machines_data(
     sources_used: List[str] = []
 
     def _add_machine(stg: str, m_id: str) -> None:
-        if stg in per_stage_machines and _is_valid_machine_id(m_id):
+        if stg in per_stage_machines and is_valid_machine_id(m_id):
             per_stage_machines[stg].add(m_id)
 
-    is_sandbox = bool(batch_id and batch_id.startswith("BATCH-TEST-"))
-    mode, _ = resolve_dataset_scope(db, batch_id, include_sandbox=is_sandbox)
+    # Gather candidate machines across 4 priority sources: active batch -> history -> stage catalog -> existing overrides.
+    mode, _ = resolve_dataset_scope(db, batch_id)
     active_found = False
     if mode != "none":
         rec_query = (
             db.query(DBProductionRecord.stage_name, DBProductionRecord.machine_id)
-            .filter(_active_records_filter(include_sandbox=is_sandbox))
+            .filter(_active_records_filter())
             .filter(DBProductionRecord.stage_name.in_(requested_stages))
         )
-        rec_query = apply_record_batch_scope(rec_query, db, batch_id, include_sandbox=is_sandbox)
+        rec_query = apply_record_batch_scope(rec_query, db, batch_id)
         if mode == "all":
             rec_query = rec_query.filter(_kpi_eligible_record_filter(db))
         for stg, m_id in rec_query.distinct().all():
             cleaned_m = str(m_id or "").strip()
             cleaned_s = str(stg or "").strip()
-            if cleaned_s in per_stage_machines and _is_valid_machine_id(cleaned_m):
+            if cleaned_s in per_stage_machines and is_valid_machine_id(cleaned_m):
                 _add_machine(cleaned_s, cleaned_m)
                 active_found = True
     if active_found:
         sources_used.append("active_dataset")
 
+    # Supplement with historical machine sightings so rule scope selectors never lose known equipment.
     hist_found = False
     hist_rows = (
         db.query(DBProductionRecord.stage_name, DBProductionRecord.machine_id)
-        .filter(_active_records_filter(include_sandbox=False))
+        .filter(_active_records_filter())
         .filter(DBProductionRecord.stage_name.in_(requested_stages))
         .distinct()
         .all()
@@ -283,22 +293,24 @@ def get_stage_machines_data(
     for stg, m_id in hist_rows:
         cleaned_m = str(m_id or "").strip()
         cleaned_s = str(stg or "").strip()
-        if cleaned_s in per_stage_machines and _is_valid_machine_id(cleaned_m):
+        if cleaned_s in per_stage_machines and is_valid_machine_id(cleaned_m):
             if cleaned_m not in per_stage_machines[cleaned_s]:
                 hist_found = True
             _add_machine(cleaned_s, cleaned_m)
     if hist_found and "active_dataset" not in sources_used:
         sources_used.append("all_records")
 
+    # Ensure standard mill machine catalog entries remain selectable even on an empty database.
     for stg in requested_stages:
         for m_id in DEFAULT_STAGE_MACHINES.get(stg, []):
             _add_machine(stg, m_id)
     if not sources_used:
         sources_used.append("stage_catalog")
 
+    # Include any machines already present in saved scoped rule overrides.
     current_rules = get_current_rules(db)
     for scoped_rule in (current_rules.scoped_rules or {}).values():
-        if scoped_rule.stage_name in per_stage_machines and _is_valid_machine_id(scoped_rule.machine_id):
+        if scoped_rule.stage_name in per_stage_machines and is_valid_machine_id(scoped_rule.machine_id):
             _add_machine(scoped_rule.stage_name, scoped_rule.machine_id)
 
     all_machines_set = set()
@@ -347,6 +359,7 @@ def update_rules_config(
         db.add(rule)
         db.flush()
 
+    # Route request across three update modes: full factory reset, scoped override upsert/delete, or flat global update.
     now_utc = utc_now()
     reset_to_defaults = bool(payload.get("reset_to_defaults", False))
     remove_scope_keys = payload.get("remove_scope_keys")
@@ -362,6 +375,7 @@ def update_rules_config(
 
     audit_details = ""
 
+    # Mode 1: Restore factory default limits and wipe all per-(stage, shift, machine) overrides.
     if reset_to_defaults:
         default_stages = _normalize_stage_list(
             payload.get("selected_stages"),
@@ -464,6 +478,7 @@ def update_rules_config(
                 )
             )
 
+            # Validate numeric boundary invariants (Critical <= Warning for achievement; Warning <= Critical for wastage & downtime).
             if ach_crit < 0 or ach_warn > 100 or ach_crit > ach_warn:
                 raise HTTPException(
                     status_code=400,
@@ -497,6 +512,7 @@ def update_rules_config(
             if "enforce_unique_shift_machine_stage" in payload:
                 rule.enforce_unique_shift_machine_stage = bool(payload["enforce_unique_shift_machine_stage"])
 
+            # Map each selected machine to its authentic stage(s) so multi-stage updates do not cross-pollinate mismatched machines.
             machine_stage_assoc = _resolve_machine_stage_associations(
                 db, sel_stages, sel_machines, existing_scoped
             )
@@ -545,6 +561,7 @@ def update_rules_config(
             )
 
     else:
+        # Mode 3: Direct global threshold update (no machine-level scoped overrides specified).
         rule.min_target_achievement_critical = float(payload.get("min_target_achievement_critical", 75.0))
         rule.min_target_achievement_warning = float(payload.get("min_target_achievement_warning", 85.0))
         rule.max_downtime_warning_mins = int(payload.get("max_downtime_warning_mins", 45))
@@ -560,6 +577,7 @@ def update_rules_config(
             f"Max Downtime={rule.max_downtime_critical_mins}m"
         )
 
+    # Flush new limits and immediately recalculate open exceptions against live production history.
     rule.last_modified_at = now_utc
     rule.last_modified_by = current_user.full_name
     db.flush()
@@ -679,6 +697,7 @@ def review_threshold_request(
     if not req:
         raise HTTPException(status_code=404, detail="Threshold request not found")
 
+    # Record approval decision metadata before applying rule changes.
     req_status = payload.get("status", "approved")
     req.status = req_status
     req.reviewed_by = current_user.full_name
@@ -688,6 +707,7 @@ def review_threshold_request(
     user_id = current_user.id
     user_role = current_user.role_title
 
+    # Approved proposals immediately patch `threshold_rules` and trigger alert recalculation.
     if req_status == "approved":
         rule = db.query(DBConfigRule).filter_by(id="default").first()
         if rule:
@@ -701,6 +721,7 @@ def review_threshold_request(
                 except Exception:
                     w_dict = dict(DEFAULT_STAGE_WASTAGE_DICT)
 
+                # Derive warning tolerance at 80% of the approved critical wastage ceiling for balanced early warnings.
                 if scope in w_dict:
                     w_dict[scope]["critical_pct"] = round(prop_val, 2)
                     w_dict[scope]["warning_pct"] = round(prop_val * 0.8, 2)

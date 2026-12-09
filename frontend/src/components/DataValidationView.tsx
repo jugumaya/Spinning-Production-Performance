@@ -1,8 +1,10 @@
 /**
  * Interactive Validation Lab & Quarantine table for diagnosing cell-level Tier 1/2 errors,
- * applying guided fixes or edits with mandatory audit reasons, revalidating, and releasing to KPIs.
+ * applying audited edits or soft deletions, revalidating, and releasing to KPIs.
  */
+// React hooks for quarantine filtering, inline remediation modals, and staged import triggers
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// UI icons for validation severity badges, remediation modals, and clean export actions
 import {
   AlertCircle,
   AlertTriangle,
@@ -26,11 +28,11 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Trash2,
   UploadCloud,
   X
 } from 'lucide-react';
+// Domain interfaces for records, validation error codes, staged payloads, and revalidation deltas
 import {
   AuditEvent,
   BatchRevalidationResult,
@@ -42,13 +44,17 @@ import {
   ValidationError,
   ValidationErrorCode
 } from '../types/index.ts';
+// Canonical spinning stage list and human-readable shift label formatter
 import { SPINNING_STAGES, formatShiftLabel } from '../utils/spinningConstants.ts';
+// Authenticated fetch helper for batch detail loading, revalidation, KPI release, and export
 import { apiFetch } from '../utils/api.ts';
+// Shared calendar filter controls and multi-select spinning stage dropdown
 import { DateRangeFilter, isInDateRange, useSharedDateRange } from './DateRangeFilter.tsx';
 import { MultiSelectStageFilter } from './MultiSelectStageFilter.tsx';
 import { formatFactoryDateTime } from '../utils/dateRange.ts'; // Shared 24-hour factory timestamp formatter
 import { downloadBlobFile, downloadTextFile, escapeCsvCell } from '../utils/download.ts'; // Shared Blob download & CSV cell sanitizer
 
+// Props wired from the parent shell for staged processing, batch switching, and record mutations
 interface DataValidationViewProps {
   records: ProductionRecord[];
   errors: ValidationError[];
@@ -67,7 +73,6 @@ interface DataValidationViewProps {
     rowIndex: number,
     updatedFields: Partial<RawProductionRecord>,
     auditNote?: string,
-    correctionMethod?: 'Fix' | 'Edit',
     recordId?: string,
     batchId?: string | null
   ) => Promise<{ success: boolean; is_valid?: boolean; message?: string; record?: ProductionRecord }>;
@@ -77,12 +82,9 @@ interface DataValidationViewProps {
     recordId?: string,
     batchId?: string | null
   ) => Promise<{ success: boolean; message?: string }>;
-  onResolveValidationIssue?: (
-    issue: ValidationError,
-    resolutionNote?: string
-  ) => Promise<{ success: boolean; message?: string }>;
 }
 
+// Normalized audit entry shape returned by `/api/imports/{batch_id}` for correction history
 interface BatchAuditItem {
   id: string;
   timestamp: string;
@@ -98,8 +100,10 @@ interface BatchAuditItem {
   metadata?: Record<string, any>;
 }
 
+// Number of quarantine error rows displayed per table page
 const PAGE_SIZE = 10;
 
+// Metadata catalog driving the 9 Validation Summary metric cards and filter dropdown options
 const VALIDATION_CATEGORY_SPECS: ReadonlyArray<{
   code: ValidationErrorCode;
   label: string;
@@ -168,10 +172,12 @@ const VALIDATION_CATEGORY_SPECS: ReadonlyArray<{
   }
 ];
 
+// Lookup map translating internal validation error codes into readable category labels
 const CATEGORY_LABELS: Record<ValidationErrorCode | string, string> = Object.fromEntries(
   VALIDATION_CATEGORY_SPECS.map((spec) => [spec.code, spec.label])
 );
 
+// Raw numeric fields requiring explicit Number coercion before dirty-field submission
 const NUMERIC_RAW_FIELDS = new Set<string>([
   'output_qty_kg',
   'target_qty_kg',
@@ -179,8 +185,10 @@ const NUMERIC_RAW_FIELDS = new Set<string>([
   'downtime_mins'
 ]);
 
+// Canonical shift choices permitted in Guided Remediation and Full Field Editor dropdowns
 const SHIFT_OPTIONS = ['Shift A', 'Shift B', 'Shift C'] as const;
 
+// Reusable status strip showing resolved vs. remaining errors after a batch revalidation run
 const RevalidationDeltaBanner: React.FC<{
   summary: BatchRevalidationResult;
   eligible: boolean;
@@ -231,6 +239,7 @@ function resolveRawFieldValue(
   return String(rawVal);
 }
 
+// Whitelist of raw ERP columns editable inside the Single-Record Correction modal
 const EDITABLE_RAW_FIELDS: Array<keyof RawProductionRecord> = [
   'production_order_id',
   'log_date',
@@ -282,7 +291,7 @@ function getSuggestedCorrectionText(
     case 'INVALID_TARGET':
       return `Set positive target (> 0 kg)`;
     case 'DUPLICATE_RECORD':
-      return `Delete duplicate or fix shift/machine`;
+      return `Delete duplicate or edit shift/machine`;
     case 'INCONSISTENT_WASTAGE':
       return `Ensure output <= input (${rec?.input_qty_kg ?? '?'} kg)`;
     case 'INVALID_DATE':
@@ -295,47 +304,8 @@ function getSuggestedCorrectionText(
 }
 
 /**
- * Parses ONLY unambiguous date strings into YYYY-MM-DD without inventing dates.
- * Returns null if ambiguous (e.g. both parts <= 12) or unparseable.
- */
-function tryUnambiguousIsoDate(raw: string): { iso: string; note: string } | null {
-  const s = (raw || '').trim();
-  if (!s || /^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-
-  // YYYY/MM/DD or YYYY.MM.DD
-  let m = s.match(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/);
-  if (m) {
-    const [, y, mo, d] = m;
-    const month = Number(mo);
-    const day = Number(d);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      const iso = `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      return { iso, note: `Standardized unambiguous separator format (${s} -> ${iso})` };
-    }
-  }
-
-  // DD/MM/YYYY or MM/DD/YYYY (only deterministic when first or second part > 12)
-  m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
-  if (m) {
-    const p1 = Number(m[1]);
-    const p2 = Number(m[2]);
-    const y = m[3];
-    if (p1 > 12 && p1 <= 31 && p2 >= 1 && p2 <= 12) {
-      const iso = `${y}-${String(p2).padStart(2, '0')}-${String(p1).padStart(2, '0')}`;
-      return { iso, note: `Parsed unambiguous DD/MM/YYYY date (${s} -> ${iso})` };
-    }
-    if (p2 > 12 && p2 <= 31 && p1 >= 1 && p1 <= 12) {
-      const iso = `${y}-${String(p1).padStart(2, '0')}-${String(p2).padStart(2, '0')}`;
-      return { iso, note: `Parsed unambiguous MM/DD/YYYY date (${s} -> ${iso})` };
-    }
-  }
-
-  return null;
-}
-
-/**
  * Interactive Validation Lab & Quarantine workspace for reviewing ERP structural mismatches,
- * inspecting cell-level Tier 1/2 errors, applying audited fixes or soft-deletes,
+ * inspecting cell-level Tier 1/2 errors, applying audited edits or soft-deletes,
  * revalidating batches, and gating clean export or KPI release.
  */
 export const DataValidationView: React.FC<DataValidationViewProps> = ({
@@ -353,8 +323,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
   onNavigateTab,
   onContinueToKpi,
   onEditRecord,
-  onDeleteRecord,
-  onResolveValidationIssue
+  onDeleteRecord
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
@@ -385,13 +354,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     null
   );
 
-  // Safe Deterministic Fix Modal State
-  const [quickFixError, setQuickFixError] = useState<ValidationError | null>(null);
-  const [quickFixVerifiedValue, setQuickFixVerifiedValue] = useState<string>('');
-  const [quickFixJustification, setQuickFixJustification] = useState<string>('');
-  const [quickFixFeedback, setQuickFixFeedback] = useState<string | null>(null);
-  const [isApplyingQuickFix, setIsApplyingQuickFix] = useState<boolean>(false);
-
   // Soft Delete Confirmation Modal State
   const [deletingRowIndex, setDeletingRowIndex] = useState<number | null>(null);
   const [deletingRecordId, setDeletingRecordId] = useState<string | null>(null);
@@ -409,8 +371,8 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
   const [batchDetailsLoading, setBatchDetailsLoading] = useState<boolean>(false);
   const [batchAuditHistory, setBatchAuditHistory] = useState<BatchAuditItem[]>([]);
   const [batchDeletedRecords, setBatchDeletedRecords] = useState<ProductionRecord[]>([]);
-  const [resolvingIssueKey, setResolvingIssueKey] = useState<string | null>(null);
 
+  // Role-based capability flags controlling edit, revalidation, and soft-delete actions
   const canEditRecords = currentUser?.permissions.canEditRecords ?? true;
   const canDeleteRecords = currentUser?.permissions.canDeleteRecords ?? true;
 
@@ -580,6 +542,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     loadBatchDetails(activeBatchId);
   }, [activeBatchId, records.length, auditEvents.length]);
 
+  // Filters parent production records to the inspected batch when a single batch is chosen
   const scopedRecords = useMemo(() => {
     if (!selectedBatchId) return records;
     return records.filter((r) => r.import_batch_id === selectedBatchId);
@@ -620,6 +583,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     [resolveProductionRecord]
   );
 
+  // Filters validation errors to match the active inspected batch or its record IDs
   const scopedErrors = useMemo(() => {
     if (!selectedBatchId) return errors;
     return errors.filter(
@@ -810,6 +774,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     setCurrentPage(1);
   }, [selectedCategory, selectedSeverity, selectedStages, selectedShift, searchQuery, selectedBatchId, dateRange]);
 
+  // Computes current page boundaries and slices filtered quarantine errors into 10-row pages
   const totalPages = Math.max(1, Math.ceil(filteredErrors.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
   const paginatedErrors = useMemo(() => {
@@ -817,6 +782,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     return filteredErrors.slice(start, start + PAGE_SIZE);
   }, [filteredErrors, safePage]);
 
+  // Tracks whether any quarantine filter toolbar control is active to toggle the Clear Filters button
   const hasActiveFilters =
     selectedCategory !== 'all' ||
     selectedSeverity !== 'all' ||
@@ -838,7 +804,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
   // Extracts remediation, revalidation, export, and KPI release audit events scoped to the selected batch.
   const correctionHistoryEntries = useMemo(() => {
     const relevantActions = new Set([
-      'RECORD_FIX_PRESET',
       'RECORD_EDIT_CORRECTION',
       'RECORD_DELETION',
       'RECORD_EXCLUSION',
@@ -973,64 +938,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     }
   };
 
-  // Opens the Guided Remediation modal for deterministic sign/date/swap fixes on a single error.
-  const handleOpenQuickFixModal = (err: ValidationError) => {
-    if (!canEditRecords) {
-      showToast('error', 'Your account cannot apply record fixes.');
-      return;
-    }
-    setQuickFixError(err);
-    setQuickFixVerifiedValue('');
-    setQuickFixJustification('');
-    setQuickFixFeedback(null);
-  };
-
-  // Applies a surgical deterministic field patch (e.g., sign flip, ISO date conversion, swapped I/O) with audit justification.
-  const handleApplyQuickFixPatch = async (
-    fieldPatch: Partial<RawProductionRecord>,
-    justification: string,
-    summaryLabel: string
-  ) => {
-    if (!quickFixError || !onEditRecord) return;
-    if (!justification.trim()) {
-      setQuickFixFeedback('A correction justification is required for the audit log.');
-      return;
-    }
-
-    const rowIndex = quickFixError.row_index;
-    const targetRec = findRecordForError(quickFixError);
-    setIsApplyingQuickFix(true);
-    setQuickFixFeedback(null);
-
-    try {
-      const res = await onEditRecord(
-        rowIndex,
-        fieldPatch,
-        justification.trim(),
-        'Fix',
-        targetRec?.id || quickFixError.record_id,
-        targetRec?.import_batch_id || quickFixError.import_batch_id || activeBatchId
-      );
-      if (res.success) {
-        setRevalidationSummary(null);
-        setQuickFixError(null);
-        await loadBatchDetails(activeBatchId);
-        showToast(
-          res.is_valid ? 'success' : 'warning',
-          res.is_valid
-            ? `Record #${rowIndex} corrected (${summaryLabel}) and cleared from quarantine.`
-            : `Record #${rowIndex} updated (${summaryLabel}), but remaining validation errors still require correction.`
-        );
-      } else {
-        setQuickFixFeedback(res.message || 'Correction failed.');
-      }
-    } catch (err: any) {
-      setQuickFixFeedback(err?.message || 'Network error while saving fix.');
-    } finally {
-      setIsApplyingQuickFix(false);
-    }
-  };
-
   // Diffs edited form inputs against initial raw values and submits only changed fields for backend revalidation.
   const handleSubmitEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1080,7 +987,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
         editingRowIndex,
         changedFields,
         editAuditNote.trim(),
-        'Edit',
         editingRecordId || undefined,
         editingBatchId || activeBatchId
       );
@@ -1144,7 +1050,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
       );
       if (res.success) {
         setRevalidationSummary(null);
-        setQuickFixError(null);
         await loadBatchDetails(activeBatchId);
         showToast(
           'success',
@@ -1197,31 +1102,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
       showToast('error', err?.message || 'Unable to execute batch revalidation.');
     } finally {
       setIsRevalidating(false);
-    }
-  };
-
-  // Requests backend verification to mark a single warning or corrected issue as resolved.
-  const handleResolveIssue = async (err: ValidationError) => {
-    if (!canEditRecords || !onResolveValidationIssue) {
-      showToast('error', 'Your account cannot resolve validation issues.');
-      return;
-    }
-    const issueKey = `${err.record_id || err.row_index}-${err.field}-${err.code}`;
-    setResolvingIssueKey(issueKey);
-    try {
-      const note =
-        err.severity === 'warning'
-          ? `Verified warning on ${err.field} (${resolveRawFieldValue(findRecordForError(err), err.field, err)}) against shift log`
-          : undefined;
-      const res = await onResolveValidationIssue(err, note);
-      if (res.success) {
-        await loadBatchDetails(activeBatchId);
-        showToast('success', res.message || `Resolved ${err.field} validation issue.`);
-      } else {
-        showToast('error', res.message || 'Cannot resolve: underlying validation rule still fails.');
-      }
-    } finally {
-      setResolvingIssueKey(null);
     }
   };
 
@@ -1396,23 +1276,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
   const hasFieldError = (field: string) => {
     return currentEditingErrors.find((e) => e.field === field || e.field.includes(field));
   };
-
-  const quickFixRecord = quickFixError ? findRecordForError(quickFixError) : undefined;
-
-  // Locate original conflicting record for DUPLICATE_RECORD comparison
-  const duplicateConflictingRecord = useMemo(() => {
-    if (!quickFixError || quickFixError.code !== 'DUPLICATE_RECORD' || !quickFixRecord) {
-      return undefined;
-    }
-    return scopedRecords.find(
-      (r) =>
-        r.id !== quickFixRecord.id &&
-        r.log_date === quickFixRecord.log_date &&
-        r.machine_id === quickFixRecord.machine_id &&
-        r.shift_name === quickFixRecord.shift_name &&
-        r.stage_name === quickFixRecord.stage_name
-    );
-  }, [quickFixError, quickFixRecord, scopedRecords]);
 
   // Resolve the record targeted by the soft-delete confirmation modal
   const deletingRecord =
@@ -2182,7 +2045,7 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                     <th className="py-2.5 px-3 whitespace-nowrap">Observed Value</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">Severity</th>
                     <th className="py-2.5 px-3 min-w-[200px]">Suggested Correction</th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap min-w-[270px]">
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap min-w-[160px]">
                       Actions
                     </th>
                   </tr>
@@ -2194,7 +2057,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                     const origVal = resolveRawFieldValue(rec, err.field, err);
                     const suggestion = getSuggestedCorrectionText(err, rec);
                     const issueKey = `${err.record_id || err.row_index}-${err.field}-${err.code}`;
-                    const isResolvingThis = resolvingIssueKey === issueKey;
 
                     return (
                       <tr
@@ -2271,48 +2133,14 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                               disabled={!canEditRecords}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleOpenQuickFixModal(err);
-                              }}
-                              className="px-2 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                              title={`Inspect & Fix Row #${err.row_index}`}
-                            >
-                              <Sparkles className="w-3 h-3 text-blue-600" />
-                              <span>Fix</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              disabled={!canEditRecords}
-                              onClick={(e) => {
-                                e.stopPropagation();
                                 handleOpenEditModal(err.row_index, rec?.id || err.record_id, err);
                               }}
-                              className="px-2 py-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                              className="px-2.5 py-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-md transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
                               title={`Edit Row #${err.row_index}`}
                             >
                               <Edit3 className="w-3 h-3" />
                               <span>Edit</span>
                             </button>
-
-                            {onResolveValidationIssue && (
-                              <button
-                                type="button"
-                                disabled={!canEditRecords || isResolvingThis}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void handleResolveIssue(err);
-                                }}
-                                className="px-2 py-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                                title={
-                                  isCritical
-                                    ? 'Verify & resolve only after field passes validation'
-                                    : 'Verify & mark warning resolved'
-                                }
-                              >
-                                <CheckCircle2 className="w-3 h-3" />
-                                <span>{isResolvingThis ? '...' : 'Resolve'}</span>
-                              </button>
-                            )}
 
                             {onDeleteRecord && (
                               <button
@@ -2326,8 +2154,8 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                                     rec?.import_batch_id || err.import_batch_id || activeBatchId || null
                                   );
                                 }}
-                                className="px-2 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                                title={`Soft-delete Row #${err.row_index}`}
+                                className="px-2.5 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                                title={`Delete Row #${err.row_index}`}
                               >
                                 <Trash2 className="w-3 h-3" />
                                 <span>Delete</span>
@@ -2443,7 +2271,11 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
                           </td>
                           <td className="py-1.5 px-2.5 whitespace-nowrap">
                             <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-mono text-[10px] font-semibold">
-                              {meta.correction_method || ev.action}
+                              {ev.action === 'RECORD_DELETION'
+                                ? 'Delete'
+                                : ev.action === 'RECORD_EDIT_CORRECTION'
+                                  ? 'Edit'
+                                  : ev.action}
                             </span>
                           </td>
                           <td className="py-1.5 px-2.5">
@@ -2574,378 +2406,6 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
           </button>
         </div>
       </div>
-
-      {/* SAFE DETERMINISTIC FIX MODAL (Zero Fabricated Values) */}
-      {quickFixError && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="eb-modal-card max-w-lg w-full">
-            <div className="eb-modal-header">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-white/10 text-sky-300 flex items-center justify-center font-bold">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">
-                    Guided Remediation · Row #{quickFixError.row_index}
-                  </h3>
-                  <p className="text-[11px] text-blue-200 font-mono">
-                    {quickFixError.field} · {CATEGORY_LABELS[quickFixError.code] || quickFixError.code}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setQuickFixError(null)}
-                className="p-1.5 rounded-xl text-blue-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                aria-label="Close Fix modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-
-            <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg text-xs text-amber-900 space-y-1">
-              <div className="font-bold">Observed Fault:</div>
-              <div>{quickFixError.message}</div>
-              <div className="font-mono text-[11px] pt-1">
-                Observed Value:{' '}
-                <strong className="text-rose-700">
-                  {resolveRawFieldValue(quickFixRecord, quickFixError.field, quickFixError)}
-                </strong>
-              </div>
-            </div>
-
-            {quickFixFeedback && (
-              <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 font-medium">
-                {quickFixFeedback}
-              </div>
-            )}
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">
-                  Correction Justification (Required for Audit Log) *
-                </label>
-                <input
-                  type="text"
-                  value={quickFixJustification}
-                  onChange={(e) => setQuickFixJustification(e.target.value)}
-                  placeholder="e.g., Confirmed weighbridge tare sign inversion on shift ticket #412"
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
-                />
-              </div>
-
-              {/* 1. Unambiguous Date Standardization */}
-              {quickFixError.code === 'INVALID_DATE' && (() => {
-                const rawDate = resolveRawFieldValue(quickFixRecord, 'log_date', quickFixError);
-                const parsed = tryUnambiguousIsoDate(rawDate);
-                return parsed ? (
-                  <button
-                    type="button"
-                    disabled={isApplyingQuickFix}
-                    onClick={() =>
-                      handleApplyQuickFixPatch(
-                        { log_date: parsed.iso },
-                        quickFixJustification || parsed.note,
-                        `${rawDate} -> ${parsed.iso}`
-                      )
-                    }
-                    className="w-full text-left p-3 border border-slate-200 rounded-lg hover:border-blue-400 hover:bg-blue-50/40 cursor-pointer flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="font-semibold text-slate-900">
-                        Convert Unambiguous Date ({rawDate} &rarr; {parsed.iso})
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">{parsed.note}</div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-blue-600 shrink-0" />
-                  </button>
-                ) : (
-                  <div className="p-3 border border-slate-200 rounded-lg bg-slate-50 space-y-2">
-                    <div className="font-semibold text-slate-800">
-                      Date format &quot;{rawDate}&quot; cannot be determined automatically. Enter
-                      verified YYYY-MM-DD date:
-                    </div>
-                    <div className="flex gap-2">
-                      <input
-                        type="date"
-                        value={quickFixVerifiedValue}
-                        onChange={(e) => setQuickFixVerifiedValue(e.target.value)}
-                        className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg font-mono"
-                      />
-                      <button
-                        type="button"
-                        disabled={isApplyingQuickFix || !quickFixVerifiedValue}
-                        onClick={() =>
-                          handleApplyQuickFixPatch(
-                            { log_date: quickFixVerifiedValue },
-                            quickFixJustification,
-                            `${rawDate} -> ${quickFixVerifiedValue}`
-                          )
-                        }
-                        className="px-3 py-1.5 bg-blue-600 text-white font-semibold rounded-lg cursor-pointer disabled:opacity-40"
-                      >
-                        Apply Date
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* 2. Negative Quantity Sign Correction (Only when non-zero real magnitude exists) */}
-              {quickFixError.code === 'NEGATIVE_QTY' && (() => {
-                const targetField =
-                  quickFixError.field === 'input_qty_kg'
-                    ? 'input_qty_kg'
-                    : quickFixError.field === 'downtime_mins'
-                    ? 'downtime_mins'
-                    : 'output_qty_kg';
-                const rawSrc: any = quickFixRecord?.raw_record || quickFixRecord || {};
-                const currentNum = Number(rawSrc[targetField] ?? quickFixError.original_value ?? 0);
-                const hasNonZeroMagnitude = !Number.isNaN(currentNum) && currentNum < 0;
-                return (
-                  <div className="space-y-2">
-                    {hasNonZeroMagnitude && (
-                      <button
-                        type="button"
-                        disabled={isApplyingQuickFix}
-                        onClick={() =>
-                          handleApplyQuickFixPatch(
-                            { [targetField]: Math.abs(currentNum) },
-                            quickFixJustification,
-                            `${targetField}: ${currentNum} -> ${Math.abs(currentNum)}`
-                          )
-                        }
-                        className="w-full text-left p-3 border border-slate-200 rounded-lg hover:border-blue-400 hover:bg-blue-50/40 cursor-pointer flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="font-semibold text-slate-900">
-                            Remove Negative Sign ({currentNum} &rarr; {Math.abs(currentNum)})
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            Preserves exact measured magnitude from ERP export while fixing sign
-                            inversion.
-                          </div>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-blue-600 shrink-0" />
-                      </button>
-                    )}
-                    <div className="p-3 border border-slate-200 rounded-lg bg-slate-50 space-y-2">
-                      <div className="font-semibold text-slate-800">
-                        Or enter verified non-negative value for {targetField}:
-                      </div>
-                      <div className="flex gap-2">
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={quickFixVerifiedValue}
-                          onChange={(e) => setQuickFixVerifiedValue(e.target.value)}
-                          placeholder="Verified measurement"
-                          className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg font-mono"
-                        />
-                        <button
-                          type="button"
-                          disabled={
-                            isApplyingQuickFix ||
-                            quickFixVerifiedValue === '' ||
-                            Number(quickFixVerifiedValue) < 0
-                          }
-                          onClick={() =>
-                            handleApplyQuickFixPatch(
-                              { [targetField]: Number(quickFixVerifiedValue) },
-                              quickFixJustification,
-                              `${targetField}: ${currentNum} -> ${quickFixVerifiedValue}`
-                            )
-                          }
-                          className="px-3 py-1.5 bg-blue-600 text-white font-semibold rounded-lg cursor-pointer disabled:opacity-40"
-                        >
-                          Save Value
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* 3. Mass Balance Violation (Only deterministic swap if reviewer confirms swapped columns) */}
-              {quickFixError.code === 'INCONSISTENT_WASTAGE' && (() => {
-                const curOut = Number(quickFixRecord?.output_qty_kg || 0);
-                const curInp = Number(quickFixRecord?.input_qty_kg || 0);
-                return (
-                  <div className="space-y-2">
-                    {curInp > 0 && curOut > curInp && (
-                      <button
-                        type="button"
-                        disabled={isApplyingQuickFix}
-                        onClick={() =>
-                          handleApplyQuickFixPatch(
-                            { output_qty_kg: curInp, input_qty_kg: curOut },
-                            quickFixJustification,
-                            `Swapped Output (${curOut}) & Input (${curInp})`
-                          )
-                        }
-                        className="w-full text-left p-3 border border-slate-200 rounded-lg hover:border-blue-400 hover:bg-blue-50/40 cursor-pointer flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="font-semibold text-slate-900">
-                            Swap Transposed Output &amp; Input Columns (Out: {curInp} kg / In:{' '}
-                            {curOut} kg)
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            Use only when Input and Output weights were transposed in the ERP file
-                            (preserves both original measurements).
-                          </div>
-                        </div>
-                        <ArrowRight className="w-4 h-4 text-blue-600 shrink-0" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* 4. Duplicate Record Comparison & Safe Resolution */}
-              {quickFixError.code === 'DUPLICATE_RECORD' && (
-                <div className="space-y-2.5">
-                  {duplicateConflictingRecord && (
-                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-[11px] space-y-1">
-                      <div className="font-bold text-slate-800">
-                        Conflicting Original Record Found: Row #{duplicateConflictingRecord.row_index}
-                      </div>
-                      <div className="font-mono text-slate-600">
-                        {duplicateConflictingRecord.production_order_id} ·{' '}
-                        {duplicateConflictingRecord.log_date} ·{' '}
-                        {duplicateConflictingRecord.machine_id} ·{' '}
-                        {formatShiftLabel(duplicateConflictingRecord.shift_name)} · Out{' '}
-                        {duplicateConflictingRecord.output_qty_kg} kg
-                      </div>
-                    </div>
-                  )}
-                  {onDeleteRecord && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const rIdx = quickFixError.row_index;
-                        const targetRec = findRecordForError(quickFixError);
-                        setQuickFixError(null);
-                        openDeleteModal(
-                          rIdx,
-                          targetRec?.id || quickFixError.record_id || null,
-                          targetRec?.import_batch_id || quickFixError.import_batch_id || activeBatchId || null,
-                          quickFixJustification ||
-                            `Confirmed duplicate entry conflicting with Row #${duplicateConflictingRecord?.row_index ?? 'original'}`
-                        );
-                      }}
-                      className="w-full text-left p-3 border border-rose-200 bg-rose-50/60 hover:bg-rose-100/70 rounded-lg cursor-pointer flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="font-semibold text-rose-800">
-                          Soft-Delete This Duplicate Record (Row #{quickFixError.row_index})
-                        </div>
-                        <div className="text-[11px] text-rose-700 mt-0.5">
-                          Excludes duplicate from KPIs &amp; clean exports while preserving original file.
-                        </div>
-                      </div>
-                      <Trash2 className="w-4 h-4 text-rose-600 shrink-0" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* 5. Invalid Target / Missing Field / Invalid Type / Category / Range -> Verified Manual Input or Full Editor */}
-              {(quickFixError.code === 'INVALID_TARGET' ||
-                quickFixError.code === 'MISSING_FIELD' ||
-                quickFixError.code === 'INVALID_TYPE' ||
-                quickFixError.code === 'INVALID_CATEGORY' ||
-                quickFixError.code === 'OUT_OF_RANGE') && (
-                <div className="p-3 border border-slate-200 rounded-lg bg-slate-50 space-y-2">
-                  <div className="font-semibold text-slate-800">
-                    Enter verified value for <code className="font-mono">{quickFixError.field}</code>{' '}
-                    or use Full Field Editor:
-                  </div>
-                  <div className="flex gap-2">
-                    {quickFixError.field === 'shift_name' ? (
-                      <select
-                        value={quickFixVerifiedValue}
-                        onChange={(e) => setQuickFixVerifiedValue(e.target.value)}
-                        className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
-                      >
-                        <option value="">Select verified shift...</option>
-                        {SHIFT_OPTIONS.map((sh) => (
-                          <option key={sh} value={sh}>
-                            {formatShiftLabel(sh)}
-                          </option>
-                        ))}
-                      </select>
-                    ) : quickFixError.field === 'stage_name' ? (
-                      <select
-                        value={quickFixVerifiedValue}
-                        onChange={(e) => setQuickFixVerifiedValue(e.target.value)}
-                        className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
-                      >
-                        <option value="">Select verified stage...</option>
-                        {SPINNING_STAGES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type={
-                          NUMERIC_RAW_FIELDS.has(quickFixError.field)
-                            ? 'number'
-                            : quickFixError.field === 'log_date'
-                            ? 'date'
-                            : 'text'
-                        }
-                        step="0.01"
-                        value={quickFixVerifiedValue}
-                        onChange={(e) => setQuickFixVerifiedValue(e.target.value)}
-                        placeholder={`Verified ${quickFixError.field}`}
-                        className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg font-mono"
-                      />
-                    )}
-                    <button
-                      type="button"
-                      disabled={isApplyingQuickFix || !quickFixVerifiedValue.trim()}
-                      onClick={() => {
-                        const isNumeric = NUMERIC_RAW_FIELDS.has(quickFixError.field);
-                        const val = isNumeric
-                          ? Number(quickFixVerifiedValue)
-                          : quickFixVerifiedValue.trim();
-                        handleApplyQuickFixPatch(
-                          { [quickFixError.field]: val },
-                          quickFixJustification,
-                          `${quickFixError.field} -> ${val}`
-                        );
-                      }}
-                      className="px-3 py-1.5 bg-blue-600 text-white font-semibold rounded-lg cursor-pointer disabled:opacity-40"
-                    >
-                      Save Fix
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  const errToFocus = quickFixError;
-                  const rIdx = quickFixError.row_index;
-                  const targetRec = findRecordForError(quickFixError);
-                  setQuickFixError(null);
-                  handleOpenEditModal(rIdx, targetRec?.id || errToFocus.record_id, errToFocus);
-                }}
-                className="w-full py-2.5 text-xs text-center font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
-              >
-                Open Manual Full Field Editor &rarr;
-              </button>
-            </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* SINGLE-RECORD CORRECTION & REVALIDATION MODAL */}
       {editingRowIndex !== null && (
@@ -3433,4 +2893,3 @@ export const DataValidationView: React.FC<DataValidationViewProps> = ({
     </div>
   );
 };
-

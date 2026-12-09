@@ -6,11 +6,14 @@ Architectural Role (API Layer — Rules & Thresholds):
   approval workflows to `backend.app.services.threshold_service`.
 """
 
+# Typing helpers for optional query filters and rule payloads
 from typing import Any, Dict, List, Optional
 
+# FastAPI routing and DB session dependency
 from fastapi import APIRouter, Body, Depends, Query
 from sqlalchemy.orm import Session
 
+# Auth & RBAC guards (`require_admin` for rule writes/approvals; `require_production_manager_or_admin` for request submission)
 from backend.app.core.dependencies import (
     get_current_user,
     get_db,
@@ -20,6 +23,7 @@ from backend.app.core.dependencies import (
 from backend.app.models import DBUser
 from backend.app.services import threshold_service
 
+# Authenticated router hosting `/api/rules*` and `/api/threshold-requests*`
 router = APIRouter(
     tags=["Rules & Thresholds"],
     dependencies=[Depends(get_current_user)],
@@ -83,6 +87,7 @@ def update_rules(
     - Response: `200 OK` `{ success: true, rules, recalculated_exceptions_count }`
     - Error Responses: `400 Bad Request` (invalid scope), `401 Unauthorized`, `403 Forbidden` (non-admin), `422 Unprocessable Entity`
     """
+    # Admin-only write: update threshold limits, recompute active exceptions, and log audit diff
     _ = authorized
     return threshold_service.update_rules_config(db, payload, current_user)
 
@@ -99,6 +104,7 @@ def get_threshold_requests(db: Session = Depends(get_db)):
     - Response: `200 OK` `{ total, requests }`
     - Error Responses: `401 Unauthorized`
     """
+    # Return chronological list of pending and reviewed threshold calibration tickets
     return threshold_service.list_threshold_requests(db)
 
 
@@ -117,8 +123,9 @@ def submit_threshold_request(
     - Router / Service: `threshold.py:submit_threshold_request()` -> `threshold_service.submit_threshold_request()`
     - Database Interaction: Inserts row into `threshold_approval_requests`, creates admin `app_notifications`, and logs `system_audit_logs`
     - Response: `200 OK` `{ success: true, request }`
-    - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator), `422 Unprocessable Entity`
+    - Error Responses: `401 Unauthorized`, `403 Forbidden`, `422 Unprocessable Entity`
     """
+    # Manager/Admin creates a pending approval ticket and alerts Admins
     _ = authorized
     return threshold_service.submit_threshold_request(db, payload, current_user)
 
@@ -142,5 +149,6 @@ def review_threshold_request(
     - Response: `200 OK` `{ success: true, request }`
     - Error Responses: `401 Unauthorized`, `403 Forbidden` (non-admin), `404 Not Found`, `422 Unprocessable Entity`
     """
+    # Admin-only decision applying approved threshold changes immediately to live rule evaluation
     _ = authorized
     return threshold_service.review_threshold_request(db, id, payload, current_user)

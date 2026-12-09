@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 650" width="1040" height="650">
+  <defs>
+    <marker id="arrow_end" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#334155"/>
+    </marker>
+    <marker id="arrow_start" markerWidth="9" markerHeight="7" refX="1" refY="3.5" orient="auto">
+      <polygon points="9 0, 0 3.5, 9 7" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1040" height="650" fill="#ffffff"/>
+  <rect x="0" y="0" width="1040" height="58" fill="#0a1e3f"/>
+  <text x="24" y="26" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="bold" fill="#ffffff">07. Activity Diagram — Data Import, Two-Tier Validation &amp; Release</text>
+  <text x="24" y="45" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#cbd5e1">End-to-End Spreadsheet Lifecycle from Staging to KPI Engine Release</text>
+<rect x="70" y="90" width="240" height="62" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="190.0" y="107.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">1. Stage Raw File</text>
+  <text x="190.0" y="124.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">POST /api/upload-file/stage</text>
+  <text x="190.0" y="141.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">&lt;= 20 MB (.csv/.xls/.xlsx)</text>
+  <rect x="390" y="90" width="250" height="62" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="515.0" y="107.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">2. Map ERP Headers</text>
+  <text x="515.0" y="124.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">50+ Aliases -&gt; 8 Required</text>
+  <text x="515.0" y="141.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">+ 4 Optional Fields</text>
+  <rect x="720" y="90" width="250" height="62" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="845.0" y="107.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">3. Tier 1 Structural Check</text>
+  <text x="845.0" y="124.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Missing, Dates, Stages/Shifts,</text>
+  <text x="845.0" y="141.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Machine Tokens, Numeric Types</text>
+  <rect x="720" y="215" width="250" height="72" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="845.0" y="237.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">4. Tier 2 Physical &amp; Key Check</text>
+  <text x="845.0" y="254.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Neg Qty, Target&lt;=0, Downtime&gt;480,</text>
+  <text x="845.0" y="271.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">output&gt;input, Duplicate Key</text>
+  <polygon points="515,206 610,251 515,296 420,251" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="515" y="248" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">invalid_rows</text>
+  <text x="515" y="262" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">== 0 ?</text>
+  <rect x="70" y="215" width="260" height="72" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="200.0" y="237.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#7f1d1d">5. Quarantine Lab Isolated</text>
+  <text x="200.0" y="254.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#7f1d1d">kpi_blocked = True</text>
+  <text x="200.0" y="271.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#7f1d1d">409 on Clean Export</text>
+  <rect x="70" y="355" width="260" height="72" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="200.0" y="377.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">6. Audited Remediation</text>
+  <text x="200.0" y="394.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Edit Record (Audit Note)</text>
+  <text x="200.0" y="411.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Soft Delete (Reason)</text>
+  <rect x="390" y="355" width="250" height="72" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="515.0" y="377.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">7. Batch Revalidation</text>
+  <text x="515.0" y="394.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">POST /api/validation/revalidate</text>
+  <text x="515.0" y="411.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Recount Valid vs Invalid</text>
+  <rect x="720" y="355" width="250" height="72" rx="8" fill="#0a1e3f" stroke="#0a1e3f" stroke-width="2"/>
+  <text x="845.0" y="377.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#ffffff">8. Release to KPI Engine</text>
+  <text x="845.0" y="394.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">POST /api/validation/release-kpi</text>
+  <text x="845.0" y="411.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">status='validated', Active Scope</text>
+  <rect x="350" y="505" width="340" height="70" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="520.0" y="535.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">9. Live Analytics &amp; Exception Scoring</text>
+  <text x="520.0" y="552.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Ratio-of-Sums Dashboard, Machine Matrix, PDF/XLSX</text>
+  <line x1="310" y1="121" x2="390" y2="121" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="640" y1="121" x2="720" y2="121" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="845" y1="152" x2="845" y2="215" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="720" y1="251" x2="610" y2="251" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="420" y1="251" x2="330" y2="251" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="325.0" y="234.0" width="100.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="375.0" y="245.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">No (Quarantine)</text>
+  <line x1="515" y1="296" x2="720" y2="391" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="579.5" y="326.5" width="76.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="617.5" y="337.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Yes (Clean)</text>
+  <line x1="200" y1="287" x2="200" y2="355" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="330" y1="391" x2="390" y2="391" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="515" y1="355" x2="515" y2="296" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="514.0" y="314.5" width="58.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="543.0" y="325.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Re-Check</text>
+  <line x1="845" y1="427" x2="690" y2="540" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <text x="24" y="638" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#64748b">EuroBangla IT — Spinning Division | Single Source of Truth Architecture Diagram (Verified Against Live Codebase)</text>
+</svg>

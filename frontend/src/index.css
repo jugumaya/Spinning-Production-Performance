@@ -63,10 +63,6 @@
     @apply px-5 py-4 bg-[#0f294a] text-white flex items-center justify-between gap-3;
   }
 
-  .eb-section-header-gradient {
-    @apply bg-linear-to-r from-[#0f294a] via-[#13325b] to-[#1a3f73] px-5 py-3.5 text-white;
-  }
-
   .eb-section-title {
     @apply text-base font-bold text-white tracking-tight;
   }
@@ -81,10 +77,6 @@
 
   .eb-kpi-value {
     @apply text-2xl font-extrabold font-mono text-slate-900 tabular-nums mt-0.5;
-  }
-
-  .eb-kpi-subtext {
-    @apply text-[11px] font-medium text-slate-500 font-mono tabular-nums mt-0.5;
   }
 
   .eb-subcard {

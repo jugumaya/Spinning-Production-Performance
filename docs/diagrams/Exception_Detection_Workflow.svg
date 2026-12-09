@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 540" width="1060" height="540">
+  <defs>
+    <marker id="arrow_end" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#334155"/>
+    </marker>
+    <marker id="arrow_start" markerWidth="9" markerHeight="7" refX="1" refY="3.5" orient="auto">
+      <polygon points="9 0, 0 3.5, 9 7" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1060" height="540" fill="#ffffff"/>
+  <rect x="0" y="0" width="1060" height="58" fill="#0a1e3f"/>
+  <text x="24" y="26" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="bold" fill="#ffffff">18. Exception Detection &amp; Scoped Rule Precedence Workflow</text>
+  <text x="24" y="45" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#cbd5e1">Automated Threshold Evaluation Across Valid, Non-Deleted Production Records</text>
+<rect x="50" y="225" width="210" height="80" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="155.0" y="251.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Eligible Production Row</text>
+  <text x="155.0" y="268.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">is_valid == True AND</text>
+  <text x="155.0" y="285.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">is_deleted == False</text>
+  <rect x="310" y="210" width="250" height="110" rx="8" fill="#0a1e3f" stroke="#0a1e3f" stroke-width="2"/>
+  <text x="435.0" y="243.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#ffffff">Scoped Rule Precedence</text>
+  <text x="435.0" y="260.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">1. stage||shift||machine</text>
+  <text x="435.0" y="277.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">2. stage||*||machine / shift||*</text>
+  <text x="435.0" y="294.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">3. Stage Waste + Global Limits</text>
+  <rect x="620" y="105" width="220" height="72" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="730.0" y="127.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#7f1d1d">PRF-01 / PRF-02</text>
+  <text x="730.0" y="144.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#7f1d1d">Achievement &lt; 75% (Crit)</text>
+  <text x="730.0" y="161.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#7f1d1d">Achievement &lt; 85% (Warn)</text>
+  <rect x="620" y="225" width="220" height="72" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="730.0" y="247.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">WST-01 / WST-02</text>
+  <text x="730.0" y="264.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Wastage &gt; Stage Crit / Warn</text>
+  <text x="730.0" y="281.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">(6 Canonical Stages)</text>
+  <rect x="620" y="345" width="220" height="72" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="730.0" y="367.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#7f1d1d">DWN-01 / DWN-02</text>
+  <text x="730.0" y="384.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#7f1d1d">downtime_mins &gt; 75m (Crit)</text>
+  <text x="730.0" y="401.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#7f1d1d">downtime_mins &gt; 45m (Warn)</text>
+  <rect x="885" y="210" width="145" height="105" rx="8" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+  <text x="957.5" y="249.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#ffffff">Persist Alerts</text>
+  <text x="957.5" y="266.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">performance_exceptions</text>
+  <text x="957.5" y="283.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">+ app_notifications</text>
+  <line x1="260" y1="265" x2="310" y2="265" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="560" y1="240" x2="620" y2="141" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="560" y1="265" x2="620" y2="261" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="560" y1="290" x2="620" y2="381" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="840" y1="141" x2="885" y2="245" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="840" y1="261" x2="885" y2="261" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="840" y1="381" x2="885" y2="280" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <text x="24" y="528" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#64748b">EuroBangla IT — Spinning Division | Single Source of Truth Architecture Diagram (Verified Against Live Codebase)</text>
+</svg>

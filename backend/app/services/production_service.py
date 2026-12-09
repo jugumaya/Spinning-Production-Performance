@@ -8,16 +8,19 @@ Architectural Role (Service Layer — Domain State Synchronization):
   and strictly aligned on identical business state.
 """
 
+# Standard library JSON, math, UUID, date/time, and cast utilities
 import json
 import math
 import uuid
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple, cast
 
+# Pandas NaN/Timestamp detection plus SQLAlchemy query combinators and session type
 import pandas as pd
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
+# Core ORM models synchronized across production, validation, exception, and audit workflows
 from backend.app.models import (
     DBAuditEvent,
     DBConfigRule,
@@ -26,13 +29,16 @@ from backend.app.models import (
     DBProductionRecord,
     DBValidationError,
 )
+# Pydantic threshold contracts
 from backend.app.schemas import (
     ConfigurableRulesSchema,
     ScopedThresholdRuleSchema,
     StageWastageThresholdSchema,
 )
-from backend.app.services.validation_service import evaluate_raw_records, resolve_effective_thresholds
-from backend.app.utils.constants import DEFAULT_STAGE_WASTAGE_DICT, format_shift_label
+# Validation rule engine
+from backend.app.services.validation_service import evaluate_raw_records
+# Plant constants, dataset scoping, UTC normalization, and upload storage
+from backend.app.utils.constants import DEFAULT_STAGE_WASTAGE_DICT
 from backend.app.utils.dataset_scope import resolve_dataset_scope
 from backend.app.utils.datetime_utils import as_utc_datetime, utc_now
 from backend.app.utils.upload_storage import _find_original_upload_file
@@ -51,6 +57,7 @@ def _safe_json_loads(raw: Any, fallback: Any):
 
 def get_current_rules(db: Session) -> ConfigurableRulesSchema:
     """Load the 'default' threshold_rules row from PostgreSQL and hydrate a ConfigurableRulesSchema with safe defaults."""
+    # Load singleton factory rule row; fall back safely to standard textile benchmarks when absent.
     db_rule = db.query(DBConfigRule).filter_by(id="default").first()
     stage_wastage_thresholds = db_rule.stage_wastage_thresholds if db_rule is not None else None
     stage_wst = (
@@ -66,8 +73,10 @@ def get_current_rules(db: Session) -> ConfigurableRulesSchema:
             try:
                 scoped_rules_parsed[str(k)] = ScopedThresholdRuleSchema(**v)
             except Exception:
+                # Skip malformed legacy override keys rather than crashing rules hydration.
                 continue
 
+    # Order selected stages consistently along the spinning pipeline sequence.
     raw_stages = selected_scope.get("stages")
     if isinstance(raw_stages, list):
         stage_set = {str(s).strip() for s in raw_stages if str(s).strip() in DEFAULT_STAGE_WASTAGE_DICT}
@@ -108,21 +117,19 @@ def get_current_rules(db: Session) -> ConfigurableRulesSchema:
 
 
 def _production_records_filter():
-    """Exclude QA sandbox batches (BATCH-TEST-*) from normal production queries while keeping legacy unbatched rows."""
+    """Exclude any legacy test-prefixed batch rows from production queries while keeping unbatched rows."""
     return or_(
         DBProductionRecord.import_batch_id.is_(None),
         ~DBProductionRecord.import_batch_id.like("BATCH-TEST-%"),
     )
 
 
-def _active_records_filter(include_sandbox: bool = False):
-    """Filter out soft-deleted records and optionally exclude QA sandbox rows."""
+def _active_records_filter():
+    """Filter out soft-deleted records and non-production rows."""
     active_filter = or_(
         DBProductionRecord.is_deleted == False,
         DBProductionRecord.is_deleted.is_(None),
     )
-    if include_sandbox:
-        return active_filter
     return and_(active_filter, _production_records_filter())
 
 
@@ -144,8 +151,8 @@ def _kpi_eligible_record_filter(db: Session):
 
 
 def _set_single_active_batch(db: Session, batch_id: Optional[str]) -> None:
-    """Designate exactly one non-sandbox production batch as the Active Dataset."""
-    if not batch_id or str(batch_id).startswith("BATCH-TEST-"):
+    """Designate exactly one production batch as the Active Dataset."""
+    if not batch_id:
         return
     (
         db.query(DBImportBatch)
@@ -199,11 +206,7 @@ def _normalize_batch_status(
     return "validated"
 
 
-def _batch_scope(batch_id: str) -> str:
-    """Classify a batch as 'sandbox' (BATCH-TEST-*) or 'production'."""
-    return "sandbox" if batch_id.startswith("BATCH-TEST-") else "production"
-
-
+# Canonical 12 ERP field names imported/exported across CSV and Excel templates.
 RAW_ERP_FIELDS = (
     "production_order_id",
     "log_date",
@@ -220,6 +223,7 @@ RAW_ERP_FIELDS = (
 )
 
 
+# Transient metadata keys stripped before persisting or displaying raw ERP row dictionaries.
 _INTERNAL_RAW_KEYS = {
     "_record_id",
     "_existing_batch_id",
@@ -273,20 +277,6 @@ def _preserve_raw_record_dict(row: Dict[str, Any], column_mapping: Optional[Dict
     return preserved
 
 
-def _pending_replacement_batch_ids(db: Session) -> set:
-    """Return batch IDs whose activation was deferred pending validation cleanup."""
-    rows = (
-        db.query(DBAuditEvent.related_batch_id)
-        .filter(
-            DBAuditEvent.action == "ACTIVE_DATASET_REPLACEMENT_DEFERRED",
-            DBAuditEvent.action_result == "Pending Validation",
-            DBAuditEvent.related_batch_id.isnot(None),
-        )
-        .all()
-    )
-    return {r[0] for r in rows if r and r[0]}
-
-
 def _trunc_str(value: Any, max_len: int, default: str = "") -> str:
     """Coerce a required string value and truncate to max_len so PostgreSQL VARCHAR limits never overflow."""
     if value is None:
@@ -316,7 +306,7 @@ def _apply_deferred_replacement_if_ready(
     user_role: str = "Production Manager",
 ) -> int:
     """When a deferred batch becomes fully valid, switch active scope to it without deleting prior datasets."""
-    if not batch_id or str(batch_id).startswith("BATCH-TEST-"):
+    if not batch_id:
         return 0
     pending_replacement = (
         db.query(DBAuditEvent)
@@ -407,6 +397,7 @@ def _sync_scoped_exceptions(
     scope_record_ids: Optional[List[str]] = None,
 ) -> Dict[Tuple[str, str], str]:
     """Upsert performance exceptions for the given record IDs and auto-resolve any previously open alerts that now pass."""
+    # Resolve only alerts tied to `scoped_record_ids` so unrelated batches keep their existing status/notes.
     id_remap = record_id_remap or {}
     scoped_record_ids = set(scope_record_ids or []) | {
         id_remap.get(ex.record_id, ex.record_id)
@@ -415,6 +406,7 @@ def _sync_scoped_exceptions(
     if not scoped_record_ids:
         return {}
 
+    # Index existing alerts by (record_id, triggering_rule) to preserve historical workflow status and notes.
     existing_exceptions = (
         db.query(DBPerformanceException)
         .filter(DBPerformanceException.record_id.in_(scoped_record_ids))
@@ -443,6 +435,7 @@ def _sync_scoped_exceptions(
             )
             db.add(previous)
         elif getattr(previous, "status", None) == "Resolved":
+            # Re-open previously resolved exceptions if threshold tightening or edits cause a regression.
             previous.status = ex.status
             previous.resolved_at = None
             previous.resolved_by = None
@@ -464,6 +457,7 @@ def _sync_scoped_exceptions(
         setattr(previous, "updated_at", as_utc_datetime(ex.updated_at))
         persisted_ids[key] = previous.id
 
+    # Auto-close alerts within scope that no longer fire under updated data or relaxed thresholds.
     for key, previous in existing_by_key.items():
         if key not in seen_keys and previous.status != "Resolved":
             previous.status = "Resolved"
@@ -503,6 +497,7 @@ def _sync_validation_quarantine_log(
     reopen_warnings: bool = False,
 ) -> None:
     """Persist and synchronize per-error rows in validation_quarantine_log with DBProductionRecord state."""
+    # Synchronize `validation_quarantine_log` rows for the touched records so UI issue tables reflect live edits.
     rec_ids = [r.id for r in records if r.id]
     if not rec_ids:
         return
@@ -523,6 +518,7 @@ def _sync_validation_quarantine_log(
 
     for rec in records:
         raw_dict = _record_to_raw_dict(rec)
+        # Close all pending quarantine entries immediately when a record is soft-deleted.
         if getattr(rec, "is_deleted", False):
             for row in existing_rows:
                 if row.record_id == rec.id and not row.is_resolved:
@@ -589,6 +585,7 @@ def _sync_validation_quarantine_log(
                 existing.expected_guidance = guidance
                 existing.suggested_action = guidance
                 existing.severity = severity
+                # Keep previously verified warnings closed unless an explicit edit triggers warning re-evaluation.
                 if existing.is_resolved and (severity != "warning" or reopen_warnings or existing.resolution_action != "warning_verified"):
                     existing.is_resolved = False
                     existing.resolved_by = None
@@ -596,10 +593,11 @@ def _sync_validation_quarantine_log(
                     existing.resolution_action = None
                     existing.correction_status = "warning" if severity == "warning" else "pending"
 
+        # Any error previously open on this record that no longer fires is marked resolved with its corrected value.
         for key, existing in existing_by_key.items():
             if key[0] == rec.id and key not in active_keys and not existing.is_resolved:
                 existing.is_resolved = True
-                existing.correction_status = "manually_edited" if rec.manually_edited else "auto_fixed"
+                existing.correction_status = "manually_edited" if rec.manually_edited else "resolved"
                 existing.corrected_value = str(raw_dict.get(existing.field_name) or "")
                 existing.resolved_by = actor
                 existing.resolved_at = now
@@ -676,11 +674,9 @@ def _batch_to_dict(
         "exceptions_detected": b.exceptions_detected,
         "status": norm_status,
         "status_label": status_label,
-        "batch_scope": _batch_scope(b.id),
         "is_active_scope": is_active,
         "eligible_for_kpi": (
-            _batch_scope(b.id) == "production"
-            and norm_status == "validated"
+            norm_status == "validated"
             and b.invalid_rows == 0
             and critical_errors == 0
             and b.valid_rows > 0
@@ -887,19 +883,15 @@ def _serialize_production_record(
 
 def _recompute_records_and_exceptions(
     db: Session,
-    sandbox_batch_id: Optional[str] = None,
     target_batch_id: Optional[str] = None,
 ) -> Tuple[List[DBProductionRecord], Dict[str, Any]]:
     """Re-run Tier 1/2 validation, KPI metrics, exception detection, batch status, and quarantine log sync."""
+    # Fetch targeted non-deleted records in stable row order so duplicate checks remain deterministic.
     rules = get_current_rules(db)
-    effective_target_batch = sandbox_batch_id or target_batch_id
 
-    record_query = (
-        db.query(DBProductionRecord)
-        .filter(_active_records_filter(include_sandbox=bool(sandbox_batch_id)))
-    )
-    if effective_target_batch:
-        record_query = record_query.filter(DBProductionRecord.import_batch_id == effective_target_batch)
+    record_query = db.query(DBProductionRecord).filter(_active_records_filter())
+    if target_batch_id:
+        record_query = record_query.filter(DBProductionRecord.import_batch_id == target_batch_id)
 
     all_records = (
         record_query
@@ -916,6 +908,7 @@ def _recompute_records_and_exceptions(
     combined_evaluated_exceptions = []
     batch_ex_counts: Dict[str, int] = {}
 
+    # Re-evaluate each batch independently, write back derived KPI fields, and sync scoped exceptions.
     for bid, batch_recs in records_by_batch.items():
         raw_list = [_record_to_raw_dict(r) for r in batch_recs]
         evaluated = evaluate_raw_records(raw_list, rules, batch_id=bid)
@@ -960,33 +953,21 @@ def _recompute_records_and_exceptions(
         combined_evaluated_errors.extend(evaluated["errors"])
         combined_evaluated_exceptions.extend(evaluated["exceptions"])
 
+    # Update parent batch counters and lifecycle status while preserving terminal/staging batch states.
     all_batch_rows_query = db.query(DBProductionRecord)
-    if effective_target_batch:
-        all_batch_rows_query = all_batch_rows_query.filter(DBProductionRecord.import_batch_id == effective_target_batch)
+    if target_batch_id:
+        all_batch_rows_query = all_batch_rows_query.filter(DBProductionRecord.import_batch_id == target_batch_id)
     else:
         all_batch_rows_query = all_batch_rows_query.filter(_production_records_filter())
     all_batch_rows = all_batch_rows_query.all()
-    represented_batch_ids = {r.import_batch_id for r in all_batch_rows if r.import_batch_id}
-    for bid in represented_batch_ids:
+    rows_by_batch: Dict[str, List[DBProductionRecord]] = {}
+    for r in all_batch_rows:
+        if r.import_batch_id:
+            rows_by_batch.setdefault(r.import_batch_id, []).append(r)
+    for bid, batch_rows in rows_by_batch.items():
         b = db.query(DBImportBatch).filter_by(id=bid).first()
         if b and b.status not in ("failed", "uploaded", "superseded"):
-            b_active = [r for r in all_records if r.import_batch_id == bid]
-            b_deleted = [r for r in all_batch_rows if r.import_batch_id == bid and getattr(r, "is_deleted", False)]
-            remediated_cnt = len([r for r in b_active if getattr(r, "manually_edited", False)])
-            valid_cnt = len([r for r in b_active if r.is_valid])
-            invalid_cnt = len(b_active) - valid_cnt
-            b.total_rows = len(b_active)
-            b.valid_rows = valid_cnt
-            b.invalid_rows = invalid_cnt
-            b.exceptions_detected = batch_ex_counts.get(bid, 0)
-            if invalid_cnt == 0 and valid_cnt > 0:
-                b.status = "validated"
-            elif invalid_cnt == 0 and valid_cnt == 0 and len(b_deleted) > 0:
-                b.status = "failed"
-            elif (remediated_cnt > 0 or len(b_deleted) > 0) and (valid_cnt > 0 or len(b_deleted) > 0):
-                b.status = "partially_validated"
-            else:
-                b.status = "validation_required"
+            _apply_batch_counts_and_status(b, batch_rows, batch_ex_counts.get(bid, 0))
 
     _sync_validation_quarantine_log(db, all_records)
 
@@ -997,28 +978,17 @@ def _recompute_records_and_exceptions(
     }
 
 
-def _sync_batch_counters_and_status(db: Session, batch_id: Optional[str]) -> Optional[DBImportBatch]:
-    """Recalculate valid/invalid/exception counts and lifecycle status on a DBImportBatch row from active records."""
-    if not batch_id:
-        return None
-    b = db.query(DBImportBatch).filter_by(id=batch_id).first()
-    if not b or b.status in ("failed", "uploaded", "superseded"):
-        return b
-
-    all_batch_rows = db.query(DBProductionRecord).filter_by(import_batch_id=batch_id).all()
-    b_active = [r for r in all_batch_rows if not getattr(r, "is_deleted", False)]
-    b_deleted = [r for r in all_batch_rows if getattr(r, "is_deleted", False)]
+def _apply_batch_counts_and_status(
+    b: DBImportBatch,
+    batch_rows: List[DBProductionRecord],
+    ex_count: int,
+) -> None:
+    """Apply active/deleted row counts, exception count, and derived lifecycle status onto a DBImportBatch."""
+    b_active = [r for r in batch_rows if not getattr(r, "is_deleted", False)]
+    b_deleted = [r for r in batch_rows if getattr(r, "is_deleted", False)]
     remediated_cnt = len([r for r in b_active if getattr(r, "manually_edited", False)])
     valid_cnt = len([r for r in b_active if r.is_valid])
     invalid_cnt = len(b_active) - valid_cnt
-
-    active_ids = [r.id for r in b_active]
-    ex_count = (
-        db.query(DBPerformanceException)
-        .filter(DBPerformanceException.record_id.in_(active_ids))
-        .count()
-        if active_ids else 0
-    )
 
     b.total_rows = len(b_active)
     b.valid_rows = valid_cnt
@@ -1032,4 +1002,23 @@ def _sync_batch_counters_and_status(db: Session, batch_id: Optional[str]) -> Opt
         b.status = "partially_validated"
     else:
         b.status = "validation_required"
+
+
+def _sync_batch_counters_and_status(db: Session, batch_id: Optional[str]) -> Optional[DBImportBatch]:
+    """Recalculate valid/invalid/exception counts and lifecycle status on a DBImportBatch row from active records."""
+    if not batch_id:
+        return None
+    b = db.query(DBImportBatch).filter_by(id=batch_id).first()
+    if not b or b.status in ("failed", "uploaded", "superseded"):
+        return b
+
+    all_batch_rows = db.query(DBProductionRecord).filter_by(import_batch_id=batch_id).all()
+    active_ids = [r.id for r in all_batch_rows if not getattr(r, "is_deleted", False)]
+    ex_count = (
+        db.query(DBPerformanceException)
+        .filter(DBPerformanceException.record_id.in_(active_ids))
+        .count()
+        if active_ids else 0
+    )
+    _apply_batch_counts_and_status(b, all_batch_rows, ex_count)
     return b

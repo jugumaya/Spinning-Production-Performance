@@ -2,7 +2,9 @@
  * Split-screen authentication gateway integrating Supabase Auth sign-in, password
  * recovery, Remember Me storage preferences, and FastAPI RBAC session hydration.
  */
+// React hooks for auth form state and URL recovery-mode synchronization
 import React, { useEffect, useState } from 'react';
+// Lucide icons for credential fields, status banners, and mill highlight bullets
 import {
   TrendingUp,
   ShieldCheck,
@@ -17,10 +19,15 @@ import {
   CheckCircle2,
   KeyRound
 } from 'lucide-react';
+// Authenticated RBAC session payload shape returned by FastAPI
 import { UserSession } from '../types/index.ts';
+// Shared corporate footer
 import { AppFooter } from './AppFooter.tsx';
+// EuroBangla IT brand emblem component
 import { BrandLogo } from './BrandLogo.tsx';
+// Authenticated API fetch wrapper
 import { apiFetch } from '../utils/api.ts';
+// Supabase client, config diagnostics, and Remember Me persistence helpers
 import {
   clearRememberMePreference,
   isSupabaseConfigured,
@@ -28,18 +35,22 @@ import {
   supabase,
   supabaseConfigError
 } from '../utils/supabaseClient.ts';
+// Hero background photo for the left branding panel
 import spinningMillImage from '../assets/images/spinning_mill_facility_1793045552260.jpg';
 
+// Callback and initial state props passed from App.tsx
 interface LoginPageProps {
-  onLoginSuccess: (user: UserSession) => void;
-  onBackToLanding: () => void;
-  initialErrorMessage?: string | null;
-  isPasswordRecoveryMode?: boolean;
-  onPasswordResetComplete?: () => void;
+  onLoginSuccess: (user: UserSession) => void; // Navigates into workspace after RBAC sync
+  onBackToLanding: () => void; // Returns to PublicLandingView
+  initialErrorMessage?: string | null; // Optional auth failure or expired-session notice
+  isPasswordRecoveryMode?: boolean; // Opens directly in password reset update mode
+  onPasswordResetComplete?: () => void; // Clears recovery URL state once password is saved
 }
 
+// Active card mode: standard sign-in, forgot-password email request, or recovery password update
 type AuthFormMode = 'signin' | 'forgot' | 'recovery';
 
+// Split-screen login, password-reset request, and recovery update page
 export const LoginPage: React.FC<LoginPageProps> = ({
   onLoginSuccess,
   onBackToLanding,
@@ -47,16 +58,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   isPasswordRecoveryMode = false,
   onPasswordResetComplete
 }) => {
+  // Current form panel ('signin' | 'forgot' | 'recovery')
   const [formMode, setFormMode] = useState<AuthFormMode>(
     isPasswordRecoveryMode ? 'recovery' : 'signin'
   );
+  // Controlled credential & recovery input values
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [newPassword, setNewPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
+  // Password visibility toggles for sign-in and recovery inputs
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showNewPassword, setShowNewPassword] = useState<boolean>(false);
+  // Controls whether Supabase session persists across browser restarts
   const [rememberMe, setRememberMe] = useState<boolean>(false);
+  // Request submission spinner & inline status banners
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);

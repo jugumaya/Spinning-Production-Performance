@@ -2,7 +2,9 @@
  * Audit Tracker & Activity Log displaying immutable security/operational events, notification
  * acknowledgment feeds, and threshold approval governance requests for authorized roles.
  */
-import React, { useState, useMemo } from 'react';
+// React hooks for audit ledger filtering, inline notification previews, alert acknowledgments, and user governance
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
+// Governance icons for audit immutability, security intercepts, notifications, batch lineage, and user governance
 import {
   FileCheck2,
   Search,
@@ -10,9 +12,11 @@ import {
   Download,
   RotateCcw,
   Clock,
-  ShieldAlert,
   ShieldCheck,
   User,
+  Users,
+  UserPlus,
+  Trash2,
   Bell,
   Sliders,
   CheckCircle2,
@@ -24,18 +28,24 @@ import {
   RefreshCw,
   AlertCircle
 } from 'lucide-react';
+// Shared interfaces for audit events, notifications, activity logs, threshold approvals, and managed users
 import {
   AuditEvent,
   UserSession,
+  UserRole,
+  ManagedUserRecord,
   AppNotification,
   NotificationCategory,
   NotificationReadStatus,
   NotificationActivityLog,
   ThresholdApprovalRequest
 } from '../types/index.ts';
+// Shared date range filter control and ISO timestamp range matcher
 import { DateRangeFilter, DATE_RANGE_DEFAULT, isTimestampInDateRange, useSharedDateRange } from './DateRangeFilter.tsx';
 import { downloadTextFile, escapeCsvCell } from '../utils/download.ts'; // Shared CSV Blob download & cell sanitizer
+import { apiFetch } from '../utils/api.ts';
 
+// Props injected from the main workspace for ledger events, notification actions, and governance shortcuts
 interface AuditTrackerViewProps {
   auditEvents: AuditEvent[];
   auditEventsError?: string | null;
@@ -53,15 +63,15 @@ interface AuditTrackerViewProps {
     notes?: string
   ) => Promise<void>;
   onOpenNotificationModal?: () => void;
-  onSimulateLoginFailure?: () => Promise<void>;
   onSelectExceptionById?: (id: string) => void;
   onSelectThresholdModule?: () => void;
-  initialSubTab?: 'ledger' | 'notifications' | 'lineage';
+  initialSubTab?: 'ledger' | 'notifications' | 'lineage' | 'users';
 }
 
 /**
  * Unified governance console combining the immutable application-wide Audit Ledger,
- * In-App Notification & Alert Acknowledgment Hub, Threshold Approval Governance, and Batch Lineage.
+ * In-App Notification & Alert Acknowledgment Hub, Threshold Approval Governance,
+ * Batch Lineage, and Admin-only Two-Role User Governance.
  */
 export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
   auditEvents = [],
@@ -76,12 +86,17 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
   onAcknowledgeAlert,
   onReviewThresholdRequest,
   onOpenNotificationModal,
-  onSimulateLoginFailure,
   onSelectExceptionById,
   onSelectThresholdModule,
   initialSubTab = 'ledger'
 }) => {
-  const [activeTab, setActiveTab] = useState<'ledger' | 'notifications' | 'lineage'>(initialSubTab);
+  const isAdminUser = Boolean(
+    currentUser?.permissions?.isAdmin || currentUser?.permissions?.canManageUsers
+  );
+
+  const [activeTab, setActiveTab] = useState<'ledger' | 'notifications' | 'lineage' | 'users'>(
+    initialSubTab === 'users' && !isAdminUser ? 'ledger' : initialSubTab
+  );
 
   // Filters State for Ledger
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -104,6 +119,180 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
   const [ackSuccessMessage, setAckSuccessMessage] = useState<string | null>(null);
   const [ackErrorMessage, setAckErrorMessage] = useState<string | null>(null);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  // Admin-only User & Role Governance state (/api/users)
+  const [managedUsers, setManagedUsers] = useState<ManagedUserRecord[]>([]);
+  const [usersLoading, setUsersLoading] = useState<boolean>(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const [usersNotice, setUsersNotice] = useState<string | null>(null);
+  const [newUserEmail, setNewUserEmail] = useState<string>('');
+  const [newUserFullName, setNewUserFullName] = useState<string>('');
+  const [newUserRole, setNewUserRole] = useState<UserRole>('production_manager');
+  const [newUserSupabaseId, setNewUserSupabaseId] = useState<string>('');
+  const [newUserRoleTitle, setNewUserRoleTitle] = useState<string>('');
+  const [newUserDepartment, setNewUserDepartment] = useState<string>('');
+  const [newUserIsActive, setNewUserIsActive] = useState<boolean>(true);
+  const [isCreatingUser, setIsCreatingUser] = useState<boolean>(false);
+  const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
+  const [pendingRevokeUserId, setPendingRevokeUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeTab === 'users' && !isAdminUser) {
+      setActiveTab('ledger');
+    }
+  }, [activeTab, isAdminUser]);
+
+  const loadManagedUsers = useCallback(async () => {
+    if (!isAdminUser) return;
+    setUsersLoading(true);
+    setUsersError(null);
+    try {
+      const res = await apiFetch('/api/users');
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Failed to load authorized users (HTTP ${res.status}).`);
+      }
+      setManagedUsers(Array.isArray(data?.users) ? data.users : []);
+    } catch (err: any) {
+      setUsersError(err?.message || 'Unable to load authorized users.');
+    } finally {
+      setUsersLoading(false);
+    }
+  }, [isAdminUser]);
+
+  useEffect(() => {
+    if (isAdminUser && activeTab === 'users') {
+      void loadManagedUsers();
+    }
+  }, [isAdminUser, activeTab, loadManagedUsers]);
+
+  const handleCreateAuthorizedUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdminUser) return;
+    setUsersError(null);
+    setUsersNotice(null);
+    setIsCreatingUser(true);
+    try {
+      const payload: Record<string, any> = {
+        email: newUserEmail.trim(),
+        full_name: newUserFullName.trim(),
+        role: newUserRole,
+        is_active: newUserIsActive
+      };
+      if (newUserSupabaseId.trim()) payload.supabase_user_id = newUserSupabaseId.trim();
+      if (newUserRoleTitle.trim()) payload.role_title = newUserRoleTitle.trim();
+      if (newUserDepartment.trim()) payload.department = newUserDepartment.trim();
+
+      const res = await apiFetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Failed to authorize user (HTTP ${res.status}).`);
+      }
+
+      setNewUserEmail('');
+      setNewUserFullName('');
+      setNewUserRole('production_manager');
+      setNewUserSupabaseId('');
+      setNewUserRoleTitle('');
+      setNewUserDepartment('');
+      setNewUserIsActive(true);
+      setUsersNotice(
+        `Authorized ${data?.user?.full_name || payload.full_name} (${payload.email}) as ${
+          payload.role === 'admin' ? 'Admin' : 'Production Manager'
+        }.`
+      );
+      await loadManagedUsers();
+      onRefreshAuditEvents?.();
+    } catch (err: any) {
+      setUsersError(err?.message || 'Failed to authorize user.');
+    } finally {
+      setIsCreatingUser(false);
+    }
+  };
+
+  const handleUpdateUserRole = async (user: ManagedUserRecord, nextRole: UserRole) => {
+    if (!isAdminUser || user.role === nextRole) return;
+    setUpdatingUserId(user.id);
+    setUsersError(null);
+    setUsersNotice(null);
+    try {
+      const res = await apiFetch(`/api/users/${encodeURIComponent(user.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: nextRole })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Failed to update role (HTTP ${res.status}).`);
+      }
+      setUsersNotice(
+        `Updated ${user.full_name}'s role to ${
+          nextRole === 'admin' ? 'Admin' : 'Production Manager'
+        }.`
+      );
+      await loadManagedUsers();
+      onRefreshAuditEvents?.();
+    } catch (err: any) {
+      setUsersError(err?.message || 'Failed to update user role.');
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  const handleToggleUserActive = async (user: ManagedUserRecord) => {
+    if (!isAdminUser) return;
+    setUpdatingUserId(user.id);
+    setUsersError(null);
+    setUsersNotice(null);
+    try {
+      const res = await apiFetch(`/api/users/${encodeURIComponent(user.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: !user.is_active })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Failed to update account status (HTTP ${res.status}).`);
+      }
+      setUsersNotice(
+        `${user.full_name} is now ${!user.is_active ? 'Active' : 'Inactive'}.`
+      );
+      await loadManagedUsers();
+      onRefreshAuditEvents?.();
+    } catch (err: any) {
+      setUsersError(err?.message || 'Failed to update account status.');
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
+
+  const handleRevokeUser = async (user: ManagedUserRecord) => {
+    if (!isAdminUser) return;
+    setUpdatingUserId(user.id);
+    setUsersError(null);
+    setUsersNotice(null);
+    try {
+      const res = await apiFetch(`/api/users/${encodeURIComponent(user.id)}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.detail || `Failed to revoke user access (HTTP ${res.status}).`);
+      }
+      setPendingRevokeUserId(null);
+      setUsersNotice(`Revoked system access for ${user.full_name} (${user.email}).`);
+      await loadManagedUsers();
+      onRefreshAuditEvents?.();
+    } catch (err: any) {
+      setUsersError(err?.message || 'Failed to revoke user access.');
+    } finally {
+      setUpdatingUserId(null);
+    }
+  };
 
   // Extracts unique user ID/name pairs from recorded events to populate the user filter dropdown.
   const distinctUsers = useMemo(() => {
@@ -188,8 +377,7 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
       'Status',
       'Details',
       'Previous Value',
-      'New Value',
-      'IP Address'
+      'New Value'
     ];
 
     const rows = filteredEvents.map(e => [
@@ -204,8 +392,7 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
       e.status,
       escapeCsvCell(e.details),
       escapeCsvCell(e.previous_value ?? ''),
-      escapeCsvCell(e.new_value ?? ''),
-      escapeCsvCell(e.ip_address || e.ipAddress || 'N/A')
+      escapeCsvCell(e.new_value ?? '')
     ]);
 
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -272,17 +459,6 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
             >
               <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
               <span>Refresh Ledger</span>
-            </button>
-          )}
-
-          {onSimulateLoginFailure && (
-            <button
-              onClick={onSimulateLoginFailure}
-              title="Test Security Gate"
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl shadow-2xs transition-colors cursor-pointer"
-            >
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Simulate Security Event</span>
             </button>
           )}
         </div>
@@ -451,6 +627,20 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
           <GitBranch className="w-4 h-4" />
           <span>Operational Lineage &amp; Provenance</span>
         </button>
+
+        {isAdminUser && (
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 min-w-[200px] ${
+              activeTab === 'users'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-blue-700 hover:bg-blue-50/50'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>User &amp; Role Governance</span>
+          </button>
+        )}
       </div>
 
       {/* ========================================================================= */}
@@ -473,6 +663,7 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
                 >
                   <option value="all">All Application Activities</option>
                   <option value="AUTH">User Authentication &amp; Access</option>
+                  <option value="USER_MANAGEMENT">User &amp; Role Management</option>
                   <option value="FILE_UPLOAD">File Ingestion (CSV/Excel)</option>
                   <option value="USER_OPERATION">Validation &amp; KPI Operations</option>
                   <option value="THRESHOLD_CHANGE">Threshold Configuration</option>
@@ -513,7 +704,6 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
                   <option value="SUCCESS">SUCCESS</option>
                   <option value="FAILED">FAILED</option>
                   <option value="BLOCKED">BLOCKED / INTERCEPTED</option>
-                  <option value="SIMULATED">SIMULATED TEST</option>
                   <option value="WARNING">WARNING</option>
                 </select>
               </div>
@@ -557,7 +747,6 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
                 <tr>
                   <th className="py-3 px-3.5">Timestamp (UTC)</th>
                   <th className="py-3 px-3">User &amp; Role</th>
-                  <th className="py-3 px-3">IP Address</th>
                   <th className="py-3 px-3">Scope / Category</th>
                   <th className="py-3 px-3">Action Performed</th>
                   <th className="py-3 px-3">Details &amp; Resource</th>
@@ -568,7 +757,7 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
               <tbody className="divide-y divide-slate-100 bg-white">
                 {filteredEvents.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400 text-xs">
+                    <td colSpan={7} className="py-12 text-center text-slate-400 text-xs">
                       No audit entries match the current filter selection.
                     </td>
                   </tr>
@@ -588,14 +777,12 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">
-                        {ev.ip_address || ev.ipAddress || 'N/A'}
-                      </td>
-
                       <td className="py-3 px-3 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
                           ev.category === 'AUTH'
                             ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                            : ev.category === 'USER_MANAGEMENT'
+                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
                             : ev.category === 'FILE_UPLOAD'
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : ev.category === 'THRESHOLD_CHANGE'
@@ -608,7 +795,11 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
                             ? 'bg-rose-50 text-rose-700 border border-rose-200'
                             : 'bg-slate-100 text-slate-700 border border-slate-200'
                         }`}>
-                          {ev.category === 'NOTIFICATION_ACTIVITY' || (ev.category as any) === 'EMAIL_ACTIVITY' ? 'IN-APP ALERT' : ev.category.replace('_', ' ')}
+                          {ev.category === 'NOTIFICATION_ACTIVITY' || (ev.category as any) === 'EMAIL_ACTIVITY'
+                            ? 'IN-APP ALERT'
+                            : ev.category === 'USER_MANAGEMENT'
+                            ? 'USER & ROLE'
+                            : ev.category.replace('_', ' ')}
                         </span>
                       </td>
 
@@ -1047,7 +1238,314 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* 7. INSPECT AUDIT EVENT DETAIL MODAL */}
+      {/* 7. TAB 4: ADMIN-ONLY USER & TWO-ROLE RBAC GOVERNANCE */}
+      {/* ========================================================================= */}
+      {activeTab === 'users' && isAdminUser && (
+        <div className="space-y-6">
+          {/* Governance Header & Authorize New User Form */}
+          <div className="eb-section-card p-5 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-blue-600" />
+                  <span>Authorized User &amp; Two-Role Governance</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Strictly two RBAC roles are permitted: <strong>Admin</strong> and <strong>Production Manager</strong>. Accounts authenticate through Supabase Auth; unrecognized or inactive accounts receive HTTP 403.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadManagedUsers()}
+                disabled={usersLoading}
+                className="eb-btn-secondary shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${usersLoading ? 'animate-spin' : ''}`} />
+                <span>Refresh Users</span>
+              </button>
+            </div>
+
+            {usersError && (
+              <div role="alert" className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800 flex items-center justify-between gap-2">
+                <span>{usersError}</span>
+                <button
+                  type="button"
+                  onClick={() => setUsersError(null)}
+                  className="font-bold text-rose-700 hover:text-rose-900 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            {usersNotice && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{usersNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setUsersNotice(null)}
+                  className="font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateAuthorizedUser} className="p-4 bg-slate-50/80 border border-slate-200 rounded-xl space-y-4">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+                <UserPlus className="w-4 h-4 text-blue-600" />
+                <span>Authorize Supabase Auth Account</span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Email (Must Match Supabase Auth) *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={newUserEmail}
+                    onChange={(e) => setNewUserEmail(e.target.value)}
+                    placeholder="manager@eurobangla-it.com"
+                    className="eb-input w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    value={newUserFullName}
+                    onChange={(e) => setNewUserFullName(e.target.value)}
+                    placeholder="Md. Tariqul Islam"
+                    className="eb-input w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Assigned RBAC Role *
+                  </label>
+                  <select
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value as UserRole)}
+                    className="eb-input w-full"
+                  >
+                    <option value="production_manager">Production Manager</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Supabase User UUID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newUserSupabaseId}
+                    onChange={(e) => setNewUserSupabaseId(e.target.value)}
+                    placeholder="Auto-binds on first verified login if empty"
+                    className="eb-input w-full font-mono text-[11px]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Role Title (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newUserRoleTitle}
+                    onChange={(e) => setNewUserRoleTitle(e.target.value)}
+                    placeholder="Defaults from selected role"
+                    className="eb-input w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Department (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newUserDepartment}
+                    onChange={(e) => setNewUserDepartment(e.target.value)}
+                    placeholder="Spinning Production Operations"
+                    className="eb-input w-full"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newUserIsActive}
+                    onChange={(e) => setNewUserIsActive(e.target.checked)}
+                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span>Account Active Immediately Upon Creation</span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={isCreatingUser}
+                  className="eb-btn-primary shrink-0"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>{isCreatingUser ? 'Authorizing...' : 'Authorize User'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Authorized Users Table */}
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left text-xs divide-y divide-slate-200">
+                <thead className="eb-table-head">
+                  <tr>
+                    <th className="py-3 px-3.5">Authorized User</th>
+                    <th className="py-3 px-3">Department &amp; Title</th>
+                    <th className="py-3 px-3">Supabase Auth Link</th>
+                    <th className="py-3 px-3">RBAC Role</th>
+                    <th className="py-3 px-3">Access Status</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {usersLoading && managedUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-10 text-center text-slate-400 text-xs">
+                        Loading authorized users...
+                      </td>
+                    </tr>
+                  ) : managedUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-10 text-center text-slate-400 text-xs">
+                        No managed users returned.
+                      </td>
+                    </tr>
+                  ) : (
+                    managedUsers.map((u) => {
+                      const isSelf = u.id === currentUser?.userId;
+                      const isBusy = updatingUserId === u.id;
+                      return (
+                        <tr key={u.id} className="hover:bg-blue-50/30 transition-colors">
+                          <td className="py-3 px-3.5 whitespace-nowrap">
+                            <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                              <span>{u.full_name}</span>
+                              {isSelf && (
+                                <span className="px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500">{u.email}</div>
+                            <div className="text-[10px] font-mono text-slate-400">{u.id}</div>
+                          </td>
+
+                          <td className="py-3 px-3">
+                            <div className="text-xs font-medium text-slate-800">{u.role_title}</div>
+                            <div className="text-[11px] text-slate-500">{u.department}</div>
+                          </td>
+
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            {u.supabase_user_id ? (
+                              <span
+                                title={u.supabase_user_id}
+                                className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              >
+                                Linked · {u.supabase_user_id.slice(0, 8)}...
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                Pending First Sign-In
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            <select
+                              aria-label={`Role for ${u.full_name}`}
+                              value={u.role}
+                              disabled={isSelf || isBusy}
+                              onChange={(e) => void handleUpdateUserRole(u, e.target.value as UserRole)}
+                              className="eb-input text-xs py-1 px-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                              <option value="admin">Admin</option>
+                              <option value="production_manager">Production Manager</option>
+                            </select>
+                          </td>
+
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            <button
+                              type="button"
+                              disabled={isSelf || isBusy}
+                              onClick={() => void handleToggleUserActive(u)}
+                              title={isSelf ? 'Cannot deactivate your own account' : 'Toggle active status'}
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                                u.is_active
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                  : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
+                              }`}
+                            >
+                              {u.is_active ? '✓ ACTIVE' : '✕ INACTIVE'}
+                            </button>
+                          </td>
+
+                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                            {pendingRevokeUserId === u.id ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleRevokeUser(u)}
+                                  className="px-2 py-1 text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg cursor-pointer"
+                                >
+                                  Confirm Revoke
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setPendingRevokeUserId(null)}
+                                  className="px-2 py-1 text-[10px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isSelf || isBusy}
+                                onClick={() => setPendingRevokeUserId(u.id)}
+                                title={isSelf ? 'Cannot revoke your own account' : 'Revoke access'}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Revoke</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 8. INSPECT AUDIT EVENT DETAIL MODAL */}
       {/* ========================================================================= */}
       {selectedEvent && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1086,10 +1584,6 @@ export const AuditTrackerView: React.FC<AuditTrackerViewProps> = ({
                   <div className="mt-1">
                     <span className="text-[10px] uppercase font-mono text-slate-400 block">Outcome Status</span>
                     <span className="font-mono font-bold text-emerald-600">{selectedEvent.status}</span>
-                  </div>
-                  <div className="mt-1">
-                    <span className="text-[10px] uppercase font-mono text-slate-400 block">IP Address</span>
-                    <span className="font-mono text-slate-700">{selectedEvent.ip_address || selectedEvent.ipAddress || 'N/A'}</span>
                   </div>
                 </div>
 

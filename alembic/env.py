@@ -7,13 +7,16 @@ Architectural Role (Database Migration Layer):
 - Supports both online migrations (`alembic upgrade head`) and offline SQL script generation.
 """
 
+# Standard library logging and environment flags
 import logging
 import os
 from logging.config import fileConfig
 
+# Alembic runtime context and SQLAlchemy engine/NullPool factories
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+# Shared runtime settings and declarative SQLAlchemy metadata base
 from backend.app.core.config import settings
 from backend.app.database.supabase_client import Base
 
@@ -31,28 +34,22 @@ from backend.app.models import (  # noqa: F401
     FlexibleUTCDateTime,
 )
 
+# Active Alembic configuration loaded from `alembic.ini`
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
+# Expose authoritative metadata so `alembic revision --autogenerate` and `upgrade head` see all tables.
 alembic_env_logger = logging.getLogger("alembic.env")
-database_url = settings.require_database_url()
-alembic_env_logger.info(
-    "Targeting Supabase PostgreSQL database via %s (supabase_pooler=%s).",
-    settings.DB_CONFIG_SOURCE,
-    settings.IS_SUPABASE_POOLER,
-)
-
-# Escape '%' characters because ConfigParser treats '%' as interpolation syntax.
-config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
-
 target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    """Emit SQL migration scripts without opening a live PostgreSQL database connection."""
-    url = config.get_main_option("sqlalchemy.url")
+    """Emit PostgreSQL SQL migration scripts without opening a live database connection."""
+    url = settings.DATABASE_URL or "postgresql+psycopg://localhost/postgres"
+    # Escape '%' characters required by Python ConfigParser interpolation in URL-encoded passwords.
+    config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -67,6 +64,14 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Execute migrations directly against Supabase PostgreSQL using NullPool and optional PgBouncer settings."""
+    database_url = settings.require_database_url()
+    alembic_env_logger.info(
+        "Targeting Supabase PostgreSQL database via %s (supabase_pooler=%s).",
+        settings.DB_CONFIG_SOURCE,
+        settings.IS_SUPABASE_POOLER,
+    )
+    # Escape '%' in DB passwords before injecting into ConfigParser.
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
     configuration = config.get_section(config.config_ini_section, {})
     configuration["sqlalchemy.url"] = database_url
 
@@ -80,6 +85,7 @@ def run_migrations_online() -> None:
     }:
         connect_args["prepare_threshold"] = None
 
+    # Short-lived migration CLI invocations use NullPool so connections close cleanly upon exit.
     connectable = engine_from_config(
         configuration,
         prefix="sqlalchemy.",
@@ -98,6 +104,7 @@ def run_migrations_online() -> None:
             context.run_migrations()
 
 
+# Dispatch offline SQL emit vs live transactional migration execution.
 if context.is_offline_mode():
     run_migrations_offline()
 else:

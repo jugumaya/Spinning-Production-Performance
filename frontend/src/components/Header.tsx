@@ -2,7 +2,9 @@
  * Sticky top navigation header with sidebar toggle, active module breadcrumb,
  * unread notification trigger, and authenticated RBAC profile menu.
  */
+// React state hook for the authenticated user profile popover
 import React, { useState } from 'react';
+// Workspace header, alert bell, RBAC shield, and sign-out icons
 import {
   Menu,
   Bell,
@@ -13,9 +15,12 @@ import {
   LogOut,
   ExternalLink
 } from 'lucide-react';
+// Authenticated session contract driving RBAC permission readout
 import { UserSession } from '../types/index.ts';
+// Default user avatar thumbnail bundled by Vite
 import userAvatar from '../assets/images/avatar_supervisor_1793045552534.jpg';
 
+// Header navigation, notification trigger, and session action callbacks
 interface HeaderProps {
   activeTab: string;
   onOpenNotifications?: () => void;
@@ -134,9 +139,9 @@ export const Header: React.FC<HeaderProps> = ({
                             <Shield className="w-3 h-3 text-blue-600" /> Authenticated Session
                           </span>
                           <span className={`text-[9px] px-1.5 py-0.2 rounded font-semibold font-mono ${
-                            currentUser.role === 'operator' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
+                            currentUser.role === 'admin' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
                           }`}>
-                            {currentUser.role.toUpperCase()}
+                            {currentUser.role === 'admin' ? 'ADMIN' : 'PRODUCTION MANAGER'}
                           </span>
                         </div>
                         <div className="font-bold text-slate-900 text-xs mt-1 truncate">
@@ -166,6 +171,12 @@ export const Header: React.FC<HeaderProps> = ({
                             <span>Validation Edits &amp; Imports</span>
                             <span className={`font-semibold ${currentUser.permissions.canEditRecords ? 'text-emerald-700' : 'text-amber-700'}`}>
                               {currentUser.permissions.canEditRecords ? 'Allowed' : 'Restricted'}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-slate-600">
+                            <span>User &amp; Role Governance</span>
+                            <span className={`font-semibold ${currentUser.permissions.canManageUsers || currentUser.permissions.isAdmin ? 'text-emerald-700' : 'text-amber-700'}`}>
+                              {currentUser.permissions.canManageUsers || currentUser.permissions.isAdmin ? 'Allowed' : 'Admin Only'}
                             </span>
                           </div>
                           <div className="flex items-center justify-between text-slate-600">

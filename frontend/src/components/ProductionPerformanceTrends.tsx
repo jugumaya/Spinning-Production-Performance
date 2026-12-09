@@ -2,10 +2,14 @@
  * Unified Chart.js visualization panel plotting daily/weekly/monthly production output vs.
  * target trends alongside machine benchmarking and client-side XLSX/PDF/CSV exports.
  */
+// React hooks for memoized datasets, DOM section refs, and dropdown/filter state
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+// Client-side PDF document and table generators
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+// Client-side Excel workbook builder
 import * as XLSX from 'xlsx';
+// Chart.js controllers, scales, elements, and TypeScript types
 import {
   BarController,
   BarElement,
@@ -23,7 +27,9 @@ import {
   type ChartOptions,
   type Plugin
 } from 'chart.js';
+// React Chart.js wrapper components
 import { Bar, Chart } from 'react-chartjs-2';
+// Lucide icons for chart toolbars, export menu, and metric checkboxes
 import {
   BarChart3,
   Calendar,
@@ -39,13 +45,18 @@ import {
   SlidersHorizontal,
   TrendingUp
 } from 'lucide-react';
+// Shared exception and production log TypeScript models
 import type {
   PerformanceException,
   ProductionRecord
 } from '../types/index.ts';
+// Canonical stage list, default machine roster, and shift label formatter
 import { DEFAULT_STAGE_MACHINES, SPINNING_STAGES, formatShiftLabel } from '../utils/spinningConstants.ts';
+// Shared date range filter control and preset defaults
 import { DateRangeFilter, DATE_RANGE_DEFAULT, type DateRangeValue } from './DateRangeFilter.tsx';
+// Reusable multi-select spinning stage dropdown
 import { MultiSelectStageFilter } from './MultiSelectStageFilter.tsx';
+// KPI formulas and validated-record/machine eligibility predicates
 import {
   calculateNetWastageKg,
   calculateTargetAchievementPct,
@@ -53,14 +64,15 @@ import {
   isEligibleProductionRecord,
   isInvalidMachineId
 } from '../utils/engine.ts';
+// ISO date/shift canonicalization helpers for consistent grouping
 import {
   normalizeDateISO,
   normalizeShiftName,
   type CanonicalShiftName
 } from '../utils/machineComparison.ts';
-import { addDaysISO } from '../utils/dateRange.ts'; // Shared pure UTC date arithmetic helper
 import { downloadTextFile, escapeCsvCell, sanitizeSpreadsheetValue } from '../utils/download.ts'; // Shared Blob download & CSV/XLSX cell sanitizer
 
+// Register all Chart.js line and bar primitives needed by both charts
 ChartJS.register(
   LineController,
   BarController,
@@ -75,25 +87,28 @@ ChartJS.register(
   Filler
 );
 
+// Props accepted by the unified ProductionPerformanceTrends dual-chart panel
 export interface ProductionPerformanceTrendsProps {
-  records?: ProductionRecord[];
-  exceptions?: PerformanceException[];
-  dateRange: DateRangeValue;
-  fromDate: string;
-  toDate: string;
-  granularity: Granularity;
-  selectedStages?: Set<string>;
-  onSelectedStagesChange?: (next: Set<string>) => void;
-  onDateRangeChange: (range: DateRangeValue) => void;
-  onGranularityChange: (granularity: Granularity) => void;
-  onRefreshData?: () => void;
-  isRefreshing?: boolean;
+  records?: ProductionRecord[]; // Active dataset production records
+  exceptions?: PerformanceException[]; // Optional exceptions context
+  dateRange: DateRangeValue; // Shared date range filter object
+  fromDate: string; // Resolved inclusive YYYY-MM-DD start bound
+  toDate: string; // Resolved inclusive YYYY-MM-DD end bound
+  granularity: Granularity; // Active time-bucketing interval
+  selectedStages?: Set<string>; // Controlled multi-select stage set
+  onSelectedStagesChange?: (next: Set<string>) => void; // Controlled stage setter
+  onDateRangeChange: (range: DateRangeValue) => void; // Updates shared date filter
+  onGranularityChange: (granularity: Granularity) => void; // Updates time bucket resolution
+  onRefreshData?: () => void; // Optional manual reload callback
+  isRefreshing?: boolean; // Spinner indicator while reloading
 }
 
-export type DatePreset = '7d' | '14d' | '30d' | 'custom';
+// Time-series bucket granularity
 export type Granularity = 'daily' | 'weekly' | 'monthly' | 'yearly';
+// Shift filter options ('ALL' or canonical Shift A / B / C)
 type ShiftFilter = 'ALL' | CanonicalShiftName;
 
+// Visibility flags toggling individual metric lines on the trend chart
 interface SeriesVisibility {
   actual: boolean;
   target: boolean;
@@ -101,6 +116,7 @@ interface SeriesVisibility {
   wastageRate: boolean;
 }
 
+// Default visibility with all four trend series enabled
 const DEFAULT_VISIBILITY: SeriesVisibility = {
   actual: true,
   target: true,
@@ -108,41 +124,8 @@ const DEFAULT_VISIBILITY: SeriesVisibility = {
   wastageRate: true
 };
 
+// Short month names used for compact axis tick and ISO week labels
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** Computes trailing 7/14/30-day date bounds anchored to the latest active log date. */
-export const getPresetDateRange = (preset: Exclude<DatePreset, 'custom'>, anchorIso: string): { from: string; to: string } => {
-  if (preset === '7d') {
-    return { from: addDaysISO(anchorIso, -6), to: anchorIso };
-  }
-  if (preset === '14d') {
-    return { from: addDaysISO(anchorIso, -13), to: anchorIso };
-  }
-  return { from: addDaysISO(anchorIso, -29), to: anchorIso };
-};
-
-/** Finds the most recent valid production log date to anchor relative trend windows. */
-export const getTrendAnchorDateIso = (
-  records: ProductionRecord[] = [],
-  datesData: any[] = []
-): string => {
-  const dates = new Set<string>();
-  records.forEach(record => {
-    if (!isEligibleProductionRecord(record) || isInvalidMachineId(record.machine_id)) return;
-    const iso = normalizeDateISO(record.log_date);
-    if (iso) dates.add(iso);
-  });
-  if (dates.size === 0 && Array.isArray(datesData)) {
-    datesData.forEach(item => {
-      const iso = normalizeDateISO(item?.date || item?.log_date);
-      if (iso) dates.add(iso);
-    });
-  }
-  const availableDates = Array.from(dates).sort();
-  if (availableDates.length > 0) return availableDates[availableDates.length - 1];
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
 
 /** Formats YYYY-MM-DD as a compact `Mon DD` chart axis tick label. */
 const formatDateShort = (iso: string): string => {
@@ -250,10 +233,12 @@ export const ProductionPerformanceTrends: React.FC<ProductionPerformanceTrendsPr
   onRefreshData,
   isRefreshing = false
 }) => {
+  // Restrict dataset to validated/clean logs associated with valid machine IDs
   const eligibleRecords = useMemo(() => {
     return records.filter(r => isEligibleProductionRecord(r) && !isInvalidMachineId(r.machine_id));
   }, [records]);
 
+  // Canonical spinning stages extended with any additional stages present in uploaded logs
   const allStageNames = useMemo(() => {
     const ordered: string[] = [...SPINNING_STAGES];
     eligibleRecords.forEach(r => {
@@ -263,8 +248,10 @@ export const ProductionPerformanceTrends: React.FC<ProductionPerformanceTrendsPr
     return ordered;
   }, [eligibleRecords]);
 
+  // Internal fallback stage selection when component is used uncontrolled
   const [localSelectedStages, setLocalSelectedStages] = useState<Set<string>>(() => new Set(SPINNING_STAGES));
   const effectiveSelectedStages = controlledSelectedStages ?? localSelectedStages;
+  // Delegates stage selection changes to parent callback if controlled, else updates local state
   const handleStageFilterChange = (next: Set<string>) => {
     if (onSelectedStagesChange) {
       onSelectedStagesChange(next);
@@ -273,6 +260,7 @@ export const ProductionPerformanceTrends: React.FC<ProductionPerformanceTrendsPr
     }
   };
 
+  // Shift filter and trend metric line-visibility checkboxes
   const [shiftFilter, setShiftFilter] = useState<ShiftFilter>('ALL');
   const [visibility, setVisibility] = useState<SeriesVisibility>(DEFAULT_VISIBILITY);
 
@@ -281,6 +269,7 @@ export const ProductionPerformanceTrends: React.FC<ProductionPerformanceTrendsPr
   const [hiddenMachines, setHiddenMachines] = useState<Record<string, boolean>>({});
   const [showMachineFilterChips, setShowMachineFilterChips] = useState(false);
 
+  // Export popover state and DOM section refs for smooth jump-scrolling
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
   const trendSectionRef = useRef<HTMLDivElement>(null);
@@ -775,11 +764,13 @@ export const ProductionPerformanceTrends: React.FC<ProductionPerformanceTrendsPr
     };
   }, [machineComparisonRows]);
 
+  // Dynamic pixel height so horizontal bars remain spaced cleanly for any number of machines
   const machineChartHeight = useMemo(
     () => Math.max(210, machineComparisonRows.length * 34 + 56),
     [machineComparisonRows.length]
   );
 
+  // Concise label summarizing how many spinning stages are selected
   const stageSummaryText = useMemo(() => {
     const ordered = allStageNames.filter(s => effectiveSelectedStages.has(s));
     if (ordered.length === 0) return 'No Stage Selected';
@@ -788,6 +779,7 @@ export const ProductionPerformanceTrends: React.FC<ProductionPerformanceTrendsPr
     return `${ordered.length} Stages`;
   }, [allStageNames, effectiveSelectedStages]);
 
+  // Combined badge label showing active stage scope, date bounds, and granularity above the chart
   const activeScopeBadgeText = useMemo(() => {
     const rangeLabel =
       fromDate && toDate

@@ -1,0 +1,12 @@
+flowchart TD
+    LOGIN["User Enters Email & Password\n(LoginPage.tsx)"] --> SUPA["Supabase Auth signInWithPassword"]
+    SUPA --> TOKEN["Receive Access JWT + Refresh Token"]
+    TOKEN --> REQ["API Call with Authorization: Bearer JWT"]
+    REQ --> VERIFY["security.py: verify_supabase_jwt()\nJWKS ES256/RS256 (300s cache) or HS256"]
+    VERIFY -->|Invalid / Expired / alg:none| E401["HTTP 401 Unauthorized"]
+    VERIFY -->|Valid sub & authenticated role| LOOKUP["dependencies.py: Query PostgreSQL users\nWHERE supabase_user_id == sub OR pre-authorized email"]
+    LOOKUP -->|Not Found / Zero Auto-Provisioning| E403A["HTTP 403 Forbidden"]
+    LOOKUP -->|is_active == False or invalid role| E403B["HTTP 403 Forbidden"]
+    LOOKUP -->|Valid Active User| ROLE{"Check users.role"}
+    ROLE -->|admin| ADM_OK["Full Access + /api/users + PUT /api/rules + Approvals"]
+    ROLE -->|production_manager| PM_OK["Operational Access + Threshold Requests\n(403 on /api/users & Direct Rule Save)"]

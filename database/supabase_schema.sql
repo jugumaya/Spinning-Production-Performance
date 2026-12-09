@@ -1,10 +1,10 @@
 -- ============================================================================
 -- EuroBangla IT - Spinning Production Performance Monitoring & Exception Detection
 -- Authoritative Supabase PostgreSQL 15+ Reference DDL Schema
--- Version: 2.5.0 (Aligned 1:1 with backend/app/models/ &
---          alembic/versions/0003_drop_maintenance_table.py)
+-- Version: 3.1.0 (Aligned 1:1 with backend/app/models/ &
+--          single consolidated Alembic migration alembic/versions/0001_initial_migration.py)
 --
--- Note: In runtime deployments, schema creation & upgrades are managed via:
+-- Note: In runtime deployments, schema creation is managed strictly via:
 --   alembic upgrade head
 -- This SQL reference file matches the exact 9 tables and 13 indexes managed
 -- by Alembic, plus an optional database-level audit immutability trigger.
@@ -14,6 +14,7 @@
 -- 1. USERS & RBAC PROFILES (LINKED TO SUPABASE AUTH UUID)
 -- ============================================================================
 
+-- Core identity profile table synced via Supabase Auth UUIDs (`supabase_user_id`).
 CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(50) PRIMARY KEY,
     supabase_user_id VARCHAR(64) UNIQUE,
@@ -28,13 +29,15 @@ CREATE TABLE IF NOT EXISTS users (
     is_active BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     last_login_at TIMESTAMPTZ,
-    CONSTRAINT chk_users_role_allowed CHECK (role IN ('admin', 'operator', 'production_manager'))
+    -- Enforce strict two-role RBAC taxonomy across API and database layers.
+    CONSTRAINT chk_users_role_allowed CHECK (role IN ('admin', 'production_manager'))
 );
 
 -- ============================================================================
 -- 2. CONFIGURABLE THRESHOLD RULES & NOTIFICATION SETTINGS
 -- ============================================================================
 
+-- Singleton (`id='default'`) rule table storing global thresholds, JSON scoped overrides, and alert toggles.
 CREATE TABLE IF NOT EXISTS threshold_rules (
     id VARCHAR(50) PRIMARY KEY DEFAULT 'default',
     min_target_achievement_critical DOUBLE PRECISION DEFAULT 75.0,
@@ -55,6 +58,7 @@ CREATE TABLE IF NOT EXISTS threshold_rules (
 -- 3. ERP IMPORT BATCH PROVENANCE & ACTIVE DATASET SCOPE
 -- ============================================================================
 
+-- Upload batch registry tracking lifecycle status, validation tallies, and `is_active_scope`.
 CREATE TABLE IF NOT EXISTS import_batches (
     id VARCHAR(100) PRIMARY KEY,
     filename VARCHAR(255) NOT NULL,
@@ -84,6 +88,7 @@ CREATE TABLE IF NOT EXISTS import_batches (
 -- 4. PRODUCTION RECORDS (VALIDATED + QUARANTINED + SOFT-DELETED)
 -- ============================================================================
 
+-- Primary spinning log table supporting soft deletes (`is_deleted`) and preserved raw JSON payloads.
 CREATE TABLE IF NOT EXISTS production_records (
     id VARCHAR(100) PRIMARY KEY,
     import_batch_id VARCHAR(100) DEFAULT 'BATCH-INITIAL-01',
@@ -119,6 +124,7 @@ CREATE TABLE IF NOT EXISTS production_records (
 -- 5. VALIDATION QUARANTINE LOG (CELL-LEVEL REMEDIATION TRACKING)
 -- ============================================================================
 
+-- Individual Tier 1/2 field error log tracking original vs corrected values and resolution sign-off.
 CREATE TABLE IF NOT EXISTS validation_quarantine_log (
     id VARCHAR(100) PRIMARY KEY,
     record_id VARCHAR(100),
@@ -147,6 +153,7 @@ CREATE TABLE IF NOT EXISTS validation_quarantine_log (
 -- 6. PERFORMANCE EXCEPTIONS (5 CATEGORIES & 4-STAGE TRIAGE LIFECYCLE)
 -- ============================================================================
 
+-- Operational alert queue capturing threshold breaches and triage/resolution notes.
 CREATE TABLE IF NOT EXISTS performance_exceptions (
     id VARCHAR(100) PRIMARY KEY,
     record_id VARCHAR(100),
@@ -177,6 +184,7 @@ CREATE TABLE IF NOT EXISTS performance_exceptions (
 -- 7. THRESHOLD APPROVAL REQUESTS (PRODUCTION MANAGER -> ADMIN GOVERNANCE)
 -- ============================================================================
 
+-- Governance queue storing manager calibration proposals until Admin approval or rejection.
 CREATE TABLE IF NOT EXISTS threshold_approval_requests (
     id VARCHAR(100) PRIMARY KEY,
     submitted_by VARCHAR(100) NOT NULL,
@@ -198,6 +206,7 @@ CREATE TABLE IF NOT EXISTS threshold_approval_requests (
 -- 8. IN-APP NOTIFICATIONS & ACKNOWLEDGMENTS
 -- ============================================================================
 
+-- Notification inbox for critical exceptions and pending threshold governance alerts.
 CREATE TABLE IF NOT EXISTS app_notifications (
     id VARCHAR(100) PRIMARY KEY,
     category VARCHAR(50) NOT NULL,
@@ -219,6 +228,7 @@ CREATE TABLE IF NOT EXISTS app_notifications (
 -- 9. SYSTEM AUDIT LOGS (APPEND-ONLY LEDGER)
 -- ============================================================================
 
+-- Append-only accountability ledger recording auth, imports, edits, rules, exports, and user management actions.
 CREATE TABLE IF NOT EXISTS system_audit_logs (
     id VARCHAR(100) PRIMARY KEY,
     timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -234,7 +244,6 @@ CREATE TABLE IF NOT EXISTS system_audit_logs (
     new_value TEXT,
     action_result VARCHAR(100),
     related_batch_id VARCHAR(100),
-    ip_address VARCHAR(50) DEFAULT '127.0.0.1',
     metadata_json TEXT DEFAULT '{}'
 );
 
@@ -242,6 +251,7 @@ CREATE TABLE IF NOT EXISTS system_audit_logs (
 -- 10. ANALYTICAL INDEXES (13 ACTIVE — MATCHING ALEMBIC HEAD)
 -- ============================================================================
 
+-- Enforce 1:1 Supabase Auth UUID mapping while accelerating dashboard, triage, and audit queries.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_supabase_user_id ON users (supabase_user_id);
 CREATE INDEX IF NOT EXISTS idx_prod_rec_batch ON production_records (import_batch_id);
 CREATE INDEX IF NOT EXISTS idx_prod_rec_stage_shift_date ON production_records (stage_name, shift_name, log_date);

@@ -1,0 +1,38 @@
+flowchart LR
+    ADM(["Admin\n(role: admin)"])
+    PM(["Production Manager\n(role: production_manager)"])
+    SUB["Supabase Auth"]
+
+    subgraph System["EuroBangla IT Spinning Monitoring System"]
+        UC1(("Sign In & Session Sync"))
+        UC2(("Stage & Import ERP Files\n(.csv/.xls/.xlsx <=20MB)"))
+        UC3(("Remediate Quarantine\n(Edit / Soft Delete / Release)"))
+        UC4(("Monitor Dashboard, Stages,\nMachines & Downtime"))
+        UC5(("Triage Performance Exceptions\n(4-Stage Status & Notes)"))
+        UC6(("Preview & Export Reports\n(10 Types: PDF/XLSX/CSV)"))
+        UC7(("Inspect Immutable Audit Trail\n(Zero IP Fields)"))
+        UC8(("Submit Threshold Change Request"))
+        UC9(("Direct Threshold Config &\nApprove/Reject Requests"))
+        UC10(("Manage Authorized Users\n(2 Roles Only)"))
+    end
+
+    ADM --- UC1
+    ADM --- UC2
+    ADM --- UC3
+    ADM --- UC4
+    ADM --- UC5
+    ADM --- UC6
+    ADM --- UC7
+    ADM --- UC9
+    ADM --- UC10
+
+    PM --- UC1
+    PM --- UC2
+    PM --- UC3
+    PM --- UC4
+    PM --- UC5
+    PM --- UC6
+    PM --- UC7
+    PM --- UC8
+
+    UC1 -.-> SUB

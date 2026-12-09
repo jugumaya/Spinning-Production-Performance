@@ -142,11 +142,8 @@ pip check
    | `SUPABASE_URL` | Backend | `https://<project-ref>.supabase.co` (used for JWKS `ES256`/`RS256` & JWT issuer verification) |
    | `SUPABASE_JWT_SECRET` | Backend | Optional legacy HS256 JWT secret (leave blank if using JWKS) |
    | `SUPABASE_JWT_AUDIENCE` | Backend | Default `authenticated` |
-   | `CORS_ORIGINS` | Backend | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173` |
-   | `CORS_ORIGIN_REGEX` | Backend | Optional origin regex (`""` locally) |
-   | `ENABLE_DEMO_SEED` | Backend | Keep `"false"` in production so operational tables stay empty until upload |
-   | `ENABLE_DEMO_RESET` | Backend | Keep `"false"` in production |
-   | `ENABLE_QA_IMPORT_TESTS` | Backend | Keep `"false"` in production; `"true"` enables isolated `BATCH-TEST-*` sandbox testing |
+   | `CORS_ORIGINS` | Backend | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173` (set your public Vercel URL in production) |
+   | `CORS_ORIGIN_REGEX` | Backend | Optional origin regex (`""` locally; `^https://.*\.vercel\.app$` on Render) |
    | `VITE_API_BASE_URL` | Frontend | `http://127.0.0.1:8000` |
    | `VITE_SUPABASE_URL` | Frontend | Same Supabase Project URL (`https://<project-ref>.supabase.co`) |
    | `VITE_SUPABASE_ANON_KEY` | Frontend | Supabase **public anon key** (never use `service_role`) |
@@ -158,13 +155,16 @@ pip check
 
 ---
 
-## 6. Supabase PostgreSQL Connection Verification
+## 6. Fresh Supabase PostgreSQL Setup & Connection Verification
+
+> **DATA SAFETY RULE:** Never overwrite or drop your old populated Supabase project. Create a **new, empty Supabase project** in the Supabase Dashboard, copy its **Session Pooler** (or Direct IPv6) PostgreSQL connection URI into `DATABASE_URL` in `.env` (and `backend/.env` if used), and update `SUPABASE_URL` / `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` to match the new project.
 
 1. **Inspect resolved PostgreSQL target metadata (without printing passwords)** **[SAFE / READ-ONLY]**:
    ```powershell
    .\.venv\Scripts\Activate.ps1
    python -c "from urllib.parse import urlparse; from backend.app.core.config import settings; url = settings.require_database_url(); p = urlparse(url); print({'scheme': p.scheme, 'host': p.hostname, 'port': p.port, 'database': p.path.lstrip('/'), 'source': settings.DB_CONFIG_SOURCE, 'supabase_pooler': settings.IS_SUPABASE_POOLER})"
    ```
+   Confirm `host` matches your **new** Supabase project before running any migration.
 
 2. **Test live PostgreSQL `SELECT 1` connectivity** **[SAFE / READ-ONLY]**:
    ```powershell
@@ -172,40 +172,100 @@ pip check
    ```
    Expect `PostgreSQL connection OK: True`.
 
+3. **Inspect existing tables, `alembic_version`, `ip_address`, and `chk_users_role_allowed`** **[SAFE / READ-ONLY]**:
+   ```powershell
+   python -c "
+   from sqlalchemy import inspect, text
+   from backend.app.database.supabase_client import get_active_engine
+   eng = get_active_engine()
+   insp = inspect(eng)
+   tables = sorted(insp.get_table_names(schema='public'))
+   print('existing_tables:', tables)
+   if 'alembic_version' in tables:
+       with eng.connect() as conn:
+           print('alembic_version:', conn.execute(text('SELECT version_num FROM alembic_version')).scalars().all())
+   if 'system_audit_logs' in tables:
+       print('ip_address_present:', any(c['name'] == 'ip_address' for c in insp.get_columns('system_audit_logs')))
+   if 'users' in tables:
+       print('users_checks:', [(c['name'], c['sqltext']) for c in insp.get_check_constraints('users')])
+   "
+   ```
+   - On a **brand-new empty database**, expect `existing_tables: []` before running `alembic upgrade head`.
+   - On an **existing Supabase database**, **do not blindly reset or run DDL**. Verify whether `ip_address_present` is already `False` and `chk_users_role_allowed` already restricts `role IN ('admin', 'production_manager')`.
+
 ---
 
-## 7. Alembic Database Migrations
+## 7. Single Consolidated Alembic Migration (`0001_initial_migration`)
 
-> **DATABASE SAFETY WARNING:** Always verify `host` and `database` before running `alembic upgrade head`. Never run destructive commands (`alembic downgrade base`, `DROP SCHEMA`, `DROP TABLE`) on a shared or production Supabase database.
+> **DATABASE SAFETY WARNING:** Never run `alembic downgrade base`, `DROP SCHEMA`, or `DROP TABLE` on a production database. Keep `backend/requirements.txt` strictly separate from `alembic/versions/`.
 
-1. **Inspect current migrations (`0001_initial_migration` -> `0002_reconcile_roles` -> `0003_drop_maintenance_table`)** **[SAFE / READ-ONLY]**:
+1. **Verify single Alembic head** **[SAFE / READ-ONLY]**:
    ```powershell
    Get-ChildItem .\alembic\versions\*.py -Name
-   alembic current
+   Test-Path .\backend\requirements.txt
+   alembic heads
    alembic history --verbose
    ```
-   Expected chain: `0001_initial_migration` (`down_revision = None`) -> `0002_reconcile_roles` -> `0003_drop_maintenance_table (head)`.
+   Expected output:
+   - `Get-ChildItem .\alembic\versions\*.py -Name` -> `0001_initial_migration.py` (exact single migration file)
+   - `Test-Path .\backend\requirements.txt` -> `True`
+   - `alembic heads` -> `0001_initial_migration (head)`
 
-2. **Preview generated SQL offline (optional)** **[SAFE / READ-ONLY]**:
-   ```powershell
-   alembic upgrade head --sql
-   ```
+2. **Reconcile an existing Supabase database safely (only when tables already exist)** **[SAFE RECONCILIATION]**:
+   - **Case A — Database already has the final schema (`ip_address_present == False` and `chk_users_role_allowed` allows only `admin` & `production_manager`):**
+     - If `alembic_version` is already `['0001_initial_migration']`, **no schema or Alembic action is needed**.
+     - If `alembic_version` is empty or references a different/retired revision ID, reconcile tracking without executing DDL:
+       ```powershell
+       alembic stamp 0001_initial_migration
+       alembic current
+       ```
+   - **Case B — Existing database still contains `ip_address` or `'operator'` in `chk_users_role_allowed`:**
+     - Run the safe non-destructive schema reconciliation (preserves all tables and production data; never drops tables):
+       ```powershell
+       python -c "from backend.app.services.bootstrap_service import ensure_schema_compatibility; ensure_schema_compatibility()"
+       ```
+       Then drop `ip_address` on `system_audit_logs` only if still present (`ALTER TABLE system_audit_logs DROP COLUMN IF EXISTS ip_address;`) and reconcile Alembic tracking without resetting:
+       ```powershell
+       alembic stamp 0001_initial_migration
+       alembic current
+       ```
 
-3. **Fresh database: apply baseline, reconciliation, and cleanup migrations to Supabase PostgreSQL** **[MODIFIES DATABASE]**:
+3. **Apply initial migration on a fresh empty Supabase PostgreSQL database** **[MODIFIES EMPTY DATABASE]**:
    ```powershell
+   alembic upgrade head --sql   # optional read-only preview
    alembic upgrade head
    alembic current
    ```
-   Expect `0003_drop_maintenance_table (head)`.
+   Expect `0001_initial_migration (head)`.
 
-4. **Existing already-initialized database transitioning from legacy revisions (e.g., `0004_notification_settings`)** **[RECONCILES `alembic_version` & UPGRADES SAFELY]**:
-   First verify the baseline tables exist in PostgreSQL (`information_schema.tables`), then stamp **only** the consolidated baseline (do **not** blindly stamp `head`) and run `alembic upgrade head` so `0002_reconcile_roles` verifies/applies `0005_production_manager_role` roles, constraints, defaults, and indexes, and `0003_drop_maintenance_table` drops only the unused `maintenance_incidents` table without altering production data:
+4. **Verify tables, 13 indexes, two-role constraint, SQLAlchemy parity, and zero IP columns** **[SAFE / READ-ONLY]**:
    ```powershell
-   alembic stamp 0001_initial_migration
-   alembic upgrade head
-   alembic current
+   python -c "
+   from sqlalchemy import inspect
+   from backend.app.database.supabase_client import get_active_engine
+   from backend.app.models import Base
+
+   engine = get_active_engine()
+   insp = inspect(engine)
+   db_tables = sorted(insp.get_table_names())
+   model_tables = sorted(Base.metadata.tables.keys())
+   print('db_tables:', db_tables)
+   print('models_match_db:', set(model_tables).issubset(set(db_tables)))
+   print('maintenance_incidents_absent:', not insp.has_table('maintenance_incidents'))
+   audit_cols = [c['name'] for c in insp.get_columns('system_audit_logs')]
+   print('ip_address_absent:', 'ip_address' not in audit_cols)
+   idx_count = sum(len(insp.get_indexes(t)) for t in model_tables)
+   print('total_model_indexes_in_db:', idx_count)
+   print('users_check_constraints:', [(c['name'], c['sqltext']) for c in insp.get_check_constraints('users')])
+   "
    ```
-   Expect `0003_drop_maintenance_table (head)` with all production records, user accounts, and configurations preserved.
+   Expected result:
+   - `db_tables`: 9 application tables + `alembic_version` (10 total)
+   - `models_match_db: True`
+   - `maintenance_incidents_absent: True`
+   - `ip_address_absent: True`
+   - `total_model_indexes_in_db: 13`
+   - `users_check_constraints`: `'chk_users_role_allowed'` enforcing `role IN ('admin', 'production_manager')`
 
 ---
 
@@ -217,8 +277,8 @@ pip check
    python -c "from backend.app.main import app; print('FastAPI app loaded:', app.title, '| Version:', app.version)"
    ```
 
-2. **Run backend pytest suite (`backend/tests/test_api.py`)** **[MODIFIES TEST SCHEMA IN POSTGRESQL]**:
-   > Uses `TEST_DATABASE_URL` (or falls back to `DATABASE_URL`) with isolated temporary schema `test_eb_<uuid>` that cleans up automatically.
+2. **Run backend integration test suite (`test_api.py`)** **[MODIFIES TEST SCHEMA IN POSTGRESQL]**:
+   > `test_api.py` uses `TEST_DATABASE_URL` (or falls back to `DATABASE_URL`) with isolated temporary schema `test_eb_<uuid>` that cleans up automatically.
    ```powershell
    pytest backend\tests\test_api.py -v
    ```
@@ -227,7 +287,7 @@ pip check
    ```powershell
    uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
    ```
-   *(Equivalent root/module entrypoints `backend.py` and `backend/backend.py` also expose `app`.)*
+   *(Equivalent root entrypoint `backend.py` also exposes `app`.)*
 
 4. **Check live backend health & Swagger UI** **[SAFE / READ-ONLY]**:
    ```powershell
@@ -271,10 +331,10 @@ Open `http://localhost:3000`. React communicates directly with FastAPI via `VITE
    # Invalid JWT check (expect 401)
    try { Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/summary" -Headers @{ Authorization = "Bearer invalid.token" } } catch { Write-Host $_.Exception.Response.StatusCode.value__ }
 
-   # Operator RBAC check against production_manager/admin endpoint (expect 403)
-   $Token = Read-Host -Prompt "Paste temporary Operator access_token" -AsSecureString
+   # Unrecognized / unauthorized Supabase Auth user check (expect 403) & Admin-only check for Production Manager (expect 403)
+   $Token = Read-Host -Prompt "Paste Production Manager access_token" -AsSecureString
    $PlainToken = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto([System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($Token))
-   try { Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/audit-events" -Headers @{ Authorization = "Bearer $PlainToken" } } catch { Write-Host "Operator Status:" $_.Exception.Response.StatusCode.value__ }
+   try { Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/users" -Headers @{ Authorization = "Bearer $PlainToken" } } catch { Write-Host "Production Manager /api/users Status:" $_.Exception.Response.StatusCode.value__ }
    Remove-Variable PlainToken, Token -ErrorAction SilentlyContinue
    ```
 
@@ -285,10 +345,9 @@ Open `http://localhost:3000`. React communicates directly with FastAPI via `VITE
 1. **Sample Files**:
    - `public/EuroBangla_Clean_Production_Benchmark.csv` — clean 6-stage spinning dataset.
    - `public/EuroBangla_Validation_Test_Sample.csv` — sample file containing intentional Tier 2 errors.
-2. **QA Sandbox (`BATCH-TEST-*`)**: Enable `ENABLE_QA_IMPORT_TESTS="true"` and `VITE_ENABLE_QA_IMPORT_TESTS="true"` locally to test `POST /api/import/test-action` without touching production active scope.
-3. **Full Import -> Quarantine -> Release Flow**:
+2. **Full Import -> Quarantine -> Release Flow**:
    - Upload CSV/XLS/XLSX in **Data Import** (`/api/upload-file/stage` -> `/api/upload`).
-   - Open **Validation Lab**, apply **Fix**, **Edit**, or soft **Delete** with mandatory justification, run **Revalidate**, and click **Release to KPI Engine** (`/api/validation/release-kpi`).
+   - Open **Validation Lab**, apply **Edit** or soft **Delete** with mandatory justification, run **Revalidate**, and click **Release to KPI Engine** (`/api/validation/release-kpi`).
    - Verify KPIs, multi-stage filtering, all 16 plant machines, production downtime metrics, and **Reports & Export** previews/downloads (`PDF`, `.xlsx`, `CSV`).
 
 ---
@@ -296,8 +355,8 @@ Open `http://localhost:3000`. React communicates directly with FastAPI via `VITE
 ## 12. Security Audit Commands **[SAFE / READ-ONLY]**
 
 ```powershell
-# Confirm zero SQLite drivers/fallbacks in runtime code (only explicit rejection guard in config.py)
-Get-ChildItem -Path .\backend, .\alembic -Recurse -Include *.py | Select-String -Pattern "sqlite|aiosqlite"
+# Confirm PostgreSQL connection configuration across backend and Alembic
+Select-String -Path .\backend\app\core\config.py, .\backend\app\database\supabase_client.py -Pattern "postgresql\+psycopg|sslmode"
 
 # Confirm zero Express gateway artifacts
 Test-Path .\server.ts

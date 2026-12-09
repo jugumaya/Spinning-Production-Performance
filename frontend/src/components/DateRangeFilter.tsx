@@ -13,10 +13,13 @@
  * Prevents To < From.
  */
 
+// React store synchronization and memoized callback hooks
 import React, { useCallback, useEffect, useSyncExternalStore } from 'react';
+// Calendar and reset action icons for the date filter bar
 import { CalendarDays, RotateCcw } from 'lucide-react';
 import { addDaysISO } from '../utils/dateRange.ts'; // Shared pure calendar day arithmetic helper
 
+// Quick-select preset identifiers plus custom manual date mode
 export type DateRangePreset =
   | 'all'
   | 'daily'
@@ -27,6 +30,7 @@ export type DateRangePreset =
   | 'last30'
   | 'custom';
 
+// Active date-range filter state shared across analytical views
 export interface DateRangeValue {
   preset: DateRangePreset;
   fromDate: string; // YYYY-MM-DD  (empty string = no bound)
@@ -96,7 +100,7 @@ function startOfMonth(iso: string): string {
 }
 
 /** Resolves explicit `fromDate` and `toDate` bounds for a quick date preset. */
-export function computePreset(preset: DateRangePreset): { fromDate: string; toDate: string } {
+function computePreset(preset: DateRangePreset): { fromDate: string; toDate: string } {
   const today = todayISO();
   switch (preset) {
     case 'all':
@@ -148,6 +152,7 @@ export const DateRangeFilter: React.FC<Props> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value.preset]);
 
+  // Update preset and apply freshly computed ISO start/end dates
   const handlePreset = useCallback(
     (preset: DateRangePreset) => {
       const { fromDate, toDate } = computePreset(preset);
@@ -156,6 +161,7 @@ export const DateRangeFilter: React.FC<Props> = ({
     [onChange]
   );
 
+  // Switch to custom mode on manual start date edit and clamp end date forward if needed
   const handleFromDate = useCallback(
     (from: string) => {
       let to = value.toDate;
@@ -165,6 +171,7 @@ export const DateRangeFilter: React.FC<Props> = ({
     [onChange, value.toDate]
   );
 
+  // Switch to custom mode on manual end date edit and clamp start date backward if needed
   const handleToDate = useCallback(
     (to: string) => {
       let from = value.fromDate;
@@ -174,6 +181,7 @@ export const DateRangeFilter: React.FC<Props> = ({
     [onChange, value.fromDate]
   );
 
+  // Clear active date bounds back to unrestricted 'all' dates
   const handleReset = useCallback(() => {
     onChange(DATE_RANGE_DEFAULT);
   }, [onChange]);
@@ -280,14 +288,4 @@ export function isTimestampInDateRange(
   if (Number.isNaN(parsed.getTime())) return false;
   const dateOnly = parsed.toISOString().slice(0, 10);
   return isInDateRange(dateOnly, range);
-}
-
-/**
- * Build URL query params for backend (start_date / end_date).
- */
-export function buildDateParams(range: DateRangeValue): Record<string, string> {
-  const params: Record<string, string> = {};
-  if (range.fromDate) params['start_date'] = range.fromDate;
-  if (range.toDate) params['end_date'] = range.toDate;
-  return params;
 }

@@ -2,7 +2,9 @@
  * In-App Notification Hub & Threshold Approval modal handling alert filtering, read/acknowledge
  * toggles, admin approval reviews, and persisted PostgreSQL alert preferences.
  */
+// React hooks for modal tab/filter state, memoized counters, and settings sync
 import React, { useState, useMemo, useEffect } from 'react';
+// Lucide icons for alert severities, approval workflows, and search controls
 import {
   X,
   Bell,
@@ -22,6 +24,7 @@ import {
   ChevronRight,
   Info,
 } from 'lucide-react';
+// Notification, threshold governance, activity log, and session types
 import {
   AppNotification,
   NotificationCategory,
@@ -33,33 +36,34 @@ import {
   UserSession
 } from '../types/index.ts';
 
+// Props passed from App.tsx controlling NotificationModal data and mutations
 interface NotificationModalProps {
-  notifications: AppNotification[];
-  settings: NotificationSettings;
-  isOpen: boolean;
-  onClose: () => void;
-  onSelectExceptionById?: (exceptionId: string) => void;
-  onSelectThresholdModule?: () => void;
-  onUpdateSettings?: (newSettings: NotificationSettings) => Promise<void>;
-  onToggleRead?: (notificationId: string, currentStatus: NotificationReadStatus) => Promise<void>;
-  onMarkAllRead?: () => Promise<void>;
-  onAcknowledgeAlert?: (notificationId: string, note?: string) => Promise<void>;
+  notifications: AppNotification[]; // Full list of in-app alerts
+  settings: NotificationSettings; // Persisted notification trigger preferences
+  isOpen: boolean; // Modal visibility flag
+  onClose: () => void; // Closes the modal
+  onSelectExceptionById?: (exceptionId: string) => void; // Jumps to a linked exception alert
+  onSelectThresholdModule?: () => void; // Switches workspace tab to threshold rules
+  onUpdateSettings?: (newSettings: NotificationSettings) => Promise<void>; // Saves user alert toggles
+  onToggleRead?: (notificationId: string, currentStatus: NotificationReadStatus) => Promise<void>; // Toggles read/unread state
+  onMarkAllRead?: () => Promise<void>; // Marks all alerts as read
+  onAcknowledgeAlert?: (notificationId: string, note?: string) => Promise<void>; // Logs alert acknowledgment
   onSubmitThresholdRequest?: (data: {
     parameter_name: string;
     stage_or_scope: string;
     previous_value: string | number;
     proposed_value: string | number;
     justification: string;
-  }) => Promise<void>;
+  }) => Promise<void>; // Submits a production manager threshold change request
   onReviewThresholdRequest?: (
     requestId: string,
     decision: 'approved' | 'rejected' | 'more_info_needed',
     notes?: string
-  ) => Promise<void>;
-  onRefreshNotifications?: () => Promise<void>;
-  currentUser?: UserSession;
-  thresholdRequests?: ThresholdApprovalRequest[];
-  activityLogs?: NotificationActivityLog[];
+  ) => Promise<void>; // Records an admin approval decision
+  onRefreshNotifications?: () => Promise<void>; // Refreshes feed, approvals, and history from FastAPI
+  currentUser?: UserSession; // Active RBAC user profile
+  thresholdRequests?: ThresholdApprovalRequest[]; // Pending and historical threshold requests
+  activityLogs?: NotificationActivityLog[]; // Chronological notification lifecycle events
 }
 
 /**
@@ -114,6 +118,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   const [reviewDecision, setReviewDecision] = useState<'approved' | 'rejected' | 'more_info_needed'>('approved');
   const [reviewNotes, setReviewNotes] = useState('');
 
+  // RBAC capabilities for submitting vs. approving threshold modification requests
   const canRequestThresholdChanges =
     currentUser?.permissions.canRequestThresholdChanges ??
     (currentUser?.role === 'admin' || currentUser?.role === 'production_manager');
@@ -136,14 +141,17 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
     return notifications.filter((n) => n.read_status === 'unread').length;
   }, [notifications]);
 
+  // Count of notifications tied to production exceptions
   const prodExCount = useMemo(() => {
     return notifications.filter((n) => n.category === 'PRODUCTION_EXCEPTION').length;
   }, [notifications]);
 
+  // Count of notifications tied to threshold governance approvals
   const threshCount = useMemo(() => {
     return notifications.filter((n) => n.category === 'THRESHOLD_APPROVAL').length;
   }, [notifications]);
 
+  // Count of threshold change requests awaiting an Admin review decision
   const pendingApprovalsCount = useMemo(() => {
     return thresholdRequests.filter((r) => r.status === 'pending').length;
   }, [thresholdRequests]);

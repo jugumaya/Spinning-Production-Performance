@@ -2,7 +2,9 @@
  * Collapsible navy left navigation rail grouping core operational modules,
  * RBAC-restricted governance links, and session sign-out controls.
  */
+// Core React library for functional sidebar navigation component
 import React from 'react';
+// Operational module navigation icons and mobile close button
 import {
   Home,
   UploadCloud,
@@ -16,9 +18,12 @@ import {
   GitCompare,
   X
 } from 'lucide-react';
+// Authenticated session contract used to enforce RBAC nav visibility
 import { UserSession } from '../types/index.ts';
+// Euro Bangla iT brand logo header badge
 import { BrandLogo } from './BrandLogo.tsx';
 
+// Sidebar navigation state, responsive drawer handlers, and alert counter props
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;

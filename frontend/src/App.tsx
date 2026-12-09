@@ -1,26 +1,45 @@
 /**
  * Root application shell for the EuroBangla IT Spinning Production Monitoring Platform.
  * Manages Supabase Auth session restoration, active dataset scope isolation, RBAC routing,
- * and synchronized backend API fetches across all 14 operational modules.
+ * and synchronized backend API fetches across all 9 operational modules (10 canonical tab keys).
  */
+// React hooks: useState for component state, useEffect for side effects, useRef for mutable refs that avoid re-render loops
 import { useState, useEffect, useRef } from 'react';
+// Top header bar (module title, notification bell trigger, user profile menu)
 import { Header } from './components/Header.tsx';
+// Collapsible dark-navy left navigation sidebar
 import { Sidebar } from './components/Sidebar.tsx';
+// Authentication & password-recovery screen backed by Supabase Auth + FastAPI RBAC
 import { LoginPage } from './components/LoginPage.tsx';
+// Public marketing and architecture overview shown before login
 import { PublicLandingView } from './components/PublicLandingView.tsx';
+// Executive summary dashboard module
 import { DashboardView } from './components/DashboardView.tsx';
+// ERP CSV/XLSX staging, column-mapping, and upload module
 import { DataImportView } from './components/DataImportView.tsx';
+// Two-Tier quarantine remediation and revalidation lab module
 import { DataValidationView } from './components/DataValidationView.tsx';
+// Stage-wise KPI performance analysis module
 import { PerformanceAnalysisView } from './components/PerformanceAnalysisView.tsx';
+// Rule-based exception alert tracker module
 import { ExceptionTrackerView } from './components/ExceptionTrackerView.tsx';
+// Immutable audit log, notification activity, and threshold approval queue module
 import { AuditTrackerView } from './components/AuditTrackerView.tsx';
+// Threshold rules calibration and scoped override module
 import { RulesConfigView } from './components/RulesConfigView.tsx';
+// Dynamic reporting suite and its report category union type
 import { ReportsView, type ReportCategory } from './components/ReportsView.tsx';
+// Modal displaying a single exception's evidence and lifecycle workflow actions
 import { ExceptionDetailModal } from './components/ExceptionDetailModal.tsx';
+// Modal notification hub & threshold request drawer
 import { NotificationModal } from './components/NotificationModal.tsx';
+// Same-stage machine-vs-machine benchmarking module
 import { MachineComparisonSection } from './components/MachineComparisonSection.tsx';
+// Persistent top banner controlling active dataset scope across operational tabs
 import { ActiveDatasetBar } from './components/ActiveDatasetBar.tsx';
+// Global footer rendered inside the authenticated workspace
 import { AppFooter } from './components/AppFooter.tsx';
+// Shared TypeScript domain contracts used across root state and API handlers
 import {
   ConfigurableRules,
   AppNotification,
@@ -34,15 +53,18 @@ import {
   PerformanceException,
   ProductionRecord,
   RawProductionRecord,
-  SpinningStage,
   StagedImportPayload,
   ValidationError,
   AuditEvent,
   UserSession
 } from './types/index.ts';
+// Home icon for the unrecognized-route fallback panel
 import { Home } from 'lucide-react';
+// Baseline plant threshold defaults prior to loading persisted DB rules
 import { DEFAULT_RULES } from './utils/spinningConstants.ts';
+// Authenticated fetch wrapper and Supabase JWT reader
 import { apiFetch, getAccessToken } from './utils/api.ts';
+// Browser Remember Me and ephemeral-tab session lifecycle helpers
 import {
   clearRememberMePreference,
   markBrowserSessionAlive,
@@ -50,6 +72,7 @@ import {
   supabase
 } from './utils/supabaseClient.ts';
 
+// Whitelist of active operational tab IDs (excludes retired routes)
 export const VALID_TABS = [
   'dashboard',
   'import',
@@ -63,31 +86,8 @@ export const VALID_TABS = [
   'security'
 ] as const;
 
+// Narrow union type derived from VALID_TABS for tab routing safety
 export type CanonicalTab = typeof VALID_TABS[number];
-
-// Fallback user profile before Supabase Auth + FastAPI RBAC verification completes
-const UNAUTHENTICATED_USER: UserSession = {
-  userId: '',
-  supabaseUserId: null,
-  name: 'Guest',
-  email: '',
-  role: 'operator',
-  roleTitle: 'Unauthenticated',
-  department: '',
-  avatarInitials: 'EB',
-  permissions: {
-    isAdmin: false,
-    canConfigureThresholds: false,
-    canRequestThresholdChanges: false,
-    canUpdateExceptions: false,
-    canAssignInvestigations: false,
-    canEditRecords: false,
-    canDeleteRecords: false,
-    canAccessAuditLogs: false,
-    canExportReports: false,
-    canDispatchAlerts: false
-  }
-};
 
 /** Inspect URL query/hash params for Supabase `type=recovery` password-reset links. */
 function detectPasswordRecoveryFromUrl(): boolean {
@@ -109,8 +109,11 @@ export default function App() {
   const [currentView, setCurrentView] = useState<'landing' | 'login' | 'app'>(() =>
     detectPasswordRecoveryFromUrl() ? 'login' : 'landing'
   );
+  // Responsive left navigation drawer state
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  // Currently active operational module tab inside the authenticated shell
   const [activeTab, setActiveTab] = useState<string>('dashboard');
+  // Global API hydration spinner and boot-time auth verification flags
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
@@ -121,11 +124,12 @@ export default function App() {
   const [hasLoadedRecords, setHasLoadedRecords] = useState<boolean>(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
-  const [selectedStage, setSelectedStage] = useState<SpinningStage | undefined>(undefined);
+  // Deep-link selections handed off between Dashboard, Import, Validation Lab, and Reports
   const [selectedValidationBatchId, setSelectedValidationBatchId] = useState<string | null>(null);
   const [pendingStagedImport, setPendingStagedImport] = useState<StagedImportPayload | null>(null);
   const [selectedKpiBatchId, setSelectedKpiBatchId] = useState<string | null>(null);
   const [selectedReportTab, setSelectedReportTab] = useState<ReportCategory>('production');
+  // Authoritative active dataset scope (undefined = auto, null = cleared empty view, 'ALL' = combined, or batch_id)
   const [activeBatchId, setActiveBatchId] = useState<string | null | undefined>(undefined);
   const activeBatchScopeRef = useRef<string | null | undefined>(undefined);
   const selectedValidationBatchRef = useRef<string | null>(null);
@@ -147,9 +151,14 @@ export default function App() {
   };
 
   // Active User Session & DB-Verified RBAC Role
-  const [currentUser, setCurrentUser] = useState<UserSession>(UNAUTHENTICATED_USER);
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const canAccessAuditLogsRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    canAccessAuditLogsRef.current = Boolean(currentUser?.permissions?.canAccessAuditLogs);
+  }, [currentUser]);
 
   useEffect(() => {
     isAuthenticatedRef.current = isAuthenticated;
@@ -180,9 +189,7 @@ export default function App() {
   });
 
   const [shiftsData, setShiftsData] = useState<Record<string, any>>({});
-  const [stagesData, setStagesData] = useState<Record<string, any>>({});
   const [machinesData, setMachinesData] = useState<any[]>([]);
-  const [datesData, setDatesData] = useState<any[]>([]);
   const [records, setRecords] = useState<ProductionRecord[]>([]);
   const [validationRecords, setValidationRecords] = useState<ProductionRecord[]>([]);
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
@@ -234,17 +241,39 @@ export default function App() {
     const valQs = valParam ? `?${valParam}` : '';
     const valAmpQs = valParam ? `&${valParam}` : '';
 
-    // Shared fetch wrapper that forces re-authentication on expired/revoked FastAPI JWT responses
+    // Verify an active access token exists before dispatching 9 protected API requests
+    const preflightToken = await getAccessToken();
+    if (!preflightToken) {
+      clearRememberMePreference();
+      resetAuthenticatedState();
+      setAuthNotice('Your session expired or was revoked. Please sign in again.');
+      setCurrentView('login');
+      setIsLoading(false);
+      setIsImportsLoading(false);
+      return;
+    }
+
+    // Shared fetch wrapper that forces re-authentication once on expired/revoked FastAPI JWT responses
+    let unauthorizedHandled = false;
     const fetchJsonChecked = async (url: string) => {
       const res = await apiFetch(url);
-      if (res.status === 401) {
-        if (supabase) {
-          await supabase.auth.signOut().catch(() => undefined);
+      if (res.status === 401 || res.status === 403) {
+        if (!unauthorizedHandled) {
+          unauthorizedHandled = true;
+          const errPayload = await res.json().catch(() => null);
+          if (supabase) {
+            await supabase.auth.signOut().catch(() => undefined);
+          }
+          clearRememberMePreference();
+          resetAuthenticatedState();
+          setAuthNotice(
+            errPayload?.detail ||
+              (res.status === 403
+                ? 'Your account is unauthorized or has been deactivated. Contact an Admin.'
+                : 'Your session expired or was revoked. Please sign in again.')
+          );
+          setCurrentView('login');
         }
-        clearRememberMePreference();
-        resetAuthenticatedState();
-        setAuthNotice('Your session expired or was revoked. Please sign in again.');
-        setCurrentView('login');
         throw new Error('Session expired or unauthorized. Please sign in again.');
       }
       if (!res.ok) {
@@ -264,7 +293,9 @@ export default function App() {
         fetchJsonChecked('/api/rules'),
         fetchJsonChecked('/api/imports'),
         apiFetch('/api/notifications').then(r => (r.ok ? r.json() : { notifications: [], activities: [], approvalRequests: [], settings: null })).catch(() => ({ notifications: [], activities: [], approvalRequests: [], settings: null })),
-        apiFetch('/api/audit-events').then(r => (r.ok ? r.json() : { events: [] })).catch(() => ({ events: [] }))
+        canAccessAuditLogsRef.current
+          ? apiFetch('/api/audit-events').then(r => (r.ok ? r.json() : { events: [] })).catch(() => ({ events: [] }))
+          : Promise.resolve({ events: [] })
       ]);
 
       if (targetScope === undefined) {
@@ -281,9 +312,7 @@ export default function App() {
 
       if (sumRes.aggregates) setAggregates(sumRes.aggregates);
       if (sumRes.shifts) setShiftsData(sumRes.shifts);
-      if (sumRes.stages) setStagesData(sumRes.stages);
       if (sumRes.machines) setMachinesData(sumRes.machines);
-      if (sumRes.dates) setDatesData(sumRes.dates);
 
       if (recRes.records) setRecords(recRes.records);
       if (allRecRes.records) setValidationRecords(allRecRes.records);
@@ -325,9 +354,7 @@ export default function App() {
       setExceptions([]);
       setExceptionsAvailable(false);
       setShiftsData({});
-      setStagesData({});
       setMachinesData([]);
-      setDatesData([]);
       setImportHistory([]);
       setAuditEvents([]);
       setNotifications([]);
@@ -354,7 +381,8 @@ export default function App() {
 
   // Clear in-memory operational state whenever the user logs out or loses session authorization
   const resetAuthenticatedState = () => {
-    setCurrentUser(UNAUTHENTICATED_USER);
+    canAccessAuditLogsRef.current = false;
+    setCurrentUser(null);
     setIsAuthenticated(false);
     setHasLoadedDashboardData(false);
     setHasLoadedRecords(false);
@@ -367,25 +395,6 @@ export default function App() {
     setAuditEvents([]);
     setNotifications([]);
     setThresholdApprovalRequests([]);
-  };
-
-  // Record a simulated failed authentication attempt for RBAC/Audit testing
-  const handleSimulateLoginFailure = async () => {
-    try {
-      await apiFetch('/api/auth/simulate-failure', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userName: 'Unrecognized Auth Principal'
-        })
-      });
-      const res = await apiFetch('/api/audit-events')
-        .then(r => (r.ok ? r.json() : { events: [] }))
-        .catch(() => ({ events: [] }));
-      if (res.events) setAuditEvents(res.events);
-    } catch (err) {
-      console.error('Failed to simulate login failure:', err);
-    }
   };
 
   // Sign out of FastAPI audit session + Supabase Auth, clear storage markers, and return to landing
@@ -423,6 +432,7 @@ export default function App() {
       if (sessionRes.ok) {
         const sessionData = await sessionRes.json();
         if (sessionData?.authenticated && sessionData?.user) {
+          canAccessAuditLogsRef.current = Boolean(sessionData.user.permissions?.canAccessAuditLogs);
           setCurrentUser(sessionData.user);
           setIsAuthenticated(true);
           setAuthNotice(null);
@@ -431,13 +441,17 @@ export default function App() {
       }
 
       if (sessionRes.status === 401 || sessionRes.status === 403) {
+        const errPayload = await sessionRes.json().catch(() => null);
         if (supabase) {
           await supabase.auth.signOut().catch(() => undefined);
         }
         clearRememberMePreference();
         resetAuthenticatedState();
         if (sessionRes.status === 403) {
-          setAuthNotice('Your account is inactive or lacks access permissions.');
+          setAuthNotice(
+            errPayload?.detail ||
+              'Your Supabase Auth account is not authorized or is inactive. Contact an Admin.'
+          );
         }
       }
       return false;
@@ -466,7 +480,15 @@ export default function App() {
         let sessionAuthenticated = false;
         const accessToken = await getAccessToken();
         if (accessToken) {
-          sessionAuthenticated = await verifyWithBackend(accessToken).catch(() => false);
+          const backendVerified = await verifyWithBackend(accessToken).catch(() => false);
+          if (backendVerified) {
+            const activeAfterVerify = await getAccessToken();
+            sessionAuthenticated = Boolean(activeAfterVerify);
+            if (!sessionAuthenticated) {
+              clearRememberMePreference();
+              resetAuthenticatedState();
+            }
+          }
         }
 
         if (!mounted) return;
@@ -631,8 +653,8 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           read_status: nextStatus,
-          actor_name: currentUser.name,
-          actor_role: currentUser.roleTitle
+          actor_name: currentUser?.name ?? '',
+          actor_role: currentUser?.roleTitle ?? ''
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -660,8 +682,8 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          actor_name: currentUser.name,
-          actor_role: currentUser.roleTitle
+          actor_name: currentUser?.name ?? '',
+          actor_role: currentUser?.roleTitle ?? ''
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -683,9 +705,9 @@ export default function App() {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        actor_name: currentUser.name,
-        actor_role: currentUser.roleTitle,
-        user_id: currentUser.userId,
+        actor_name: currentUser?.name ?? '',
+        actor_role: currentUser?.roleTitle ?? '',
+        user_id: currentUser?.userId ?? '',
         action_note: note
       })
     });
@@ -710,9 +732,9 @@ export default function App() {
       },
       body: JSON.stringify({
         ...data,
-        submitted_by: currentUser.name,
-        user_role: currentUser.roleTitle,
-        user_id: currentUser.userId
+        submitted_by: currentUser?.name ?? '',
+        user_role: currentUser?.roleTitle ?? '',
+        user_id: currentUser?.userId ?? ''
       })
     });
     const payload = await res.json().catch(() => ({}));
@@ -734,9 +756,9 @@ export default function App() {
       },
       body: JSON.stringify({
         status: decision,
-        reviewed_by: currentUser.name,
-        user_role: currentUser.roleTitle,
-        user_id: currentUser.userId,
+        reviewed_by: currentUser?.name ?? '',
+        user_role: currentUser?.roleTitle ?? '',
+        user_id: currentUser?.userId ?? '',
         review_notes: notes
       })
     });
@@ -871,7 +893,7 @@ export default function App() {
           : data?.detail?.message || data?.error || 'Failed to upload production batch';
       throw new Error(detailMessage);
     }
-    if (data?.batch?.id && !String(data.batch.id).startsWith('BATCH-TEST-')) {
+    if (data?.batch?.id) {
       setSyncedValidationBatchId(data.batch.id);
       if (data?.batch?.is_active_scope) {
         activeBatchScopeRef.current = data.batch.id;
@@ -905,9 +927,9 @@ export default function App() {
         status: newStatus,
         note: noteText,
         assigned_to: assignedTo,
-        author: currentUser.name,
-        role: currentUser.role,
-        userId: currentUser.userId
+        author: currentUser?.name ?? '',
+        role: currentUser?.role ?? 'production_manager',
+        userId: currentUser?.userId ?? ''
       })
     });
     if (!res.ok) {
@@ -930,10 +952,10 @@ export default function App() {
       },
       body: JSON.stringify({
         status: newStatus,
-        note: note || `Status transitioned to ${newStatus} by ${currentUser.name}.`,
-        author: currentUser.name,
-        role: currentUser.role,
-        userId: currentUser.userId
+        note: note || `Status transitioned to ${newStatus} by ${currentUser?.name ?? 'User'}.`,
+        author: currentUser?.name ?? '',
+        role: currentUser?.role ?? 'production_manager',
+        userId: currentUser?.userId ?? ''
       })
     });
     if (!res.ok) {
@@ -957,10 +979,10 @@ export default function App() {
       body: JSON.stringify({
         status,
         exceptionIds,
-        author: currentUser.name,
-        role: currentUser.role,
-        userId: currentUser.userId,
-        note: `Bulk transitioned to "${status}" by ${currentUser.name}.`
+        author: currentUser?.name ?? '',
+        role: currentUser?.role ?? 'production_manager',
+        userId: currentUser?.userId ?? '',
+        note: `Bulk transitioned to "${status}" by ${currentUser?.name ?? 'User'}.`
       })
     });
     if (!res.ok) {
@@ -980,10 +1002,10 @@ export default function App() {
       },
       body: JSON.stringify({
         ...updatedRules,
-        modified_by: currentUser.name,
-        user_role: currentUser.role,
-        user_id: currentUser.userId,
-        change_reason: `Threshold calibration updated by ${currentUser.name} (${currentUser.roleTitle})`
+        modified_by: currentUser?.name ?? '',
+        user_role: currentUser?.role ?? 'admin',
+        user_id: currentUser?.userId ?? '',
+        change_reason: `Threshold calibration updated by ${currentUser?.name ?? ''} (${currentUser?.roleTitle ?? ''})`
       })
     });
     const data = await res.json().catch(() => ({}));
@@ -995,12 +1017,11 @@ export default function App() {
     await loadAllData();
   };
 
-  // Persist inline field edits or quick-fix presets for a quarantined production record
+  // Persist inline field edits for a quarantined production record
   const handleEditRecord = async (
     rowIndex: number,
     updatedFields: Partial<RawProductionRecord>,
     auditNote?: string,
-    correctionMethod: 'Fix' | 'Edit' = 'Edit',
     recordId?: string,
     batchId?: string | null
   ): Promise<{ success: boolean; is_valid?: boolean; message?: string; record?: ProductionRecord }> => {
@@ -1015,8 +1036,7 @@ export default function App() {
           record_id: recordId,
           batch_id: batchId || undefined,
           updated_fields: updatedFields,
-          audit_note: auditNote,
-          correction_method: correctionMethod
+          audit_note: auditNote
         })
       });
       const data = await res.json();
@@ -1066,42 +1086,6 @@ export default function App() {
     }
   };
 
-  // Mark a fixed validation fault or verified non-blocking warning as resolved in PostgreSQL
-  const handleResolveValidationIssue = async (
-    issue: ValidationError,
-    resolutionNote?: string
-  ): Promise<{ success: boolean; message?: string }> => {
-    try {
-      const res = await apiFetch('/api/validation/resolve-issue', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          record_id: issue.record_id,
-          row_index: issue.row_index,
-          batch_id: issue.import_batch_id || undefined,
-          field: issue.field,
-          code: issue.code,
-          resolution_note: resolutionNote || undefined
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        await loadAllData();
-        return {
-          success: false,
-          message: data.detail || data.message || `HTTP ${res.status}: Unable to resolve validation issue.`
-        };
-      }
-      await loadAllData();
-      return { success: true, message: data.message || 'Validation issue verified and resolved.' };
-    } catch (err: any) {
-      return { success: false, message: err?.message || 'Network error resolving validation issue.' };
-    }
-  };
-
-
   // 1. Public Landing Page
   if (currentView === 'landing') {
     return (
@@ -1131,7 +1115,7 @@ export default function App() {
   }
 
   // 3. Authorized Login & Password Recovery Page (Protected Route Guard)
-  if (currentView === 'login' || !isAuthenticated || isPasswordRecoveryMode) {
+  if (currentView === 'login' || !isAuthenticated || !currentUser || isPasswordRecoveryMode) {
     return (
       <div className="min-h-screen bg-[#f4f8ff] text-slate-900 font-sans">
         <LoginPage
@@ -1146,6 +1130,7 @@ export default function App() {
           onLoginSuccess={(user) => {
             setAuthNotice(null);
             setIsPasswordRecoveryMode(false);
+            canAccessAuditLogsRef.current = Boolean(user.permissions?.canAccessAuditLogs);
             setCurrentUser(user);
             setIsAuthenticated(true);
             setCurrentView('app');
@@ -1218,24 +1203,18 @@ export default function App() {
               )}
 
               {/* Active Module Router: renders the currently selected operational tab */}
+              {/* Module 1: Executive Spinning Dashboard */}
               {activeTab === 'dashboard' && (
                 <DashboardView
                   aggregates={aggregates}
-                  stagesData={stagesData}
                   shiftsData={shiftsData}
                   machinesData={machinesData}
-                  datesData={datesData}
                   exceptions={exceptions}
-                  exceptionsAvailable={exceptionsAvailable}
                   records={records}
                   validationRecords={validationRecords}
                   validationErrors={validationErrors}
                   importHistory={importHistory}
-                  auditEvents={auditEvents}
-                  notifications={notifications}
-                  thresholdApprovalRequests={thresholdApprovalRequests}
                   rules={rules}
-                  currentUser={currentUser}
                   activeBatchId={activeBatchId}
                   isLoading={isLoading}
                   apiError={apiError}
@@ -1243,20 +1222,16 @@ export default function App() {
                   hasLoadedRecords={hasLoadedRecords}
                   lastUpdatedAt={lastUpdatedAt}
                   onRefreshData={() => loadAllData()}
-                  onOpenNotifications={() => setIsNotificationModalOpen(true)}
                   onSelectException={(ex) => setActiveModalException(ex)}
                   onNavigateTab={(tab) => setActiveTab(tab)}
                   onOpenReportSection={(reportTab) => {
                     setSelectedReportTab(reportTab);
                     setActiveTab('reports');
                   }}
-                  onSelectStage={(stage) => {
-                    setSelectedStage(stage);
-                    setActiveTab('analysis');
-                  }}
                 />
               )}
 
+              {/* Module 2: ERP File Staging, Column Mapping & Dataset Management */}
               {activeTab === 'import' && (
                 <DataImportView
                   onIngestRecords={handleIngestRecords}
@@ -1289,6 +1264,7 @@ export default function App() {
                 />
               )}
 
+              {/* Module 3: Two-Tier Quarantine Validation Lab */}
               {activeTab === 'validation' && (
                 <DataValidationView
                   records={validationRecords}
@@ -1324,14 +1300,13 @@ export default function App() {
                   }}
                   onEditRecord={handleEditRecord}
                   onDeleteRecord={handleDeleteRecord}
-                  onResolveValidationIssue={handleResolveValidationIssue}
                 />
               )}
 
+              {/* Module 4: Stage & Shift KPI Performance Analysis */}
               {activeTab === 'analysis' && (
                 <PerformanceAnalysisView
                   records={records}
-                  initialStage={selectedStage}
                   rules={rules}
                   exceptions={exceptions}
                   selectedBatchId={activeBatchId === 'ALL' ? null : (activeBatchId ?? selectedKpiBatchId)}
@@ -1346,6 +1321,7 @@ export default function App() {
                 />
               )}
 
+              {/* Module 5: Same-Stage Machine-vs-Machine Comparison */}
               {activeTab === 'comparison' && (
                 <MachineComparisonSection
                   records={records}
@@ -1357,6 +1333,7 @@ export default function App() {
                 />
               )}
 
+              {/* Module 6: Operational Performance Exception Tracker */}
               {activeTab === 'exceptions' && (
                 <ExceptionTrackerView
                   exceptions={exceptions}
@@ -1370,6 +1347,7 @@ export default function App() {
                 />
               )}
 
+              {/* Module 7: Immutable Audit Trail, Notification Logs & User/Role Governance */}
               {(activeTab === 'audit' || activeTab === 'security') && (
                 <AuditTrackerView
                   auditEvents={auditEvents}
@@ -1383,12 +1361,12 @@ export default function App() {
                   onAcknowledgeAlert={handleAcknowledgeNotification}
                   onReviewThresholdRequest={handleReviewThresholdRequest}
                   onOpenNotificationModal={() => setIsNotificationModalOpen(true)}
-                  onSimulateLoginFailure={handleSimulateLoginFailure}
                   onSelectExceptionById={handleOpenExceptionById}
                   onSelectThresholdModule={() => setActiveTab('rules')}
                 />
               )}
 
+              {/* Module 8: Factory & Scoped Threshold Rules Calibration */}
               {activeTab === 'rules' && (
                 <RulesConfigView
                   rules={rules}
@@ -1403,6 +1381,7 @@ export default function App() {
                 />
               )}
 
+              {/* Module 9: Corporate Analytics Reports & CSV/XLSX/PDF Exports */}
               {activeTab === 'reports' && (
                 <ReportsView
                   aggregates={aggregates}

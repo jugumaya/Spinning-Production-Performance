@@ -1,0 +1,28 @@
+sequenceDiagram
+    autonumber
+    actor User as Admin / Prod Manager
+    participant UI as React SPA (DataImport / Validation)
+    participant API as FastAPI (data_import / validation)
+    participant VAL as validation_service & workflow
+    participant KPI as kpi_service & exception_service
+    participant DB as Supabase PostgreSQL
+
+    User->>UI: Select .csv/.xlsx file (<= 20MB)
+    UI->>API: POST /api/upload-file/stage (Bearer JWT)
+    API->>DB: Save import_batches (status='uploaded') & audit FILE_STAGED
+    API-->>UI: 200 OK (staged_batch_id, column_mapping)
+    UI->>API: POST /api/upload (normalized records)
+    API->>VAL: Evaluate Tier 1 & Tier 2 Rules
+    VAL->>DB: Insert production_records & validation_quarantine_log
+    alt invalid_rows == 0
+        API->>KPI: Score PRF/WST/DWN rules
+        KPI->>DB: Insert performance_exceptions & app_notifications
+    else invalid_rows > 0
+        VAL-->>UI: kpi_blocked = true (Quarantine Lab Active)
+        User->>UI: Edit or Soft-Delete + Audit Note
+        UI->>API: PUT /api/records/edit & POST /api/validation/release-kpi
+        API->>KPI: Recalculate batch exceptions & set is_active_scope=true
+    end
+    UI->>API: GET /api/summary
+    API->>KPI: Compute weighted Ratio-of-Sums (is_valid & !is_deleted)
+    API-->>UI: Return plant/stage/shift/machine KPIs & downtime_mins

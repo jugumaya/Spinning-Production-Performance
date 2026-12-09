@@ -2,7 +2,9 @@
  * Public introduction landing page detailing system capabilities, spinning workflow
  * stages, operational benefits, and navigation to the authenticated login gateway.
  */
+// React hooks for scroll-spy active section tracking and mobile drawer state
 import React, { useEffect, useState } from 'react';
+// Lucide icons for navigation, capabilities, benefits, and 5-step pipeline diagram
 import {
   AlertTriangle,
   ArrowDown,
@@ -24,14 +26,19 @@ import {
   User,
   X
 } from 'lucide-react';
+// Industrial spinning floor photograph displayed in the Hero section
 import spinningMillImage from '../assets/images/spinning_mill_facility_1793045552260.jpg';
+// Cotton yarn cones photograph displayed in the About section
 import cottonYarnImage from '../assets/images/cotton_yarn_cones_1793045552437.jpg';
+// Corporate EuroBangla IT logo lockup
 import { BrandLogo } from './BrandLogo.tsx';
 
+// Valid anchor section IDs on the landing page
 type NavKey = 'home' | 'about' | 'features' | 'benefits' | 'contact';
 
+// Props passed from App.tsx
 interface PublicLandingViewProps {
-  onGoToLogin: () => void;
+  onGoToLogin: () => void; // Transitions from public landing page into LoginPage
 }
 
 /**
@@ -43,8 +50,10 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
 }) => {
   // Tracks which landing section is currently in view for sticky-nav underline highlighting
   const [activeNav, setActiveNav] = useState<NavKey>('home');
+  // Toggle state for collapsible mobile navigation drawer
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
+  // Primary sticky header navigation links mapped to DOM section IDs
   const navItems: {
     id: NavKey;
     label: string;
@@ -57,6 +66,7 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     { id: 'contact', label: 'Contact', icon: Mail }
   ];
 
+  // Key system pillars displayed underneath the About narrative
   const aboutHighlights = [
     {
       title: 'Centralized Production Data',
@@ -72,6 +82,7 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     }
   ];
 
+  // Four core capability cards rendered in the Features section
   const coreCapabilities = [
     {
       title: 'Data Validation & Error Detection',
@@ -99,6 +110,7 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     }
   ];
 
+  // Business value cards displayed in the Operational Benefits section
   const operationalBenefits = [
     {
       title: 'Improved Data Accuracy',
@@ -126,6 +138,7 @@ export const PublicLandingView: React.FC<PublicLandingViewProps> = ({
     }
   ];
 
+  // Five-stage end-to-end spinning data pipeline diagram steps
   const workflowSteps = [
     {
       label: '1. Data Input',

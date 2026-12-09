@@ -5,15 +5,19 @@ Architectural Role (API Layer — Notifications):
   state transitions, and preference persistence to `notification_service`.
 """
 
+# Typing helpers for notification update payloads
 from typing import Any, Dict, Optional
 
+# FastAPI routing and SQLAlchemy session dependency
 from fastapi import APIRouter, Body, Depends
 from sqlalchemy.orm import Session
 
+# Auth & RBAC guards (`require_production_manager_or_admin` restricts alert setting writes & acknowledgments)
 from backend.app.core.dependencies import get_current_user, get_db, require_production_manager_or_admin
 from backend.app.models import DBUser
 from backend.app.services import notification_service
 
+# Mount notification routes under `/api/notifications` requiring valid Bearer JWT
 router = APIRouter(
     prefix="/api/notifications",
     tags=["Notifications"],
@@ -33,6 +37,7 @@ def get_notification_settings(db: Session = Depends(get_db)):
     - Response: `200 OK` `{ settings: { in_app_critical_alerts, in_app_warning_alerts, notify_admins_threshold_requests, notify_managers_approval_status, sound_alert_enabled } }`
     - Error Responses: `401 Unauthorized`
     """
+    # Read stored alert dispatch flags from `threshold_rules`
     return notification_service.get_notification_settings(db)
 
 
@@ -51,9 +56,10 @@ def update_notification_settings(
     - Router / Service: `notification.py:update_notification_settings()` -> `notification_service.update_notification_settings()`
     - Database Interaction: Updates `threshold_rules.notification_settings_json` and logs `NOTIFICATION_SETTINGS_UPDATED` to `system_audit_logs`
     - Response: `200 OK` `{ success: true, settings }`
-    - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator), `422 Unprocessable Entity` (non-boolean field)
+    - Error Responses: `401 Unauthorized`, `403 Forbidden`, `422 Unprocessable Entity` (non-boolean field)
     """
     _ = authorized
+    # Persist updated toggle preferences and append audit record
     return notification_service.update_notification_settings(db, payload, current_user)
 
 
@@ -89,7 +95,10 @@ def mark_notification_read(
     - Response: `200 OK` `{ success: true, id, read_status }`
     - Error Responses: `401 Unauthorized`, `404 Not Found`, `422 Unprocessable Entity`
     """
-    return notification_service.mark_notification_read(db, id, current_user, payload=payload)
+    # Toggle single alert read/unread state in `app_notifications` and audit
+    return notification_service.mark_notification_read(
+        db, id, current_user, payload=payload
+    )
 
 
 @router.post("/mark-all-read")
@@ -109,6 +118,7 @@ def mark_all_notifications_read(
     - Error Responses: `401 Unauthorized`
     """
     _ = payload
+    # Bulk-mark unread notifications as read and append audit event
     return notification_service.mark_all_notifications_read(db, current_user)
 
 
@@ -129,7 +139,8 @@ def acknowledge_notification(
     - Router / Service: `notification.py:acknowledge_notification()` -> `notification_service.acknowledge_notification()`
     - Database Interaction: Marks `app_notifications` acknowledged + read and records `ACKNOWLEDGE_NOTIFICATION` in `system_audit_logs`
     - Response: `200 OK` `{ success: true, id, acknowledged: true }`
-    - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator), `404 Not Found`
+    - Error Responses: `401 Unauthorized`, `403 Forbidden`, `404 Not Found`
     """
     _ = authorized
+    # Record formal acknowledgment timestamp/note and append audit log entry
     return notification_service.acknowledge_notification(db, id, payload, current_user)

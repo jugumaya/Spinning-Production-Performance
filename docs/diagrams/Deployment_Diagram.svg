@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 520" width="1080" height="520">
+  <defs>
+    <marker id="arrow_end" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#334155"/>
+    </marker>
+    <marker id="arrow_start" markerWidth="9" markerHeight="7" refX="1" refY="3.5" orient="auto">
+      <polygon points="9 0, 0 3.5, 9 7" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1080" height="520" fill="#ffffff"/>
+  <rect x="0" y="0" width="1080" height="58" fill="#0a1e3f"/>
+  <text x="24" y="26" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="bold" fill="#ffffff">10. Cloud Deployment Architecture</text>
+  <text x="24" y="45" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#cbd5e1">Vercel (React Vite SPA) + Render (FastAPI + Alembic Baseline) + Supabase Cloud</text>
+<rect x="40" y="200" width="150" height="80" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="115.0" y="235.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Mill Browser</text>
+  <text x="115.0" y="252.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">HTTPS / TLS 1.3</text>
+  <rect x="240" y="110" width="240" height="260" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="254" y="132" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#334155">Vercel (vercel.json)</text>
+  <rect x="265" y="160" width="190" height="85" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="360.0" y="189.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Static Vite Bundle</text>
+  <text x="360.0" y="206.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">npm run build -&gt; dist/</text>
+  <text x="360.0" y="223.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Rewrite -&gt; /index.html</text>
+  <rect x="265" y="270" width="190" height="70" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="360.0" y="291.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Public Env Only</text>
+  <text x="360.0" y="308.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">VITE_API_BASE_URL</text>
+  <text x="360.0" y="325.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">VITE_SUPABASE_ANON_KEY</text>
+  <rect x="530" y="110" width="250" height="260" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="544" y="132" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#334155">Render Web Service (render.yaml)</text>
+  <rect x="555" y="150" width="200" height="62" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="655.0" y="176.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">alembic upgrade head</text>
+  <text x="655.0" y="193.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">0001_initial_migration</text>
+  <rect x="555" y="228" width="200" height="68" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="655.0" y="248.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Uvicorn + FastAPI</text>
+  <text x="655.0" y="265.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">/api/healthcheck</text>
+  <text x="655.0" y="282.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">CORS Allowlist + Regex</text>
+  <rect x="555" y="310" width="200" height="45" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="655.0" y="336.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">database/uploads/ Disk</text>
+  <rect x="830" y="110" width="210" height="260" rx="10" fill="#f8fafc" stroke="#0a1e3f" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="844" y="132" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#334155">Supabase Cloud</text>
+  <rect x="850" y="155" width="170" height="75" rx="8" fill="#0a1e3f" stroke="#0a1e3f" stroke-width="2"/>
+  <text x="935.0" y="187.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#ffffff">Supabase Auth</text>
+  <text x="935.0" y="204.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">JWKS Public Endpoint</text>
+  <rect x="850" y="270" width="170" height="65" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <ellipse cx="935.0" cy="270" rx="85.0" ry="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <ellipse cx="935.0" cy="335" rx="85.0" ry="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="935.0" y="299.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">PostgreSQL 15+</text>
+  <text x="935.0" y="314.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Pooler SSL</text>
+  <line x1="190" y1="240" x2="265" y2="202" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="207.5" y="204.0" width="40.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="227.5" y="215.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">HTTPS</text>
+  <line x1="455" y1="202" x2="555" y2="260" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="470.0" y="214.0" width="70.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="505.0" y="225.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">REST + JWT</text>
+  <line x1="455" y1="305" x2="850" y2="192" stroke="#334155" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arrow_end)"/>
+  <rect x="635.5" y="231.5" width="34.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="652.5" y="242.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Auth</text>
+  <line x1="755" y1="262" x2="850" y2="302" stroke="#334155" stroke-width="1.8" marker-start="url(#arrow_start)" marker-end="url(#arrow_end)"/>
+  <rect x="770.5" y="265.0" width="64.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="802.5" y="276.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Psycopg 3</text>
+  <text x="24" y="508" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#64748b">EuroBangla IT — Spinning Division | Single Source of Truth Architecture Diagram (Verified Against Live Codebase)</text>
+</svg>

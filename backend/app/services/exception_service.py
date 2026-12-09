@@ -13,20 +13,23 @@ from datetime import date, datetime, timezone
 from typing import Any, Dict, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from backend.app.models import (
     DBAuditEvent,
-    DBImportBatch,
     DBPerformanceException,
     DBProductionRecord,
     DBUser,
+)
+from backend.app.services.production_service import (
+    _active_records_filter,
+    _kpi_eligible_record_filter,
 )
 from backend.app.utils.dataset_scope import apply_record_batch_scope, resolve_dataset_scope
 from backend.app.utils.date_range import validate_date_range
 from backend.app.utils.datetime_utils import utc_now
 
+# Allowed exception triage workflow statuses validated before DB mutation
 VALID_EXCEPTION_STATUSES = {
     "New Alert",
     "Under Investigation",
@@ -44,40 +47,20 @@ def list_exceptions(
     end_date: Optional[date] = None,
 ) -> Dict[str, Any]:
     """Fetch performance exceptions scoped to the active/requested batch and optional filters."""
+    # Reject inverted date ranges before querying exceptions
     validate_date_range(start_date, end_date)
-    is_sandbox = bool(batch_id and batch_id.startswith("BATCH-TEST-"))
-    mode, _ = resolve_dataset_scope(db, batch_id, include_sandbox=is_sandbox)
+    mode, _ = resolve_dataset_scope(db, batch_id)
     if mode == "none":
         return {"total": 0, "exceptions": [], "active_batch_id": None}
 
-    rec_query = db.query(DBProductionRecord.id).filter(
-        or_(
-            DBProductionRecord.is_deleted == False,
-            DBProductionRecord.is_deleted.is_(None),
-        )
-    )
-    if not is_sandbox:
-        rec_query = rec_query.filter(
-            or_(
-                DBProductionRecord.import_batch_id.is_(None),
-                ~DBProductionRecord.import_batch_id.like("BATCH-TEST-%"),
-            )
-        )
-    rec_query = apply_record_batch_scope(rec_query, db, batch_id, include_sandbox=is_sandbox)
+    # Build subquery of non-deleted production records within active/requested dataset scope
+    rec_query = db.query(DBProductionRecord.id).filter(_active_records_filter())
+    rec_query = apply_record_batch_scope(rec_query, db, batch_id)
+    # In combined/default views, exclude exceptions from unvalidated or quarantined batches
     if not batch_id or batch_id == "ALL":
-        rec_query = rec_query.filter(
-            or_(
-                DBProductionRecord.import_batch_id.is_(None),
-                DBProductionRecord.import_batch_id.in_(
-                    db.query(DBImportBatch.id).filter(
-                        DBImportBatch.status == "validated",
-                        DBImportBatch.invalid_rows == 0,
-                        DBImportBatch.valid_rows > 0,
-                    )
-                ),
-            )
-        )
+        rec_query = rec_query.filter(_kpi_eligible_record_filter(db))
     active_production_record_ids = rec_query
+    # Filter exceptions belonging to visible records, then apply optional severity/status/date filters
     query = db.query(DBPerformanceException).filter(
         DBPerformanceException.record_id.in_(active_production_record_ids)
     )
@@ -129,10 +112,12 @@ def update_single_exception(
     current_user: DBUser,
 ) -> Dict[str, Any]:
     """Transition a single exception's status, assign an investigator, append a review note, and log an audit entry."""
+    # Locate target exception or return HTTP 404
     ex = db.query(DBPerformanceException).filter_by(id=exception_id).first()
     if not ex:
         raise HTTPException(status_code=404, detail="Exception not found")
 
+    # Validate target workflow state transition
     new_status = payload.get("status", ex.status)
     if new_status not in VALID_EXCEPTION_STATUSES:
         raise HTTPException(status_code=422, detail=f"Invalid exception status: {new_status}")
@@ -140,6 +125,7 @@ def update_single_exception(
     author = current_user.full_name
     role = current_user.role_title
 
+    # Append chronological investigation note if provided
     notes = json.loads(ex.review_notes_json) if ex.review_notes_json else []
     if note_text:
         notes.append({
@@ -158,6 +144,7 @@ def update_single_exception(
         ex.assigned_to = str(payload["assigned_to"])[:100]
     ex.updated_at = utc_now()
 
+    # Maintain closure metadata when resolved or clear it if reopened
     if new_status == "Resolved":
         ex.resolved_at = utc_now()
         ex.resolved_by = author
@@ -167,6 +154,7 @@ def update_single_exception(
         ex.resolved_by = None
         ex.resolution_summary = None
 
+    # Record immutable audit trail entry capturing before/after status
     audit = DBAuditEvent(
         id=f"AUD-{uuid.uuid4().hex[:8].upper()}",
         timestamp=utc_now(),

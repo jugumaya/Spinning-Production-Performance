@@ -5,16 +5,20 @@ Architectural Role (API Layer — Exceptions):
   delegates exception retrieval and workflow state transitions to `exception_service`.
 """
 
+# Date range filter and typing utilities
 from datetime import date
 from typing import Any, Dict, Optional
 
+# FastAPI routing, body/query params, and SQLAlchemy session injection
 from fastapi import APIRouter, Body, Depends, Query
 from sqlalchemy.orm import Session
 
+# Auth & RBAC guards restricting exception triage writes to Production Managers and Admins
 from backend.app.core.dependencies import get_current_user, get_db, require_production_manager_or_admin
 from backend.app.models import DBUser
 from backend.app.services import exception_service
 
+# Exception routes under `/api/exceptions` requiring a valid Supabase JWT
 router = APIRouter(
     prefix="/api/exceptions",
     tags=["Exceptions"],
@@ -41,6 +45,7 @@ def get_exceptions(
     - Response: `200 OK` `{ total, exceptions: PerformanceException[] }`
     - Error Responses: `401 Unauthorized`, `422 Unprocessable Entity` (invalid date range)
     """
+    # Query rule-detected anomalies scoped to the active/selected batch and optional filters
     return exception_service.list_exceptions(
         db,
         batch_id=batch_id,
@@ -68,9 +73,10 @@ def update_exception(
     - Router / Service: `exception.py:update_exception()` -> `exception_service.update_single_exception()`
     - Database Interaction: Updates `performance_exceptions` (`status`, `review_notes_json`, `assigned_to`, `resolved_*`) and appends `system_audit_logs`
     - Response: `200 OK` `{ success: true, status, updated_at }`
-    - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator), `404 Not Found`, `422 Unprocessable Entity` (invalid status)
+    - Error Responses: `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `422 Unprocessable Entity` (invalid status)
     """
     _ = authorized
+    # Transition exception status, append reviewer note, and log action
     return exception_service.update_single_exception(db, id, payload, current_user)
 
 
@@ -89,7 +95,8 @@ def bulk_update_exceptions(
     - Router / Service: `exception.py:bulk_update_exceptions()` -> `exception_service.bulk_update_exceptions()`
     - Database Interaction: Updates selected `performance_exceptions` rows and inserts `EXCEPTION_BULK_STATUS_UPDATE` audit entry
     - Response: `200 OK` `{ success: true, updated_count }`
-    - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator), `422 Unprocessable Entity` (invalid status)
+    - Error Responses: `401 Unauthorized`, `403 Forbidden`, `422 Unprocessable Entity` (invalid status)
     """
     _ = authorized
+    # Apply batch status update across selected exception alerts and log audit record
     return exception_service.bulk_update_exceptions(db, payload, current_user)

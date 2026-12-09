@@ -2,40 +2,28 @@
 
 Architectural Role (API Layer — Audit):
 - Serves `/api/audit-events` queries and appends client-side operational audit entries.
-- Extracts originating client IP from FastAPI `Request` headers/socket before calling
-  `audit_service.append_audit_event`, and rejects `PUT`/`PATCH`/`DELETE` with HTTP 403.
+- Rejects `PUT`/`PATCH`/`DELETE` mutations with HTTP 403 `AUDIT_IMMUTABILITY_ENFORCED`.
 """
 
+# Date query filter and typing helpers
 from datetime import date
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
+# FastAPI routing, RBAC dependencies, and HTTP error responses
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+# Auth & RBAC guards (`require_audit_reader` limits audit reads to Production Managers and Admins)
 from backend.app.core.dependencies import get_current_user, get_db, require_audit_reader
 from backend.app.models import DBUser
 from backend.app.services import audit_service
 
+# Mount all audit endpoints under `/api/audit-events` requiring verified Bearer JWT
 router = APIRouter(
     prefix="/api/audit-events",
     tags=["Audit"],
     dependencies=[Depends(get_current_user)],
 )
-
-
-def _extract_client_ip(request: Request) -> str:
-    """Resolve originating client IP from proxy headers (`x-forwarded-for`, `x-real-ip`) or peer socket."""
-    forwarded_for = (request.headers.get("x-forwarded-for") or "").strip()
-    if forwarded_for:
-        first_hop = forwarded_for.split(",", 1)[0].strip()
-        if first_hop:
-            return first_hop[:50]
-    real_ip = (request.headers.get("x-real-ip") or "").strip()
-    if real_ip:
-        return real_ip[:50]
-    if request.client and request.client.host:
-        return str(request.client.host)[:50]
-    return "127.0.0.1"
 
 
 @router.get("")
@@ -51,13 +39,14 @@ def get_audit_events(
     """Query Immutable System Audit Ledger.
 
     - Endpoint: `GET /api/audit-events` (`require_audit_reader`)
-    - Request Source: `frontend/src/App.tsx` (`fetchData`, `handleSimulateFailedLogin`) -> `AuditTrackerView`
+    - Request Source: `frontend/src/App.tsx` (`fetchData`) -> `AuditTrackerView`
     - Parameters: Query `category`, `status`, `user_id`, `start_date`, `end_date`
     - Router / Service: `audit.py:get_audit_events()` -> `audit_service.list_audit_events()`
     - Database Interaction: Reads `system_audit_logs` ordered newest-first
     - Response: `200 OK` `{ total, immutability_guarantee, events: AuditEvent[] }`
-    - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator role), `422 Unprocessable Entity` (invalid date range)
+    - Error Responses: `401 Unauthorized`, `403 Forbidden`, `422 Unprocessable Entity` (invalid date range)
     """
+    # Delegate filtered chronological query of `system_audit_logs` to audit_service
     return audit_service.list_audit_events(
         db,
         category=category,
@@ -70,7 +59,6 @@ def get_audit_events(
 
 @router.post("")
 def create_audit_event(
-    request: Request,
     payload: Dict[str, Any] = Body(...),
     db: Session = Depends(get_db),
     current_user: DBUser = Depends(get_current_user),
@@ -82,11 +70,11 @@ def create_audit_event(
     - Parameters / Payload: JSON `{ category?, action?, details?, targetResource?, status?, previous_value?, new_value?, action_result?, related_batch_id?, metadata? }`
     - Router / Service: `audit.py:create_audit_event()` -> `audit_service.append_audit_event()`
     - Database Interaction: Verifies optional `related_batch_id` in `import_batches`; inserts row into `system_audit_logs`
-    - Response: `200 OK` `{ success: true, event: { id, timestamp, ip_address, ipAddress } }`
+    - Response: `200 OK` `{ success: true, event: { id, timestamp, userId, userName, userRole, ... } }`
     - Error Responses: `401 Unauthorized`, `404 Not Found` (unknown `related_batch_id`), `422 Unprocessable Entity`
     """
-    client_ip = _extract_client_ip(request)
-    return audit_service.append_audit_event(db, payload, current_user, client_ip)
+    # Persist append-only entry attributed on the server to `current_user`
+    return audit_service.append_audit_event(db, payload, current_user)
 
 
 @router.delete("/{id}")

@@ -36,10 +36,11 @@ def get_summary_data(
     end_date: Optional[date] = None,
 ) -> Dict[str, Any]:
     """Return KPI aggregates, exception counters, and KPI-gating status for the active or requested dataset scope."""
+# Validate optional date bounds before running aggregate queries
     validate_date_range(start_date, end_date)
+    # Load current threshold rules so dynamic exception/validation evaluation matches UI rules
     rules = get_current_rules(db)
-    is_sandbox = bool(batch_id and batch_id.startswith("BATCH-TEST-"))
-    mode, resolved_ids = resolve_dataset_scope(db, batch_id, include_sandbox=is_sandbox)
+    mode, resolved_ids = resolve_dataset_scope(db, batch_id)
 
     def _empty_summary_payload(
         *,
@@ -71,13 +72,14 @@ def get_summary_data(
         res["dataset_scope_mode"] = mode
         return res
 
+    # Short-circuit with explicit empty KPI structure when no active dataset is selected
     if mode == "none":
         return _empty_summary_payload(blocked=False, status_val="empty", active_bid=None)
 
-    rec_query = db.query(DBProductionRecord).filter(
-        _active_records_filter(include_sandbox=is_sandbox)
-    )
-    rec_query = apply_record_batch_scope(rec_query, db, batch_id, include_sandbox=is_sandbox)
+    # Fetch non-deleted production rows within resolved dataset scope and optional date window
+    rec_query = db.query(DBProductionRecord).filter(_active_records_filter())
+    rec_query = apply_record_batch_scope(rec_query, db, batch_id)
+    # In combined 'ALL' mode, include only KPI-released batches (never unvalidated/quarantined batches)
     if mode == "all":
         rec_query = rec_query.filter(_kpi_eligible_record_filter(db))
     if start_date:
@@ -86,6 +88,7 @@ def get_summary_data(
         rec_query = rec_query.filter(DBProductionRecord.log_date <= end_date.isoformat())
     db_records = rec_query.order_by(DBProductionRecord.row_index.asc()).all()
 
+    # Re-evaluate validation status per batch to ensure duplicate-key rules and KPI gates are strictly accurate
     effective_bid = resolved_ids[0] if mode in {"single", "active"} and resolved_ids else None
     records_by_batch: Dict[Optional[str], List[DBProductionRecord]] = {}
     for rec in db_records:
@@ -103,12 +106,12 @@ def get_summary_data(
     valid_records_cnt = len(evaluated_records) - invalid_records_cnt
     blocking_errors_cnt = len([e for e in evaluated_errors if e.severity == "critical"])
 
+    # Enforce KPI Release Gate: single-batch mode blocks KPI display if any critical validation error remains
     if effective_bid:
         batch_obj = db.query(DBImportBatch).filter_by(id=effective_bid).first()
         batch_dict = _batch_to_dict(batch_obj, db, active_batch_id=effective_bid) if batch_obj else None
         is_eligible = (
-            not effective_bid.startswith("BATCH-TEST-")
-            and invalid_records_cnt == 0
+            invalid_records_cnt == 0
             and blocking_errors_cnt == 0
             and bool(batch_dict and batch_dict.get("eligible_for_kpi"))
         )
@@ -123,8 +126,10 @@ def get_summary_data(
                 blocking_cnt=blocking_errors_cnt,
             )
 
+    # Compute Pandas vectorized plant, stage, shift, machine, and daily trend rollups
     agg_result = compute_aggregates_from_records(evaluated_records)
 
+    # Count unresolved/resolved performance exceptions linked to the currently visible records
     active_record_ids = {r.id for r in db_records}
     db_exceptions = (
         db.query(DBPerformanceException)
@@ -140,6 +145,7 @@ def get_summary_data(
     warn_ex = len([e for e in db_exceptions if e.severity == "warning" and e.status != "Resolved"])
     resolved_ex = len([e for e in db_exceptions if e.status == "Resolved"])
 
+    # Attach live exception counts and active scope metadata onto the summary response
     agg_result["aggregates"]["active_exceptions_count"] = active_ex
     agg_result["aggregates"]["critical_exceptions_count"] = crit_ex
     agg_result["aggregates"]["total_exceptions_count"] = total_ex
@@ -168,20 +174,19 @@ def get_records_data(
 ) -> Dict[str, Any]:
     """Return scoped production records, filtering out deleted and unvalidated rows unless explicitly requested."""
     validate_date_range(start_date, end_date)
-    is_sandbox = bool(batch_id and batch_id.startswith("BATCH-TEST-"))
-    mode, resolved_ids = resolve_dataset_scope(db, batch_id, include_sandbox=is_sandbox)
+    mode, resolved_ids = resolve_dataset_scope(db, batch_id)
     if mode == "none":
         return {"total": 0, "records": [], "active_batch_id": None, "dataset_scope_mode": "none"}
 
     query = db.query(DBProductionRecord)
     if not include_deleted:
-        query = query.filter(_active_records_filter(include_sandbox=is_sandbox))
+        query = query.filter(_active_records_filter())
         if not include_unvalidated and mode in {"all", "active"} and (not batch_id or batch_id == "ALL"):
             query = query.filter(_kpi_eligible_record_filter(db))
-    elif not is_sandbox:
+    else:
         query = query.filter(_production_records_filter())
 
-    query = apply_record_batch_scope(query, db, batch_id, include_sandbox=is_sandbox)
+    query = apply_record_batch_scope(query, db, batch_id)
     if start_date:
         query = query.filter(DBProductionRecord.log_date >= start_date.isoformat())
     if end_date:

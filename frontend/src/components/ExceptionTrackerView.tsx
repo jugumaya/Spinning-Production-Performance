@@ -2,12 +2,15 @@
  * Exception Detection & Triage queue filtering detected alerts by severity, workflow status,
  * spinning stage, shift, and date range with single-click and bulk status transitions.
  */
+// React state and memoization hooks for multi-dimensional exception filtering
 import React, { useState, useMemo } from 'react';
+// Shared exception status, incident record, and user RBAC session types
 import {
   PerformanceException,
   ExceptionStatus,
   UserSession
 } from '../types/index.ts';
+// Lucide icons for triage cards, workflow actions, alerts, and navigation buttons
 import {
   Search,
   AlertTriangle,
@@ -24,19 +27,23 @@ import {
   Sliders,
   Bell
 } from 'lucide-react';
+// Shared cross-tab date filter control, defaults, and inclusion helper
 import { DateRangeFilter, DATE_RANGE_DEFAULT, isInDateRange, useSharedDateRange } from './DateRangeFilter.tsx';
+// Canonical stage list and shift label formatter
 import { SPINNING_STAGES, formatShiftLabel } from '../utils/spinningConstants.ts';
+// Reusable multi-select stage filter dropdown
 import { MultiSelectStageFilter } from './MultiSelectStageFilter.tsx';
 
+// Props passed from App.tsx into ExceptionTrackerView
 interface ExceptionTrackerViewProps {
-  exceptions: PerformanceException[];
-  activeBatchId?: string | null;
-  onSelectException: (exception: PerformanceException) => void;
-  onQuickUpdateStatus: (id: string, newStatus: ExceptionStatus, note?: string) => Promise<void>;
-  onBulkUpdateStatus?: (status: ExceptionStatus, exceptionIds?: string[]) => Promise<void>;
-  onOpenNotificationHub?: () => void;
-  currentUser?: UserSession;
-  onNavigateTab?: (tab: string) => void;
+  exceptions: PerformanceException[]; // Detected exception alerts for active batch
+  activeBatchId?: string | null; // Currently selected batch ID
+  onSelectException: (exception: PerformanceException) => void; // Opens ExceptionDetailModal
+  onQuickUpdateStatus: (id: string, newStatus: ExceptionStatus, note?: string) => Promise<void>; // Single-row lifecycle update
+  onBulkUpdateStatus?: (status: ExceptionStatus, exceptionIds?: string[]) => Promise<void>; // Batch resolve action
+  onOpenNotificationHub?: () => void; // Opens NotificationModal directly
+  currentUser?: UserSession; // Authenticated user profile for RBAC gating
+  onNavigateTab?: (tab: string) => void; // Navigates back to Rules/Analysis/Import tabs
 }
 
 /**
@@ -56,17 +63,22 @@ export const ExceptionTrackerView: React.FC<ExceptionTrackerViewProps> = ({
   // Filters State
   // selectedSeverity can be: 'all' | 'critical' | 'warning' | 'active-critical' | 'active-warning'
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
+  // Workflow stage filter ('all', 'active', or one of the 4 ExceptionStatus values)
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
+  // Multi-select production stages + flag tracking manual user override
   const [selectedStages, setSelectedStages] = useState<Set<string>>(() => new Set(SPINNING_STAGES));
   const [hasManualStageSelection, setHasManualStageSelection] = useState<boolean>(false);
+  // Shift, keyword query, and shared date window filters
   const [selectedShift, setSelectedShift] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [dateRange, setDateRange] = useSharedDateRange();
+  // Bulk-action spinner and RBAC authorization warning banner
   const [isBulkProcessing, setIsBulkProcessing] = useState<boolean>(false);
   const [rbacRestrictedNotice, setRbacRestrictedNotice] = useState<string | null>(null);
 
   // Quick Action notification feedback
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
+  // RBAC guard controlling resolve/transition buttons
   const canUpdateExceptions = currentUser?.permissions.canUpdateExceptions ?? true;
 
   // =========================================================================
@@ -141,6 +153,7 @@ export const ExceptionTrackerView: React.FC<ExceptionTrackerViewProps> = ({
     return counts;
   }, [exceptions, stages]);
 
+  // True when every discovered stage is currently selected
   const isAllStagesSelected = useMemo(
     () => stages.length > 0 && stages.every(s => selectedStages.has(s)),
     [stages, selectedStages]
@@ -194,6 +207,7 @@ export const ExceptionTrackerView: React.FC<ExceptionTrackerViewProps> = ({
     });
   }, [exceptions, selectedSeverity, selectedStatus, selectedStages, selectedShift, searchQuery, dateRange]);
 
+  // True when any date, severity, workflow status, stage, shift, or search filter is narrowing results
   const isFiltered =
     dateRange.preset !== 'all' ||
     Boolean(dateRange.fromDate || dateRange.toDate) ||
@@ -343,7 +357,7 @@ export const ExceptionTrackerView: React.FC<ExceptionTrackerViewProps> = ({
             <button
               onClick={handleResolveAllExceptions}
               disabled={isBulkProcessing}
-              title="Resolve all active exceptions at once for testing and demonstration"
+              title="Mark all currently active exceptions as Resolved"
               className="px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50"
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -480,7 +494,7 @@ export const ExceptionTrackerView: React.FC<ExceptionTrackerViewProps> = ({
               onClick={handleResetWorkflow}
               className="px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-white hover:bg-emerald-100 border border-emerald-300 rounded-lg cursor-pointer shrink-0"
             >
-              Reset for Demonstration
+              Reset Workflow
             </button>
           )}
         </div>

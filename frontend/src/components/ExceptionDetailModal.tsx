@@ -2,16 +2,21 @@
  * Exception investigation modal displaying benchmark vs. actual telemetry, review history,
  * assignee selection, and lifecycle status transitions.
  */
+// React hooks for syncing draft modal edits to the selected exception record
 import React, { useEffect, useState } from 'react';
+// Modal close icon
 import { X } from 'lucide-react';
+// Shared exception and user RBAC types
 import { ExceptionStatus, PerformanceException, UserSession } from '../types/index.ts';
+// Shift display helper formatting 'Shift A' -> readable shift label
 import { formatShiftLabel } from '../utils/spinningConstants.ts';
 
+// Props passed from App.tsx when inspecting an exception row
 interface ExceptionDetailModalProps {
-  exception: PerformanceException | null;
-  currentUser?: UserSession;
-  onClose: () => void;
-  onUpdateStatus: (id: string, newStatus: ExceptionStatus, noteText: string, assignedTo?: string) => Promise<void>;
+  exception: PerformanceException | null; // Currently inspected exception; null closes modal
+  currentUser?: UserSession; // Authenticated user profile for author attribution
+  onClose: () => void; // Closes the modal without saving
+  onUpdateStatus: (id: string, newStatus: ExceptionStatus, noteText: string, assignedTo?: string) => Promise<void>; // Persists lifecycle change + review note
 }
 
 /**
@@ -24,9 +29,13 @@ export const ExceptionDetailModal: React.FC<ExceptionDetailModalProps> = ({
   onClose,
   onUpdateStatus
 }) => {
+  // Draft workflow status selected inside the 4-step progress bar
   const [selectedStatus, setSelectedStatus] = useState<ExceptionStatus>(exception?.status ?? 'New Alert');
+  // New investigation note text appended on submit
   const [newNote, setNewNote] = useState('');
+  // Investigator/technician name assigned to resolve the alert
   const [assignedTo, setAssignedTo] = useState(exception?.assigned_to || '');
+  // Disables form submission while API PATCH request is in flight
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync modal form fields whenever a different exception record is opened.
@@ -38,11 +47,14 @@ export const ExceptionDetailModal: React.FC<ExceptionDetailModalProps> = ({
     }
   }, [exception]);
 
+  // Render nothing when no exception is selected
   if (!exception) return null;
 
+  // Attribution label displayed next to the review note form
   const authorLabel = currentUser?.name
     ? `${currentUser.name} (${currentUser.roleTitle || currentUser.role})`
     : 'Authenticated Production Manager';
+  // Ordered 4-stage incident triage workflow states
   const statuses: ExceptionStatus[] = ['New Alert', 'Under Investigation', 'Action Taken', 'Resolved'];
 
   // Persists status/assignee changes and review notes, or closes immediately when nothing changed.

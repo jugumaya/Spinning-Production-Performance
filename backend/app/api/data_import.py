@@ -1,4 +1,4 @@
-"""Data Import staging, validation ingestion, batch history, activation, deletion, and reset routes.
+"""Data Import staging, validation ingestion, batch history, activation, and deletion routes.
 
 Architectural Role (API Layer — Data Import & Dataset Lifecycle):
 - Consolidates upload/staging and batch lifecycle endpoints while delegating all
@@ -6,18 +6,23 @@ Architectural Role (API Layer — Data Import & Dataset Lifecycle):
   to `backend.app.services.data_import_service`.
 """
 
+# Date query filter and JSON body typing
 from datetime import date
 from typing import Any, Dict, Optional
 
+# FastAPI routing, multipart UploadFile/Form parsing, and downloadable Response
 from fastapi import APIRouter, Body, Depends, File, Form, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+# Auth & RBAC guards (`require_production_manager_or_admin` restricts destructive batch deletes)
 from backend.app.core.dependencies import get_current_user, get_db, require_production_manager_or_admin
 from backend.app.models import DBUser
 from backend.app.services import data_import_service
+# Upload guardrails (20 MB limit + safe Content-Disposition filename helper)
 from backend.app.utils.upload_storage import MAX_UPLOAD_SIZE_BYTES, sanitize_download_filename
 
+# Mount import/staging/batch routes requiring authenticated session
 router = APIRouter(
     tags=["Data Import & Ingestion"],
     dependencies=[Depends(get_current_user)],
@@ -72,10 +77,14 @@ async def stage_uploaded_file(
     - Router / Service: `data_import.py:stage_uploaded_file()` -> `data_import_service.stage_uploaded_file_bytes()`
     - Database Interaction: Saves raw bytes under `database/uploads/`, inserts `status='uploaded'` row in `import_batches`, logs `FILE_STAGED`
     - Response: `200 OK` `{ staged: true, staged_batch_id, filename, total_rows, found_columns, preview_rows, records, format_report }`
-    - Error Responses: `400 Bad Request` (unsupported extension, blank workbook), `401 Unauthorized`, `413 Payload Too Large` (>20 MB)
+    - Error Responses: `400 Bad Request` (unsupported extension, empty/oversized >20 MB file, blank workbook), `401 Unauthorized`
     """
+    # Read at most MAX_UPLOAD_SIZE_BYTES + 1 so service can reject >20 MB uploads with HTTP 400 cleanly
     contents = await file.read(MAX_UPLOAD_SIZE_BYTES + 1)
-    return data_import_service.stage_uploaded_file_bytes(db, current_user, file.filename, contents)
+    # Stage raw file on disk, parse worksheet rows, and verify ERP column headers without altering live KPIs
+    return data_import_service.stage_uploaded_file_bytes(
+        db, current_user, file.filename, contents
+    )
 
 
 @router.post("/api/upload")
@@ -94,6 +103,7 @@ def upload_production_records(
     - Response: `200 OK` `{ success, batch_id, status, eligible_for_kpi, total_rows, valid_rows, invalid_rows, exceptions_detected, ... }`
     - Error Responses: `400 Bad Request` (header validation failure), `401 Unauthorized`, `422 Unprocessable Entity`
     """
+    # Run Tier-2 validation, quarantine defective rows, evaluate thresholds, and persist batch transactionally
     return data_import_service.process_upload_records(db, current_user, payload)
 
 
@@ -116,11 +126,14 @@ async def upload_file(
     - Router / Service: `data_import.py:upload_file()` -> `stage_uploaded_file_bytes()` + `process_upload_records()`
     - Database Interaction: Stages raw upload and commits validated/quarantined batch rows transactionally
     - Response: `200 OK` batch processing summary (same structure as `POST /api/upload`)
-    - Error Responses: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden` (operator), `413 Payload Too Large`
+    - Error Responses: `400 Bad Request` (including >20 MB / unsupported / empty), `401 Unauthorized`, `403 Forbidden`
     """
     _ = authorized
+    # Stage uploaded bytes first, then immediately feed parsed rows into process_upload_records
     contents = await file.read(MAX_UPLOAD_SIZE_BYTES + 1)
-    staged = data_import_service.stage_uploaded_file_bytes(db, current_user, file.filename, contents)
+    staged = data_import_service.stage_uploaded_file_bytes(
+        db, current_user, file.filename, contents
+    )
     return data_import_service.process_upload_records(
         db,
         current_user,
@@ -137,30 +150,8 @@ async def upload_file(
     )
 
 
-@router.post("/api/import/test-action")
-def execute_import_test_action(
-    payload: Dict[str, Any] = Body(...),
-    db: Session = Depends(get_db),
-    authorized: bool = Depends(require_production_manager_or_admin),
-    current_user: DBUser = Depends(get_current_user),
-):
-    """Execute Isolated QA Sandbox Import Scenario (`BATCH-TEST-*`).
-
-    - Endpoint: `POST /api/import/test-action` (`require_production_manager_or_admin`, gated by `ENABLE_QA_IMPORT_TESTS`)
-    - Request Source: `frontend/src/components/DataImportView.tsx` (`runQaTestAction`)
-    - Parameters / Payload: JSON `{ action: 'clean_benchmark' | 'quarantine_sample' | 'bad_headers' }`
-    - Router / Service: `data_import.py:execute_import_test_action()` -> `data_import_service.execute_import_test_action()`
-    - Database Interaction: Creates sandbox `BATCH-TEST-*` records isolated from production dashboards
-    - Response: `200 OK` sandbox validation result + created `batch_id`
-    - Error Responses: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden` (operator or QA tests disabled)
-    """
-    _ = authorized
-    return data_import_service.execute_import_test_action(db, current_user, payload)
-
-
 @router.get("/api/imports")
 def get_imports(
-    include_sandbox: bool = Query(False),
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
     db: Session = Depends(get_db),
@@ -169,7 +160,7 @@ def get_imports(
 
     - Endpoint: `GET /api/imports` (`get_current_user`)
     - Request Source: `frontend/src/App.tsx` (`fetchData`) -> `DataImportView` & `ActiveDatasetBar`
-    - Parameters: Query `include_sandbox`, `start_date`, `end_date`
+    - Parameters: Query `start_date`, `end_date`
     - Router / Service: `data_import.py:get_imports()` -> `data_import_service.list_imports()`
     - Database Interaction: Reads `import_batches` plus record/error aggregates
     - Response: `200 OK` `{ total, active_batch_id, imports: ImportBatch[] }`
@@ -177,7 +168,6 @@ def get_imports(
     """
     return data_import_service.list_imports(
         db,
-        include_sandbox=include_sandbox,
         start_date=start_date,
         end_date=end_date,
     )
@@ -256,7 +246,7 @@ def delete_dataset_batch(
     - Router / Service: `data_import.py:delete_dataset_batch()` -> `data_import_service.delete_dataset_batch()`
     - Database Interaction: Deletes `import_batches`, `production_records`, `validation_quarantine_log`, `performance_exceptions`, stored upload file, and appends `BATCH_DELETED` to `system_audit_logs`
     - Response: `200 OK` `{ success: true, deleted_batch_id, next_active_batch_id }`
-    - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator), `404 Not Found`
+    - Error Responses: `401 Unauthorized`, `403 Forbidden`, `404 Not Found`
     """
     _ = authorized
     return data_import_service.delete_dataset_batch(db, batch_id, current_user)
@@ -290,22 +280,3 @@ def get_import_batch_details(batch_id: str, db: Session = Depends(get_db)):
     - Error Responses: `401 Unauthorized`, `404 Not Found`
     """
     return data_import_service.get_import_batch_details(db, batch_id)
-
-
-@router.post("/api/reset-sample")
-def reset_sample_benchmark(
-    db: Session = Depends(get_db),
-    authorized: bool = Depends(require_production_manager_or_admin),
-):
-    """Reset Production Dataset to Bundled Benchmark Sample (Demo Mode Only).
-
-    - Endpoint: `POST /api/reset-sample` (`require_production_manager_or_admin`, gated by `ENABLE_DEMO_RESET`)
-    - Request Source: Direct admin/demo CLI or `test_api.py`
-    - Parameters / Payload: None
-    - Router / Service: `data_import.py:reset_sample_benchmark()` -> `data_import_service.reset_sample_benchmark()`
-    - Database Interaction: Restores `BATCH-INITIAL-01` benchmark records and derived exceptions
-    - Response: `200 OK` `{ success: true, batch_id: 'BATCH-INITIAL-01' }`
-    - Error Responses: `401 Unauthorized`, `403 Forbidden` (operator or demo reset disabled)
-    """
-    _ = authorized
-    return data_import_service.reset_sample_benchmark(db)

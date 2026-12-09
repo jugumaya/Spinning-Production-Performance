@@ -6,6 +6,7 @@ Architectural Role (Service Layer — Data Validation Workflows):
   KPI release gating, and clean CSV/XLSX export generation with full audit lineage.
 """
 
+# Standard library CSV/IO streams, JSON, math safety, UUIDs, and date utilities
 import csv
 import io
 import json
@@ -14,10 +15,12 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+# Excel workbook builder, FastAPI errors, and SQLAlchemy session type
 import openpyxl
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+# Core ORM models mutated during validation remediation and export logging
 from backend.app.models import (
     DBAuditEvent,
     DBImportBatch,
@@ -26,6 +29,7 @@ from backend.app.models import (
     DBUser,
     DBValidationError,
 )
+# Shared production state synchronization helpers and canonical ERP schema constants
 from backend.app.services.production_service import (
     _INTERNAL_RAW_KEYS,
     RAW_ERP_FIELDS,
@@ -48,11 +52,13 @@ from backend.app.services.production_service import (
     _trunc_str,
     get_current_rules,
 )
+# Single-row validator, duplicate-key builder, and ERP column header resolver
 from backend.app.services.validation_service import (
     build_composite_key,
     canonicalize_erp_column_name,
     validate_single_raw_record,
 )
+# Dataset scope helpers, formula neutralization, and upload storage
 from backend.app.utils.dataset_scope import apply_record_batch_scope, resolve_dataset_scope
 from backend.app.utils.date_range import validate_date_range
 from backend.app.utils.datetime_utils import utc_now
@@ -74,28 +80,27 @@ def edit_production_record(
     edited_by = current_user.full_name
     edited_by_id = current_user.id
     user_role = current_user.role_title
-    correction_method = payload.get("correction_method") or "Edit"
-    if correction_method not in {"Fix", "Edit"}:
-        correction_method = "Edit"
 
+    # Require a locator (record_id or row_index) and mandatory correction justification before editing data.
     if row_idx is None and not record_id:
         raise HTTPException(status_code=400, detail="row_index or record_id is required")
     if not audit_note:
         raise HTTPException(status_code=400, detail="Correction justification / audit_note is required.")
 
+    # Resolve the active record by stable record ID first, then fall back to row index + batch filter.
     rec = None
     if record_id:
         rec = (
             db.query(DBProductionRecord)
             .filter(DBProductionRecord.id == str(record_id))
-            .filter(_active_records_filter(include_sandbox=bool(batch_id_filter and str(batch_id_filter).startswith("BATCH-TEST-"))))
+            .filter(_active_records_filter())
             .first()
         )
     if not rec and row_idx is not None:
         q = (
             db.query(DBProductionRecord)
             .filter(DBProductionRecord.row_index == row_idx)
-            .filter(_active_records_filter(include_sandbox=bool(batch_id_filter and str(batch_id_filter).startswith("BATCH-TEST-"))))
+            .filter(_active_records_filter())
         )
         if batch_id_filter:
             q = q.filter(DBProductionRecord.import_batch_id == str(batch_id_filter))
@@ -104,6 +109,7 @@ def edit_production_record(
     if not rec:
         raise HTTPException(status_code=404, detail=f"Active record at row_index {row_idx} not found")
 
+    # Apply field corrections to both canonical ERP fields and any mapped original source column headers.
     raw_dict = _record_to_raw_dict(rec)
     prev_values: Dict[str, Any] = {}
     actual_new_values: Dict[str, Any] = {}
@@ -140,6 +146,7 @@ def edit_production_record(
                 prev_values[field] = prev_val
                 actual_new_values[field] = parsed_val
             raw_dict[field] = parsed_val
+            # Also update original aliased column keys so clean spreadsheet exports reflect the corrected cells.
             col_map = raw_dict.get("_column_mapping") if isinstance(raw_dict.get("_column_mapping"), dict) else {}
             for raw_k in list(raw_dict.keys()):
                 if raw_k in _INTERNAL_RAW_KEYS or raw_k == "_column_mapping":
@@ -154,11 +161,9 @@ def edit_production_record(
     raw_dict["edit_note"] = audit_note
 
     # Recompute the target batch once so composite-key duplicates, KPIs, and exceptions stay synchronized.
-    is_sandbox_rec = bool(rec.import_batch_id and rec.import_batch_id.startswith("BATCH-TEST-"))
     _recompute_records_and_exceptions(
         db,
-        sandbox_batch_id=rec.import_batch_id if is_sandbox_rec else None,
-        target_batch_id=rec.import_batch_id if not is_sandbox_rec else None,
+        target_batch_id=rec.import_batch_id,
     )
     _sync_validation_quarantine_log(
         db,
@@ -181,7 +186,7 @@ def edit_production_record(
     now_utc = utc_now()
     validation_result_label = "Valid" if rec.is_valid else "Invalid (Errors Remaining)"
     changed_summary = ", ".join(actual_new_values.keys()) if actual_new_values else ", ".join(updated_fields.keys())
-    audit_action = "RECORD_FIX_PRESET" if correction_method == "Fix" else "RECORD_EDIT_CORRECTION"
+    audit_action = "RECORD_EDIT_CORRECTION"
 
     audit = DBAuditEvent(
         id=f"AUD-{uuid.uuid4().hex[:8].upper()}",
@@ -192,7 +197,7 @@ def edit_production_record(
         category="USER_OPERATION",
         action=audit_action,
         details=(
-            f"[{correction_method}] Remediated {rec.production_order_id or rec.id} "
+            f"[Edit] Corrected {rec.production_order_id or rec.id} "
             f"(Row #{rec.row_index}, {rec.machine_id}, fields: {changed_summary}): {audit_note} "
             f"-> Result: {validation_result_label}"
         ),
@@ -215,7 +220,7 @@ def edit_production_record(
             "fields_corrected": list((actual_new_values or updated_fields).keys()),
             "previous_values": prev_values,
             "corrected_values": actual_new_values or updated_fields,
-            "correction_method": correction_method,
+            "correction_method": "Edit",
             "validation_result": validation_result_label,
             "audit_note": audit_note,
         }),
@@ -229,7 +234,6 @@ def edit_production_record(
         "is_valid": rec.is_valid,
         "remaining_record_errors": serialized_errs,
         "batch": _batch_to_dict(batch_obj, db) if batch_obj else None,
-        "correction_method": correction_method,
         "audit_event_id": audit.id,
         "message": "Record updated and re-validated against active rules." if rec.is_valid else "Record updated, but validation still reports blocking errors.",
     }
@@ -271,14 +275,14 @@ def soft_delete_record_by_index(
         rec = (
             db.query(DBProductionRecord)
             .filter(DBProductionRecord.id == str(target_record_id))
-            .filter(_active_records_filter(include_sandbox=bool(target_batch_id and str(target_batch_id).startswith("BATCH-TEST-"))))
+            .filter(_active_records_filter())
             .first()
         )
     if not rec:
         q = (
             db.query(DBProductionRecord)
             .filter(DBProductionRecord.row_index == row_index)
-            .filter(_active_records_filter(include_sandbox=bool(target_batch_id and str(target_batch_id).startswith("BATCH-TEST-"))))
+            .filter(_active_records_filter())
         )
         if target_batch_id:
             q = q.filter(DBProductionRecord.import_batch_id == str(target_batch_id))
@@ -305,6 +309,7 @@ def soft_delete_record_by_index(
         "input_qty_kg": rec.input_qty_kg,
     }
 
+    # Soft-deletion excludes corrupt/duplicate rows from KPI math and closes open alerts without losing DB audit trail.
     rec.is_deleted = True
     rec.is_valid = False
     rec.deleted_at = now_utc
@@ -326,11 +331,10 @@ def soft_delete_record_by_index(
     )
     db.flush()
 
-    is_sandbox_rec = bool(rec_batch_id and rec_batch_id.startswith("BATCH-TEST-"))
+    # Recompute peer rows in case removing this record clears a DUPLICATE_RECORD conflict on another row.
     _recompute_records_and_exceptions(
         db,
-        sandbox_batch_id=rec_batch_id if is_sandbox_rec else None,
-        target_batch_id=rec_batch_id if not is_sandbox_rec else None,
+        target_batch_id=rec_batch_id,
     )
     batch_obj = _sync_batch_counters_and_status(db, rec_batch_id)
     _apply_deferred_replacement_if_ready(
@@ -397,19 +401,18 @@ def get_validation_errors_data(
 ) -> Dict[str, Any]:
     """List enriched Tier 1 and Tier 2 validation errors/warnings for records within the active or selected batch."""
     validate_date_range(start_date, end_date)
-    is_sandbox = bool(batch_id and batch_id.startswith("BATCH-TEST-"))
-    mode, _ = resolve_dataset_scope(db, batch_id, include_sandbox=is_sandbox)
+    mode, _ = resolve_dataset_scope(db, batch_id)
     if mode == "none":
         return {"total": 0, "errors": []}
 
     query = db.query(DBProductionRecord).filter(
-        _active_records_filter(include_sandbox=is_sandbox)
+        _active_records_filter()
     ).filter(
         DBProductionRecord.validation_errors_json.isnot(None),
         DBProductionRecord.validation_errors_json != "",
         DBProductionRecord.validation_errors_json != "[]",
     )
-    query = apply_record_batch_scope(query, db, batch_id, include_sandbox=is_sandbox)
+    query = apply_record_batch_scope(query, db, batch_id)
     if start_date:
         query = query.filter(DBProductionRecord.log_date >= start_date.isoformat())
     if end_date:
@@ -430,8 +433,8 @@ def revalidate_batch_records(
     edited_by_id = current_user.id
     user_role = current_user.role_title
 
-    is_sandbox_batch = bool(batch_id and str(batch_id).startswith("BATCH-TEST-"))
-    pre_query = db.query(DBProductionRecord).filter(_active_records_filter(include_sandbox=is_sandbox_batch))
+    # Snapshot pre-revalidation error keys so the UI can report resolved vs newly discovered issues.
+    pre_query = db.query(DBProductionRecord).filter(_active_records_filter())
     if batch_id:
         pre_query = pre_query.filter_by(import_batch_id=batch_id)
     pre_records = pre_query.all()
@@ -443,8 +446,7 @@ def revalidate_batch_records(
 
     all_records, _evaluated = _recompute_records_and_exceptions(
         db,
-        sandbox_batch_id=batch_id if is_sandbox_batch else None,
-        target_batch_id=batch_id if not is_sandbox_batch else None,
+        target_batch_id=batch_id,
     )
     _apply_deferred_replacement_if_ready(
         db,
@@ -460,6 +462,7 @@ def revalidate_batch_records(
         for e in json.loads(r.validation_errors_json or "[]"):
             post_err_keys.add((r.row_index, e.get("field"), e.get("code")))
 
+    # Calculate before/after error delta counts across the validated dataset.
     resolved_errors = len(prev_err_keys - post_err_keys)
     remaining_errors = len(post_err_keys)
     newly_detected_errors = len(post_err_keys - prev_err_keys)
@@ -606,6 +609,7 @@ def resolve_validation_issue(
             "message": f"Record Row #{rec.row_index} is soft-deleted; issue is already resolved.",
         }
 
+    # Re-check composite uniqueness against earlier rows in the same batch before confirming issue resolution.
     rules = get_current_rules(db)
     raw_dict = _record_to_raw_dict(rec)
     comp_key, has_comp_key = build_composite_key(raw_dict)
@@ -613,7 +617,7 @@ def resolve_validation_issue(
     if rules.enforce_unique_shift_machine_stage and has_comp_key:
         peer_query = (
             db.query(DBProductionRecord)
-            .filter(_active_records_filter(include_sandbox=bool(rec.import_batch_id and rec.import_batch_id.startswith("BATCH-TEST-"))))
+            .filter(_active_records_filter())
             .filter(DBProductionRecord.id != rec.id)
         )
         if rec.import_batch_id:
@@ -642,6 +646,7 @@ def resolve_validation_issue(
     _sync_validation_quarantine_log(db, [rec], resolved_by=actor_name)
     db.flush()
 
+    # Block manual resolution if the underlying critical validation failure still reproduces on live values.
     if live_match is not None and live_match.severity == "critical":
         db.commit()
         raise HTTPException(
@@ -662,6 +667,7 @@ def resolve_validation_issue(
         .first()
     )
     now_utc = utc_now()
+    # Non-critical warnings may be acknowledged directly; critical issues require passing re-validation above.
     is_warning = live_match is not None and live_match.severity == "warning"
     action_code = "VALIDATION_WARNING_VERIFIED" if is_warning else "VALIDATION_ISSUE_RESOLVED"
     action_label = "warning_verified" if is_warning else "verified_resolved"
@@ -728,12 +734,7 @@ def release_batch_to_kpi(
     released_by_id = current_user.id
     user_role = current_user.role_title
 
-    if batch_id and str(batch_id).startswith("BATCH-TEST-"):
-        raise HTTPException(status_code=400, detail="QA sandbox batches cannot be released to KPI calculations.")
-
-    rec_query = db.query(DBProductionRecord).filter(
-        _active_records_filter(include_sandbox=bool(batch_id and str(batch_id).startswith("BATCH-TEST-")))
-    )
+    rec_query = db.query(DBProductionRecord).filter(_active_records_filter())
     if batch_id:
         rec_query = rec_query.filter_by(import_batch_id=batch_id)
     active_recs = rec_query.all()
@@ -741,6 +742,7 @@ def release_batch_to_kpi(
     invalid_cnt = len([r for r in active_recs if not r.is_valid])
     valid_cnt = len([r for r in active_recs if r.is_valid])
 
+    # Zero-error quality gate: refuse KPI promotion if any active record in the batch remains invalid.
     if valid_cnt == 0 or invalid_cnt > 0:
         raise HTTPException(
             status_code=400,
@@ -757,7 +759,8 @@ def release_batch_to_kpi(
         batch_obj.invalid_rows = 0
 
     now_utc = utc_now()
-    if batch_id and not str(batch_id).startswith("BATCH-TEST-"):
+    # Promote this batch to the active dashboard dataset and finalize any pending dataset replacement marker.
+    if batch_id:
         _set_single_active_batch(db, str(batch_id))
     _apply_deferred_replacement_if_ready(
         db,
@@ -850,18 +853,18 @@ def _validated_export_records(
     end_date: Optional[date] = None,
 ) -> List[DBProductionRecord]:
     """Query strictly validated, non-deleted records for export, raising HTTP 409 if any critical errors remain."""
+    # Verify that the targeted scope exists and contains zero un-remediated validation errors.
     validate_date_range(start_date, end_date)
-    is_sandbox = bool(batch_id and batch_id.startswith("BATCH-TEST-"))
-    mode, resolved_ids = resolve_dataset_scope(db, batch_id, include_sandbox=is_sandbox)
+    mode, resolved_ids = resolve_dataset_scope(db, batch_id)
     if mode == "none":
         raise HTTPException(status_code=409, detail="No active dataset is selected for export.")
 
     records = (
         db.query(DBProductionRecord)
-        .filter(_active_records_filter(include_sandbox=is_sandbox))
+        .filter(_active_records_filter())
         .order_by(DBProductionRecord.row_index.asc())
     )
-    records = apply_record_batch_scope(records, db, batch_id, include_sandbox=is_sandbox)
+    records = apply_record_batch_scope(records, db, batch_id)
     effective_bid = resolved_ids[0] if mode in {"single", "active"} and resolved_ids else None
     if mode in {"all", "legacy_unbatched"} or not effective_bid:
         records = records.filter(_kpi_eligible_record_filter(db))
@@ -893,6 +896,7 @@ def _validated_export_records(
 
 def _export_columns(batch_id: Optional[str], records: List[DBProductionRecord]) -> List[str]:
     """Resolve exact output headers matching the original uploaded spreadsheet (or raw JSON fallback)."""
+    # Prefer headers directly from the preserved uploaded source file so round-trip ERP re-imports work cleanly.
     original_file = _find_original_upload_file(batch_id) if batch_id else None
     if original_file and original_file.exists():
         try:
@@ -902,6 +906,7 @@ def _export_columns(batch_id: Optional[str], records: List[DBProductionRecord]) 
         except Exception as exc:
             raise HTTPException(status_code=422, detail=f"Could not read the original ERP column structure: {exc}")
 
+    # Fall back to the raw JSON keys captured during import if the original file is absent on disk.
     if records and records[0].raw_record_json:
         raw_record = json.loads(records[0].raw_record_json)
         if isinstance(raw_record, dict):
@@ -954,6 +959,7 @@ def export_clean_xlsx_bytes(
     records = _validated_export_records(db, batch_id, start_date, end_date)
     columns = _export_columns(batch_id, records)
 
+    # Neutralize Excel formula prefixes (`=`, `+`, `-`, `@`) on every header and cell during serialization.
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Validated_Production_Data"
@@ -991,6 +997,7 @@ def export_clean_csv_text(
     columns = _export_columns(batch_id, records)
     output = io.StringIO()
     writer = csv.writer(output)
+    # Apply CSV formula-injection escaping on headers and rows to protect Excel desktop users.
     writer.writerow([sanitize_spreadsheet_cell(col) for col in columns])
     for r in records:
         writer.writerow([sanitize_spreadsheet_cell(val) for val in _raw_export_values(r, columns)])

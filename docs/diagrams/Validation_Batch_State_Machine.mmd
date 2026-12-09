@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> uploaded : POST /api/upload-file/stage
+    uploaded --> quarantined : POST /api/upload (invalid_rows > 0)
+    uploaded --> validated : POST /api/upload (invalid_rows == 0)
+    quarantined --> quarantined : Edit / Soft-Delete / Revalidate (invalid_rows > 0)
+    quarantined --> validated : POST /api/validation/release-kpi (invalid_rows == 0)
+    validated --> completed : Active KPI Scope Released (is_active_scope=true)
+    completed --> [*] : DELETE /api/imports/{batch_id}

@@ -2,8 +2,10 @@
  * Brand logo badge for Euro Bangla iT rendered in the main sidebar navigation,
  * shared footer, public landing page, and login screens with light/dark contrast presets.
  */
+// Core React library for functional component typing
 import React from 'react';
 
+// Display scale and surface contrast configuration for the corporate logo lockup
 export interface BrandLogoProps {
   size?: 'xs' | 'sm' | 'md' | 'lg';
   variant?: 'onDark' | 'onLight';

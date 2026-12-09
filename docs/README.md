@@ -1,62 +1,66 @@
-# Documentation Hub (`docs/README.md`)
+# Documentation Hub (`docs/`)
 
-**Project:** EuroBangla IT — Spinning Production Performance Monitoring, Analysis & Exception Detection System  
-**Architecture Summary:** React 19 + TypeScript + Vite 8 + Tailwind CSS v4 | Python 3.11+ FastAPI (`v2.2.0`) | SQLAlchemy 2.x + Alembic (`0001_initial_migration`) + Psycopg 3 | Supabase Auth & Supabase PostgreSQL 15+
+**Project:** EuroBangla IT — Spinning Production Performance Monitoring, Analysis and Exception Detection System  
+**Organization:** EuroBangla IT — Spinning Division  
+**Single Source of Truth:** Verified directly against `/frontend/src/`, `/backend/app/`, `/alembic/versions/0001_initial_migration.py`, `/database/supabase_schema.sql`, and `/backend/tests/test_api.py`.
 
-Canonical audit, structure, database, API, and cleanup documents live at the repository root alongside detailed architecture, academic, and operations guides in `docs/`.
-
----
-
-## Root Technical & Audit Deliverables
-
-| File | Scope |
-| :--- | :--- |
-| [../PROJECT_CODE_AUDIT.md](../PROJECT_CODE_AUDIT.md) | Complete code-level audit report: bugs/hooks fixed, security hardening, schema parity, and observed verification checks |
-| [../FILE_STRUCTURE_DOCUMENTATION.md](../FILE_STRUCTURE_DOCUMENTATION.md) | Complete current repository tree with layer-by-layer and MVC responsibilities |
-| [../DATABASE_TECHNICAL_DOCUMENTATION.md](../DATABASE_TECHNICAL_DOCUMENTATION.md) | Authoritative 9-table / 164-column / 13-index PostgreSQL schema, Alembic `0001`–`0003`, triggers, and Supabase Auth UUID sync |
-| [../API_DOCUMENTATION.md](../API_DOCUMENTATION.md) | Complete REST API endpoint catalog across all 11 FastAPI routers and 51 route handlers |
-| [../CLEANUP_CHANGELOG.md](../CLEANUP_CHANGELOG.md) | Log of obsolete/duplicate markdown files and stale artifacts deleted during project cleanup |
-| [../CODE_CLEANUP_CHANGELOG.md](../CODE_CLEANUP_CHANGELOG.md) | File-by-file log of dead code, unused imports/props, duplicate helpers, and bug/security fixes |
-| [../walkthrough.md](../walkthrough.md) | End-to-end engineering walkthrough, Security Summary, and verification PoC record |
-| [../README.md](../README.md) | Main project overview, setup summary, and quick start |
-| [../COMMANDS.md](../COMMANDS.md) | Local development, Alembic migration, build, and test command reference |
-| [../MVC.md](../MVC.md) | Mapping of existing FastAPI + React codebase layers to MVC architecture |
-| [../frontend.md](../frontend.md) | Frontend React SPA architecture and page-by-page component breakdown |
-| [../question.md](../question.md) | Assessment viva questions and technical answers |
+All project documentation is centralized strictly inside **`docs/`** (Markdown guides at `docs/*.md`, architecture diagrams in [`docs/diagrams/`](./diagrams/), and compiled academic/defense PDF & LaTeX deliverables in [`docs/academic-report/`](./academic-report/)).
 
 ---
 
-## Detailed Guides in `docs/`
+## 1. Root Guides
 
-### Core Architecture, Code & Design
-| File | Scope |
+| Document | Description |
 | :--- | :--- |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | 3-tier system architecture, authentication & ingestion Mermaid flows, and implemented vs. roadmap boundaries |
-| [WEBSITE_DOCUMENTATION.md](./WEBSITE_DOCUMENTATION.md) | Frontend SPA shell (`App.tsx`), canonical tabs, UI components, RBAC gates, charts, and client exports |
-| [DESIGN.md](./DESIGN.md) | 4-part software design specification across UI, FastAPI backend, PostgreSQL schema, and end-to-end integration |
-| [TECH_STACK_AND_SYSTEM_WORKFLOW.md](./TECH_STACK_AND_SYSTEM_WORKFLOW.md) | Verified package/version inventory and system workflow diagrams |
-| [model.md](./model.md) | SDLC paradigms (8 models), comparison, hybrid recommended model, and 7 software engineering system models |
-| [database_management_system.md](./database_management_system.md) | AS-IS/TO-BE Rich Pictures, 3-level DB design, ERD, relational schema, normalization, 181-column data dictionary, and DB security |
-| [diagram.md](./diagram.md) | Complete WBS, Gantt/CPM, DFDs (Level 0–2), UML structural & behavioral diagrams, architecture, and workflow diagrams |
+| [`README.md`](../README.md) | Repository overview, core architecture summary, key capabilities, and quick verification commands |
+| [`COMMANDS.md`](../COMMANDS.md) | Step-by-step PowerShell/Bash installation, Supabase setup, Alembic `0001` runbook, and verification commands |
+| [`AGENTS.md`](../AGENTS.md) | Repository architectural boundaries, coding standards, and verification instructions |
 
-### Requirements, Product & Academic Evaluation
-| File | Scope |
-| :--- | :--- |
-| [SRS.md](./SRS.md) | ISO/IEC/IEEE 29148:2018 Software Requirements Specification (`FR-001..FR-020`, `NFR-001..NFR-012`, traceability) |
-| [PRD.md](./PRD.md) | Product Requirements Document: personas, industrial pain points, scope, KPI definitions, and explicit non-goals |
-| [FEATURES.md](./FEATURES.md) | End-to-end operational feature catalog across all UI views and backend routers |
-| [PROJECT_PROPOSAL.md](./PROJECT_PROPOSAL.md) | Preserved academic capstone proposal (`Jugumaya Saha Disha`, IUB) with architecture synchronization notes |
-| [PRESENTATION.md](./PRESENTATION.md) | Faculty presentation script, live demo walkthrough targets, and Q&A bank |
+---
 
-### Integrations, Setup, Security, Testing & Operations
-| File | Scope |
+## 2. Project Fundamentals & Requirements
+
+| Document | Scope Covered |
 | :--- | :--- |
-| [SUPABASE.md](./SUPABASE.md) | Supabase Auth JWT/JWKS flow, PgBouncer pooler config, DB RBAC, RLS boundary, and SQL Editor queries |
-| [INTEGRATION.md](./INTEGRATION.md) | External & internal integration points (ERP CSV/XLS/XLSX, Supabase Auth/PostgreSQL, Render, Vercel) |
-| [INSTALLATION_GUIDE.md](./INSTALLATION_GUIDE.md) | Step-by-step local installation guide for Windows PowerShell and macOS/Linux Bash |
-| [VS_CODE.md](./VS_CODE.md) | Windows VS Code two-terminal launch guide, `.venv` setup, Tailwind CSS `files.associations`, and troubleshooting |
-| [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) | Production deployment guide for Vercel (`vercel.json`), Render (`render.yaml`), and Supabase |
-| [AUTHORIZATION_SECURITY.md](./AUTHORIZATION_SECURITY.md) | Cryptographic JWT verification, DB RBAC matrix, audit log immutability, and environment hygiene |
-| [TESTING_DOCUMENTATION.md](./TESTING_DOCUMENTATION.md) | Automated `pytest` integration suite (`test_api.py`), manual UI QA checklist, and test coverage notes |
-| [DEBUGGING.md](./DEBUGGING.md) | Diagnostic playbook for FastAPI startup, PgBouncer, Auth `401/403`, quarantined uploads, and Vite CSS errors |
-| [README.md](./README.md) | This centralized documentation navigation index |
+| [`PROJECT_OVERVIEW.md`](./PROJECT_OVERVIEW.md) | Project Overview, Problem Statement, Objectives, Scope, Existing vs. Proposed System, Implementation Status Matrix, Zero-ERP Mutation Guarantee, and Stakeholders |
+| [`SRS.md`](./SRS.md) | Software Requirements Specification (`FR-01`–`FR-15`, `NFR-01`–`NFR-05`), User/Hardware/Software Requirements, Two-Role Permissions Matrix, Use Cases (`UC-01`–`UC-09`), Feasibility, and System Constraints |
+
+---
+
+## 3. Architecture & Technical Implementation
+
+| Document | Scope Covered |
+| :--- | :--- |
+| [`SYSTEM_ARCHITECTURE.md`](./SYSTEM_ARCHITECTURE.md) | Three-Tier System Architecture, SDD Design Rationale, Component Relationships, Complete File & Folder Structure, Startup Lifecycle, and Deployment Topology |
+| [`SYSTEM_WORKFLOW.md`](./SYSTEM_WORKFLOW.md) | End-to-End Operational & Technical Workflows A–F (Auth/RBAC, Staging, Quarantine Remediation, KPIs/Exceptions, Reports, Audit) |
+| [`FRONTEND_IMPLEMENTATION.md`](./FRONTEND_IMPLEMENTATION.md) | React 19 + TypeScript 7 + Vite 8 + Tailwind CSS v4 Implementation (`App.tsx`, 10 `VALID_TABS`, 21 components, and 7 utilities) |
+| [`BACKEND_IMPLEMENTATION.md`](./BACKEND_IMPLEMENTATION.md) | Python FastAPI 4-Layer Implementation (11 routers / 57 endpoints, 14 domain services, 8 ORM model modules, 5 Pydantic schema modules, 7 utilities) |
+| [`API_REFERENCE.md`](./API_REFERENCE.md) | Complete REST API Endpoint Reference (57 handlers across 11 routers), Authentication Headers, Query/Body Contracts, and HTTP Status Taxonomy |
+| [`DATABASE_ERD.md`](./DATABASE_ERD.md) | Supabase PostgreSQL 15+ Architecture, Mermaid `erDiagram`, Logical Relationships (`0` DDL FKs), 13 Indexes, PgBouncer Safety, No-RLS Boundary, and Single Alembic `0001_initial_migration` Governance |
+| [`DATABASE_ERD.drawio`](./DATABASE_ERD.drawio) | Editable Draw.io (`mxGraph` XML) Entity-Relationship Diagram |
+| [`DATA_DICTIONARY.md`](./DATA_DICTIONARY.md) | Authoritative Table-by-Table Column Specification across all 9 Tables and 163 Columns |
+| [`SECURITY_AND_ACCESS_CONTROL.md`](./SECURITY_AND_ACCESS_CONTROL.md) | Supabase Auth JWT/JWKS/HS256 Verification, Strict Two-Role PostgreSQL RBAC (`admin`, `production_manager`), Zero Auto-Provisioning, Zero IP Tracking, Audit Immutability (`403`), and Formula-Safe Exports |
+
+---
+
+## 4. Business Logic, Quality Assurance & Operations
+
+| Document | Scope Covered |
+| :--- | :--- |
+| [`BUSINESS_LOGIC_AND_VALIDATION.md`](./BUSINESS_LOGIC_AND_VALIDATION.md) | Data Import Staging & Alias Mapping, Two-Tier Data Validation & Quarantine Lab, Vectorized Ratio-of-Sums KPI Formulas, Production & Machine Analysis (`16` machines, `downtime_mins`), Thresholds & Exception Detection, Audit Tracking, and Reports & Exports |
+| [`CODE_ANALYSIS.md`](./CODE_ANALYSIS.md) | Codebase Inventory, Static Type/Syntax & Unused-Symbol Audit (`0` dead imports/code), and Inline Documentation Standards |
+| [`TESTING_AND_QA.md`](./TESTING_AND_QA.md) | Testing Strategy, Static Check Results (`PASSED`), 18 PostgreSQL Integration Test Cases (`test_api.py`, execution boundaries), Error Handling, Requirements Traceability Matrix, and Known Limitations |
+| [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md) | Prerequisites, Local Installation, Environment Variables (`.env.example`), Vercel Frontend Deployment, Render Backend Deployment, Supabase PostgreSQL & Alembic Setup, and Troubleshooting |
+| [`USER_MANUAL.md`](./USER_MANUAL.md) | Step-by-Step Operational Guide for Plant Administrators and Production Managers with Sample Datasets |
+
+---
+
+## 5. System Diagrams & Academic Deliverables
+
+| Document / Folder | Scope Covered |
+| :--- | :--- |
+| [`DIAGRAMS.md`](./DIAGRAMS.md) | Master Index of all 18 System/UML Diagrams ([`docs/diagrams/`](./diagrams/)) |
+| [`FINAL_ACADEMIC_REPORT.md`](./FINAL_ACADEMIC_REPORT.md) | Complete Final Academic & Internship Defense Report including References and Appendices |
+| [`DEFENSE_PRESENTATION.md`](./DEFENSE_PRESENTATION.md) | Complete 23-Slide Academic Defense Presentation Deck with Speaker Notes |
+| [`docs/diagrams/`](./diagrams/) | 18 Mermaid (`.mmd`) definitions + 18 vector `.svg` architecture, ERD, DFD, state-machine, and workflow diagrams |
+| [`docs/academic-report/`](./academic-report/) | Compiled LaTeX source (`FINAL_ACADEMIC_REPORT.tex`) and PDF artifacts (`FINAL_ACADEMIC_REPORT.pdf`, `EuroBangla_Defense_Presentation.pdf`, `Internship_Final_Report.pdf`) |

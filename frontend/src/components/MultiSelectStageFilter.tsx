@@ -2,9 +2,12 @@
  * Accessible multi-select dropdown filter allowing independent toggling of spinning stages
  * across analytical views, trends, and report previews.
  */
+// React hooks for popover visibility, DOM click-outside detection, and memoized labels
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+// Stage filter trigger and checkbox icons
 import { ChevronDown, Check, Layers } from 'lucide-react';
 
+// Props controlling available stages, active selection Set, and optional per-stage counts
 interface MultiSelectStageFilterProps {
   stages: string[];
   selectedStages: Set<string>;
@@ -97,6 +100,7 @@ export const MultiSelectStageFilter: React.FC<MultiSelectStageFilterProps> = ({
 
   return (
     <div ref={containerRef} className={`relative inline-block ${className}`}>
+      {/* Trigger button showing selected stage count or abbreviated names */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
@@ -124,6 +128,7 @@ export const MultiSelectStageFilter: React.FC<MultiSelectStageFilterProps> = ({
         />
       </button>
 
+      {/* Dropdown popover with Select All / Clear controls and stage checkboxes */}
       {isOpen && (
         <div
           className={`absolute z-40 mt-1.5 w-72 rounded-xl border border-slate-200 bg-white shadow-xl ${

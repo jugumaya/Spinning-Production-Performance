@@ -1,0 +1,12 @@
+flowchart LR
+    EXT_ERP["External Upstream ERP\nSpreadsheet Exports"]
+    EXT_USR["Authenticated Mill Users\n(Admin / Production Manager)"]
+    EXT_AUTH["Supabase Auth\nJWT Issuer"]
+    PROC(("0.0\nEuroBangla IT\nSpinning Monitoring\n& Governance Platform"))
+    DB[("Supabase PostgreSQL\n9 Tables")]
+
+    EXT_ERP -->|".csv / .xls / .xlsx <= 20MB"| PROC
+    EXT_USR <-->|"Credentials / Filters / Triage / Reports"| PROC
+    PROC <-->|"JWT Verification"| EXT_AUTH
+    PROC <-->|"Validated Records, KPIs, Rules, Audit"| DB
+    PROC -->|"Sanitized PDF / XLSX / CSV"| EXT_USR

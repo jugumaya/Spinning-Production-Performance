@@ -5,7 +5,7 @@
 -- Note: Operational production tables intentionally start empty until CSV/Excel import.
 -- ============================================================================
 
--- 1. Default Factory Threshold Rules & Notification Settings ('default')
+-- 1. Default Factory Threshold Rules & Notification Settings ('default'; idempotent upsert)
 INSERT INTO threshold_rules (
     id,
     min_target_achievement_critical,
@@ -36,25 +36,16 @@ INSERT INTO threshold_rules (
     'System Initializer'
 ) ON CONFLICT (id) DO NOTHING;
 
--- 2. Authorized Internal RBAC Accounts (linked by email/UUID on Supabase login)
-INSERT INTO users (
-    id,
-    username,
-    email,
-    full_name,
-    role,
-    role_title,
-    department,
-    avatar_initials,
-    password_hash,
-    is_active,
-    created_at
-) VALUES
-    ('USR-QA-01', 'disha.qa', 'jugumayasahadisha@gmail.com', 'Jugumaya Saha Disha', 'production_manager', 'Production Manager (Lead QA & Spinning Operations)', 'Quality Assurance & Spinning Operations', 'JD', NULL, true, NOW()),
-    ('USR-GM-02', 'tariqul.gm', 'tariqul.islam@eurobangla-it.com', 'Engr. Tariqul Islam', 'admin', 'Admin (Plant Operations Administrator)', 'Executive Plant Administration', 'TI', NULL, true, NOW()),
-    ('USR-SUP-03', 'rashidul.sup', 'rashidul.hasan@eurobangla-it.com', 'Rashidul Hasan', 'production_manager', 'Production Manager (Ring Spinning Floor - Shift B)', 'Ring Spinning Floor - Shift B (Evening Shift)', 'RH', NULL, true, NOW()),
-    ('USR-OP-04', 'karim.op', 'karim.uddin@eurobangla-it.com', 'Karim Uddin', 'operator', 'Operator (Spinning Frame Mill Operator)', 'Ring Frame Bank #3', 'KU', NULL, true, NOW())
-ON CONFLICT (id) DO NOTHING;
+-- 2. Initial Admin User Authorization (Manual Only — No Pre-Seeded Accounts)
+-- Create your Administrator account in Supabase Authentication -> Users first, then register
+-- its email/UUID manually in PostgreSQL (or manage additional users via the Admin UI):
+-- INSERT INTO users (
+--     id, supabase_user_id, username, email, full_name, role, role_title, department, avatar_initials, is_active, created_at
+-- ) VALUES (
+--     'USR-ADMIN-01', '<SUPABASE_AUTH_UUID>', 'plant.admin', 'admin@your-domain.com',
+--     'Plant Administrator', 'admin', 'Admin (Plant Operations Administrator)',
+--     'Executive Plant Administration', 'PA', true, NOW()
+-- );
 
 -- 3. Initial System Audit Marker in system_audit_logs
 INSERT INTO system_audit_logs (
@@ -68,7 +59,6 @@ INSERT INTO system_audit_logs (
     details,
     target_resource,
     status,
-    ip_address,
     metadata_json
 ) VALUES (
     'AUD-INIT-001',
@@ -78,9 +68,8 @@ INSERT INTO system_audit_logs (
     'Core Service',
     'AUTH',
     'INITIALIZE_PERSISTENCE',
-    'PostgreSQL persistent storage initialized with clean baseline configuration and RBAC profiles.',
+    'PostgreSQL persistent storage initialized with clean baseline configuration.',
     'Relational Database',
     'SUCCESS',
-    '127.0.0.1',
     '{}'
 ) ON CONFLICT (id) DO NOTHING;

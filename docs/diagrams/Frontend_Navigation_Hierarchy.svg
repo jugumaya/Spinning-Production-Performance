@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 560" width="1080" height="560">
+  <defs>
+    <marker id="arrow_end" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#334155"/>
+    </marker>
+    <marker id="arrow_start" markerWidth="9" markerHeight="7" refX="1" refY="3.5" orient="auto">
+      <polygon points="9 0, 0 3.5, 9 7" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1080" height="560" fill="#ffffff"/>
+  <rect x="0" y="0" width="1080" height="58" fill="#0a1e3f"/>
+  <text x="24" y="26" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="bold" fill="#ffffff">17. Frontend Navigation &amp; Workspace View Hierarchy</text>
+  <text x="24" y="45" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#cbd5e1">Public Entry -&gt; LoginPage -&gt; Authenticated Shell (10 VALID_TABS / 9 Operational Views)</text>
+<rect x="40" y="245" width="190" height="70" rx="8" fill="#0a1e3f" stroke="#0a1e3f" stroke-width="2"/>
+  <text x="135.0" y="266.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#ffffff">App.tsx Auth Gate</text>
+  <text x="135.0" y="283.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">Supabase Session</text>
+  <text x="135.0" y="300.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">+ /api/auth/me</text>
+  <rect x="275" y="115" width="200" height="62" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="375.0" y="141.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">PublicLandingView</text>
+  <text x="375.0" y="158.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">6 Stages Showcase</text>
+  <rect x="520" y="115" width="190" height="62" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="615.0" y="141.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">LoginPage</text>
+  <text x="615.0" y="158.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Email / Recovery</text>
+  <rect x="275" y="250" width="220" height="70" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="385.0" y="271.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Persistent Shell</text>
+  <text x="385.0" y="288.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Sidebar, Header, Footer,</text>
+  <text x="385.0" y="305.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">ActiveDatasetBar</text>
+  <rect x="560" y="210" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="677.5" y="237.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">dashboard -&gt; DashboardView</text>
+  <rect x="815" y="210" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="932.5" y="237.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">analysis -&gt; PerformanceAnalysisView</text>
+  <rect x="560" y="275" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="677.5" y="302.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">exceptions -&gt; ExceptionTrackerView</text>
+  <rect x="815" y="275" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="932.5" y="302.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">rules -&gt; RulesConfigView</text>
+  <rect x="560" y="340" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="677.5" y="367.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">import -&gt; DataImportView</text>
+  <rect x="815" y="340" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="932.5" y="367.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">validation -&gt; DataValidationView</text>
+  <rect x="560" y="405" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="677.5" y="432.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">comparison -&gt; MachineComparison</text>
+  <rect x="815" y="405" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="932.5" y="432.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">audit | security -&gt; AuditTracker (+Users)</text>
+  <rect x="560" y="470" width="235" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="677.5" y="497.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">reports -&gt; ReportsView</text>
+  <rect x="815" y="470" width="235" height="48" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="932.5" y="497.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="bold" fill="#0f172a">Header Bell -&gt; NotificationModal</text>
+  <line x1="230" y1="260" x2="275" y2="146" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="235.5" y="186.0" width="34.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="252.5" y="197.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Anon</text>
+  <line x1="475" y1="146" x2="520" y2="146" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="230" y1="285" x2="275" y2="285" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="235.5" y="268.0" width="34.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="252.5" y="279.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Auth</text>
+  <line x1="495" y1="285" x2="560" y2="234" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="815" y2="234" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="560" y2="299" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="815" y2="299" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="560" y2="364" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="815" y2="364" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="560" y2="429" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="815" y2="429" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="560" y2="494" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="495" y1="285" x2="815" y2="494" stroke="#0d9488" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arrow_end)"/>
+  <text x="24" y="548" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#64748b">EuroBangla IT — Spinning Division | Single Source of Truth Architecture Diagram (Verified Against Live Codebase)</text>
+</svg>

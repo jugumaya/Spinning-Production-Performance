@@ -7,17 +7,17 @@ Data-Flow Role:
   accidentally mixing sandbox test runs (`BATCH-TEST-*`) or superseded uploads.
 """
 
+# Typing helpers and SQLAlchemy Session for scope queries
 from typing import List, Optional, Tuple
 from sqlalchemy.orm import Session
 
+# ORM models consulted during dataset scope resolution
 from backend.app.models import DBAuditEvent, DBImportBatch, DBProductionRecord
 
 
 def resolve_dataset_scope(
     db: Session,
     batch_id: Optional[str] = None,
-    *,
-    include_sandbox: bool = False,
 ) -> Tuple[str, Optional[List[str]]]:
     """Resolve which dataset batch(es) a query should target.
 
@@ -28,12 +28,15 @@ def resolve_dataset_scope(
     - ("active", [active_batch_id]): Single active dataset (is_active_scope == True).
     - ("legacy_unbatched", None): Legacy rows with import_batch_id IS NULL when no batches exist.
     """
+    # Sentinel passed by frontend when user explicitly cleared/deactivated the dataset bar
     if batch_id == "__NONE__":
         return ("none", [])
 
+    # Combined multi-batch view spanning all production uploads
     if batch_id == "ALL":
         return ("all", None)
 
+    # Explicit batch filter selected by user or report export
     if batch_id:
         return ("single", [batch_id])
 
@@ -90,7 +93,7 @@ def resolve_dataset_scope(
     if latest_validated:
         return ("active", [latest_validated.id])
 
-    # Check if any non-sandbox batch exists (e.g. validation_required with no active batch)
+    # Check if any production batch exists (e.g. validation_required with no active batch)
     any_prod_batch = (
         db.query(DBImportBatch.id)
         .filter(~DBImportBatch.id.like("BATCH-TEST-%"))
@@ -116,11 +119,9 @@ def apply_record_batch_scope(
     query,
     db: Session,
     batch_id: Optional[str] = None,
-    *,
-    include_sandbox: bool = False,
 ):
     """Filter a SQLAlchemy query over DBProductionRecord to the resolved dataset scope."""
-    mode, batch_ids = resolve_dataset_scope(db, batch_id, include_sandbox=include_sandbox)
+    mode, batch_ids = resolve_dataset_scope(db, batch_id)
     # Empty scope uses an impossible ID match so callers still receive a valid 0-row SQLAlchemy query.
     if mode == "none":
         return query.filter(DBProductionRecord.id == "__NONE__")

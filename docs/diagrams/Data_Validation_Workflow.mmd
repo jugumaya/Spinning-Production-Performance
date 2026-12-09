@@ -1,0 +1,15 @@
+flowchart TD
+    START([Start Upload]) --> STAGE["POST /api/upload-file/stage\nCheck extension & <= 20MB (400 if fail)"]
+    STAGE --> MAP["Auto-Map 50+ ERP Headers\nto 8 Required + 4 Optional Fields"]
+    MAP --> TIER1["Run Tier 1 Checks\n(Missing, Date, Stage/Shift/Machine, Numeric Types)"]
+    TIER1 --> TIER2["Run Tier 2 Checks\n(Negative Qty, Target<=0, Downtime>480,\nMass Balance out>in, Duplicate Shift-Machine-Stage)"]
+    TIER2 --> CLEAN{"invalid_rows == 0?"}
+    CLEAN -- Yes --> RELEASE["Mark status='validated'\nEligible for KPIs & Exceptions"]
+    CLEAN -- No --> QUAR["Set kpi_blocked=True\nLog to validation_quarantine_log"]
+    QUAR --> LAB["User Enters Quarantine Lab"]
+    LAB --> ACT{"Choose Action"}
+    ACT -->|Edit + Audit Note| EDIT["Recalculate Row Metrics & Revalidate"]
+    ACT -->|Soft Delete + Reason| DEL["Set is_deleted=True (Preserve Row)"]
+    EDIT & DEL --> REVAL["POST /api/validation/revalidate"]
+    REVAL --> CLEAN
+    RELEASE --> END([Live Dashboard & Clean Exports Unlocked])

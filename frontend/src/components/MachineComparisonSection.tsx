@@ -2,29 +2,40 @@
  * Machine Analysis view providing side-by-side same-stage machine benchmarking and
  * shift-level performance variance tables.
  */
+// React hooks for local sorting/stage filter state and memoized chart datasets
 import React, { useMemo, useState } from 'react';
+// Chart.js primitives for horizontal bar comparisons
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend, type ChartOptions, type ChartData } from 'chart.js';
+// React wrapper rendering Chart.js bar charts
 import { Bar } from 'react-chartjs-2';
+// Lucide icons for warnings, sort indicators, empty states, and close action
 import { AlertTriangle, ArrowUpDown, Info, RotateCcw, X } from 'lucide-react';
+// Shared production record and exception alert types
 import type { ProductionRecord, PerformanceException } from '../types/index.ts';
+// Ordered canonical spinning stage list
 import { SPINNING_STAGES } from '../utils/spinningConstants.ts';
+// Shared cross-view date range filter control and context hook
 import { DateRangeFilter, useSharedDateRange } from './DateRangeFilter.tsx';
+// Reusable multi-select spinning stage dropdown
 import { MultiSelectStageFilter } from './MultiSelectStageFilter.tsx';
+// Machine roster builder and KPI aggregation helpers
 import { buildMachineList, computeMachineMetrics, getValidatedRecords, type DateRangeFilter as MachineDateRange } from '../utils/machineComparison.ts';
 
 // Register horizontal bar chart primitives used for all-machine benchmarking.
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
+// Props passed from App.tsx into the Machine Comparison module
 interface MachineComparisonSectionProps {
-  records?: ProductionRecord[];
-  machinesData?: any[];
-  exceptions?: PerformanceException[] | null;
-  exceptionsAvailable?: boolean;
-  activeBatchId?: string | null;
-  onNavigateTab?: (tab: string) => void;
-  onClose?: () => void;
+  records?: ProductionRecord[]; // Active dataset production logs
+  machinesData?: any[]; // Optional API machine summary rows
+  exceptions?: PerformanceException[] | null; // Active dataset exception alerts
+  exceptionsAvailable?: boolean; // Whether exception counts finished loading
+  activeBatchId?: string | null; // Currently selected batch ID (null when empty)
+  onNavigateTab?: (tab: string) => void; // Switches workspace tab (e.g. to Data Import)
+  onClose?: () => void; // Optional close handler when rendered embedded
 }
 
+// Sortable column keys supported in the Machine Performance Ranking table
 type RankingSortField = 'achievementPct' | 'output' | 'yieldPct' | 'wastagePct' | 'downtime' | 'activeExceptionCount';
 
 /**
@@ -40,15 +51,20 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
   onNavigateTab,
   onClose
 }) => {
+  // Shared date range filter synchronized across analytics tabs
   const [dateRangeValue, setDateRangeValue] = useSharedDateRange();
   const startDate = dateRangeValue.fromDate;
   const endDate = dateRangeValue.toDate;
+  // Ranking table sort column and direction
   const [rankingSortBy, setRankingSortBy] = useState<RankingSortField>('achievementPct');
   const [rankingSortOrder, setRankingSortOrder] = useState<'asc' | 'desc'>('desc');
 
+  // Active stage filter set (defaults to all 6 canonical spinning stages)
   const [selectedStages, setSelectedStages] = useState<Set<string>>(() => new Set(SPINNING_STAGES));
 
+  // Flag inverted date ranges so invalid bounds show a clear warning banner
   const isDateRangeInvalid = Boolean(startDate && endDate && startDate > endDate);
+  // Normalized optional date range passed into machine comparison utilities
   const dateRange: MachineDateRange | undefined = useMemo(() => {
     if (!startDate && !endDate) return undefined;
     return { startDate: startDate || undefined, endDate: endDate || undefined };
@@ -61,6 +77,7 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
       }),
     [records, machinesData, exceptions, activeBatchId]
   );
+  // Canonical stages extended with any custom stages discovered in uploaded records
   const availableStages = useMemo(() => {
     const ordered: string[] = [...SPINNING_STAGES];
     allMachineList.forEach(m => {
@@ -158,6 +175,7 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
     datasets: [{ label: 'Fiber Wastage (%)', data: machineMetrics.map(m => m.hasData ? m.wastagePct : null), backgroundColor: '#f59e0b', borderRadius: 4 }]
   }), [machineMetrics]);
 
+  // Base Chart.js options for kilogram volume bar charts
   const baseChartOptions: ChartOptions<'bar'> = {
     indexAxis: 'y',
     responsive: true,
@@ -172,6 +190,7 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
       y: { grid: { display: false }, ticks: { color: '#475569', font: { size: 10 } } }
     }
   };
+  // Chart.js options formatting X-axis ticks as percentages for Efficiency and Wastage charts
   const percentageChartOptions: ChartOptions<'bar'> = {
     ...baseChartOptions,
     scales: {
@@ -195,6 +214,7 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
 
   return (
     <div className="eb-section-card transition-all">
+      {/* Module Header Banner */}
       <div className="eb-section-header flex-col md:flex-row md:items-center">
         <div>
           <h2 className="eb-section-title">Machine Analysis: All Machine Comparison</h2>
@@ -204,6 +224,7 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
       </div>
 
       <div className="p-5 space-y-5">
+        {/* Stage & Date Range Filter Toolbar */}
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-2 border-b border-slate-100">
           <div className="text-xs text-slate-500">
             {machineList.length} machine{machineList.length === 1 ? '' : 's'} included across{' '}
@@ -225,8 +246,10 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
           </div>
         </div>
 
+        {/* Inverted Date Range Warning Banner */}
         {isDateRangeInvalid && <div role="alert" className="p-3 rounded-lg border border-amber-300 bg-amber-50 text-xs text-amber-900 flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" /><span>Invalid date range selected: <strong>{startDate}</strong> is after <strong>{endDate}</strong>. Adjust the start or end date to evaluate validated production records.</span></div>}
 
+        {/* Empty State or 4-Chart Benchmarking Grid + Ranking Table */}
         {machineList.length === 0 ? (
           <div className="p-8 rounded-xl border border-slate-200 bg-slate-50 text-center space-y-2.5">
             <Info className="w-8 h-8 text-blue-600 mx-auto" />
@@ -266,6 +289,7 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
           </div>
         ) : (
           <>
+            {/* Four Horizontal Bar Comparison Charts */}
             <div className="grid grid-cols-1 2xl:grid-cols-2 gap-4">
               {renderChart('Production Comparison: Actual vs Target', productionData)}
               {renderChart('Production Difference: Actual vs Target', differenceData)}
@@ -273,6 +297,7 @@ export const MachineComparisonSection: React.FC<MachineComparisonSectionProps> =
               {renderChart('Wastage Comparison: Fiber Wastage %', wastageData, percentageChartOptions)}
             </div>
 
+            {/* Sortable Machine Performance Ranking Table */}
             <section className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
               <div className="px-5 py-3.5 border-b border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-2">
                 <div><h3 className="text-sm font-bold text-slate-900">Machine Performance Ranking</h3><p className="text-xs text-slate-500 mt-0.5">All machines are ranked together; production stage is shown for reference only.</p></div>

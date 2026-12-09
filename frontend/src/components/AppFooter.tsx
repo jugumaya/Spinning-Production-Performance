@@ -2,9 +2,12 @@
  * Shared corporate footer rendered on authenticated workspace and login screens
  * (automatically hidden during print output via `.no-print`).
  */
+// Core React library for functional component typing
 import React from 'react';
+// Corporate Euro Bangla iT brand logo pill
 import { BrandLogo } from './BrandLogo.tsx';
 
+// Optional DOM id and spacing overrides passed by parent layout shells
 interface AppFooterProps {
   id?: string;
   className?: string;

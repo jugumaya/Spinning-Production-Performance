@@ -1,0 +1,7 @@
+flowchart LR
+    UI["ReportsView.tsx\n(10 report_types + Filters)"] -->|"GET /api/reports/preview/{type}"| PRE["report_service.py\nBuild JSON Preview"]
+    UI -->|"GET /api/reports/export/{type}?format=..."| GEN{"Format"}
+    GEN -->|csv| CSV["sanitize_spreadsheet_cell()\nUTF-8 CSV Stream"]
+    GEN -->|xlsx| XLSX["openpyxl Styled Workbook\n+ Formula Neutralization"]
+    GEN -->|pdf| PDF["_BlueWhitePdfDocument\nZero-Dependency %PDF-1.4"]
+    CSV & XLSX & PDF --> AUD["Log REPORT_EXPORTED\n(system_audit_logs)"]

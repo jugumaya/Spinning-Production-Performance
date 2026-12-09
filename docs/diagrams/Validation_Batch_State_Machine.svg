@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 450" width="1020" height="450">
+  <defs>
+    <marker id="arrow_end" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#334155"/>
+    </marker>
+    <marker id="arrow_start" markerWidth="9" markerHeight="7" refX="1" refY="3.5" orient="auto">
+      <polygon points="9 0, 0 3.5, 9 7" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1020" height="450" fill="#ffffff"/>
+  <rect x="0" y="0" width="1020" height="58" fill="#0a1e3f"/>
+  <text x="24" y="26" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="bold" fill="#ffffff">12. State Machine Diagram — Import Batch Validation Lifecycle</text>
+  <text x="24" y="45" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#cbd5e1">Batch Status Transitions Governed by data_import_service.py &amp; validation_workflow_service.py</text>
+<rect x="60" y="180" width="160" height="70" rx="20" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="140.0" y="201.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">uploaded</text>
+  <text x="140.0" y="218.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Raw Bytes Staged</text>
+  <text x="140.0" y="235.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">on Disk</text>
+  <rect x="310" y="110" width="200" height="75" rx="20" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="410.0" y="134.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#7f1d1d">quarantined</text>
+  <text x="410.0" y="151.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#7f1d1d">invalid_rows &gt; 0</text>
+  <text x="410.0" y="168.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#7f1d1d">kpi_blocked = True</text>
+  <rect x="580" y="180" width="200" height="75" rx="20" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="680.0" y="204.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">validated</text>
+  <text x="680.0" y="221.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">invalid_rows == 0</text>
+  <text x="680.0" y="238.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">KPI Release Eligible</text>
+  <rect x="840" y="180" width="150" height="75" rx="20" fill="#0a1e3f" stroke="#0a1e3f" stroke-width="2"/>
+  <text x="915.0" y="204.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#ffffff">completed</text>
+  <text x="915.0" y="221.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">is_active_scope=True</text>
+  <text x="915.0" y="238.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">Live Analytics</text>
+  <rect x="310" y="295" width="200" height="65" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="410.0" y="314.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Remediation Cycle</text>
+  <text x="410.0" y="331.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Edit / Soft Delete</text>
+  <text x="410.0" y="348.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Revalidate Loop</text>
+  <line x1="220" y1="200" x2="310" y2="148" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="197.0" y="157.0" width="136.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="265.0" y="168.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Upload Fails Tier 1/2</text>
+  <line x1="220" y1="225" x2="580" y2="225" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="326.0" y="208.0" width="148.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="400.0" y="219.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Upload Clean (0 Errors)</text>
+  <line x1="410" y1="185" x2="410" y2="295" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="381.0" y="223.0" width="58.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="410.0" y="234.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Open Lab</text>
+  <line x1="510" y1="327" x2="680" y2="255" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="524.0" y="274.0" width="142.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="595.0" y="285.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">release-kpi (0 Errors)</text>
+  <line x1="780" y1="217" x2="840" y2="217" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <rect x="781.0" y="200.0" width="58.0" height="15" rx="3" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="810.0" y="211.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#1e293b">Activate</text>
+  <text x="24" y="438" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#64748b">EuroBangla IT — Spinning Division | Single Source of Truth Architecture Diagram (Verified Against Live Codebase)</text>
+</svg>

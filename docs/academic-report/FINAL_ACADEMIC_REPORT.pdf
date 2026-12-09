@@ -1,0 +1,506 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R] /Count 8 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 5635 >>
+stream
+0.039 0.118 0.247 rg 0 704 612 88 re f
+BT /F2 14 Tf 1 1 1 rg 46 754 Td (EuroBangla IT - Final Academic & Internship Project Report) Tj ET
+BT /F1 9.5 Tf 0.80 0.88 1.0 rg 46 732 Td (Spinning Production Performance Monitoring, Analysis & Exception Detection System | IUB CSE) Tj ET
+BT /F2 13 Tf 0.039 0.118 0.247 rg 46 682 Td (Final Academic & Internship Project Defense Report) Tj ET
+BT /F2 13 Tf 0.039 0.118 0.247 rg 46 664 Td (\(FINAL_ACADEMIC_REPORT.md\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 640 Td (Project Title: Spinning Production Performance Monitoring, Analysis and Exception) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 628.5 Td (Detection System) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 617.0 Td (Host Organization: EuroBangla IT - Spinning Division) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 605.5 Td (Submitted By: Jugumaya Saha Disha) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 594.0 Td (Student ID: 2320434) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 582.5 Td (Email: 2320434@iub.edu.bd) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 571.0 Td (Academic Institution: Department of Computer Science and Engineering \(CSE\),) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 559.5 Td (Independent University, Bangladesh \(IUB\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 548.0 Td (Verification Standard: Single Source of Truth - Audited Directly Against Live) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 536.5 Td (Source Code \(/frontend/src/, /backend/app/, /alembic/, /database/\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 525.0 Td (Compiled PDF / LaTeX Artifacts: FINAL_ACADEMIC_REPORT.pdf |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 513.5 Td (FINAL_ACADEMIC_REPORT.tex | Internship_Final_Report.pdf) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 496.0 m 566 496.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 476.0 Td (Front Matter) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 455.0 Td (1. Title & Document Identification) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 442.0 Td (- Document Type: Final Undergraduate CSE Internship / Capstone Defense Report) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 430.5 Td (- System Version: API v2.2.0 \(backend/app/main.py, backend/app/core/config.py\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 419.0 Td (- Architecture Baseline: React 19.0.1 + TypeScript 7.0.2 + Vite 8.3.0 + Tailwind) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 407.5 Td (CSS 4.3.3 | Python 3.11+ + FastAPI + SQLAlchemy 2.x + Pandas + NumPy | Supabase) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 396.0 Td (Auth & Supabase PostgreSQL 15+) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 378.5 Td (2. Student Declaration) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 365.5 Td (I hereby declare that this academic report documents the design, engineering) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 354.0 Td (implementation, security architecture, and verification status of the Spinning) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 342.5 Td (Production Performance Monitoring, Analysis and Exception Detection System) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 331.0 Td (developed for EuroBangla IT - Spinning Division, and that every architectural) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 319.5 Td (claim, database table, API endpoint, KPI formula, and test status reported herein) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 308.0 Td (reflects the actual codebase without fabrication.) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 290.5 Td (3. Organizational & Academic Approval) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 277.5 Td (Prepared for submission to the Department of Computer Science and Engineering) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 266.0 Td (\(CSE\), Independent University, Bangladesh \(IUB\), and technical stakeholders at) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 254.5 Td (EuroBangla IT - Spinning Division.) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 237.0 Td (4. Acknowledgments) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 224.0 Td (Gratitude is extended to the engineering and operations mentors at EuroBangla IT -) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 212.5 Td (Spinning Division for domain guidance across cotton ring-spinning workflows, and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 201.0 Td (to the faculty advisors in the Department of CSE at Independent University,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 189.5 Td (Bangladesh \(IUB\) for architectural review and software engineering standards) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 178.0 Td (oversight.) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 160.5 Td (5. Abstract) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 147.5 Td (Modern textile spinning mills produce high-frequency shift production logs across) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 136.0 Td (sequential fiber-processing stages, yet upstream Enterprise Resource Planning) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 124.5 Td (\(ERP\) exports frequently require rigorous data hygiene and specialized yield) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 113.0 Td (analytics before operational decisions can safely be made. This report presents) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 101.5 Td (the Spinning Production Performance Monitoring, Analysis and Exception Detection) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 90.0 Td (System engineered for EuroBangla IT - Spinning Division. Built as a strictly) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 78.5 Td (decoupled downstream governance platform \(Zero-ERP Mutation Guarantee\), the system) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 67.0 Td (combines a React 19 + TypeScript 7 Single Page Application \(SPA\) with a Python) Tj ET
+BT /F1 8 Tf 0.45 0.50 0.58 rg 522 22 Td (Page 1 of 8) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 6684 >>
+stream
+0.039 0.118 0.247 rg 0 764 612 28 re f
+BT /F2 8.5 Tf 1 1 1 rg 46 774 Td (EuroBangla IT - Final Academic & Internship Project Report) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 742 Td (FastAPI REST backend \(57 route handlers across 11 routers and 14 domain services\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 730.5 Td (backed by Supabase PostgreSQL \(9 tables, 163 columns, 13 indexes\) and Supabase) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 719.0 Td (Auth. Key technical contributions include a Two-Tier Data Validation and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 707.5 Td (Quarantine Remediation Lab supporting audited Edit and Soft Delete workflows prior) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 696.0 Td (to KPI release; a vectorized Pandas/NumPy Ratio-of-Sums KPI Engine spanning six) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 684.5 Td (spinning stages and 16 default plant machines \(production_records.downtime_mins) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 673.0 Td (stoppage tracking\); a Scoped Threshold Governance and 4-Stage Exception Detection) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 661.5 Td (Engine \(PRF, WST, DWN\); multi-format formula-sanitized exports \(PDF, XLSX, CSV\);) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 650.0 Td (strict two-role PostgreSQL RBAC \(admin, production_manager\) with zero auto-) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 638.5 Td (provisioning; and an append-only audit log enforcing HTTP 403 immutability without) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 627.0 Td (collecting client IP addresses.) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 609.5 Td (6. Executive Summary) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 596.5 Td (Manual spreadsheet tracking in spinning mills leads to distorted KPI averages,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 585.0 Td (undetected negative-wastage mass-balance errors, and ungoverned rule edits. The) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 573.5 Td (delivered platform isolates raw spreadsheet ingestion \(<= 20 MB\) from live) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 562.0 Td (executive dashboards via explicit quarantine gates, enforces two-role) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 550.5 Td (accountability \(admin and production_manager\), and delivers full audit provenance) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 539.0 Td (across every data correction, threshold proposal, exception triage transition, and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 527.5 Td (report download.) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 510.0 Td (7. List of Figures, Diagrams & Live UI Vector Exports) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 497.0 Td (*\(All 18 architecture/UML diagrams reside in docs/diagrams/, and all 23 live) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 485.5 Td (browser-rendered UI SVGs reside in docs/ui-svg/; see DIAGRAMS.md for the complete) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 474.0 Td (index.\)*) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 462.5 Td (- Architecture & UML Figures \(01-18\): System_Context.svg, System_Architecture.svg,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 451.0 Td (Use_Case_Diagram.svg, ERD.svg, DFD_Level_0.svg, DFD_Level_1.svg,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 439.5 Td (Data_Validation_Workflow.svg, Sequence_Diagram.svg, Authentication_Flow.svg,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 428.0 Td (Deployment_Diagram.svg, Component_Diagram.svg, Validation_Batch_State_Machine.svg,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 416.5 Td (Exception_Lifecycle_State_Machine.svg, Threshold_Approval_Workflow.svg,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 405.0 Td (Report_Export_Workflow.svg, Audit_Immutability_Flow.svg,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 393.5 Td (Frontend_Navigation_Hierarchy.svg, Exception_Detection_Workflow.svg.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 382.0 Td (- Live React UI Vector Exports \(docs/ui-svg/\): 01_landing_page.svg through) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 370.5 Td (23_reports_validation_and_exception_tabs.svg.) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 353.0 Td (8. List of Abbreviations) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 340.0 Td (- API: Application Programming Interface | CORS: Cross-Origin Resource Sharing |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 328.5 Td (CSV: Comma-Separated Values | DDL: Data Definition Language | DFD: Data Flow) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 317.0 Td (Diagram | DTO: Data Transfer Object | ERD: Entity Relationship Diagram | ERP:) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 305.5 Td (Enterprise Resource Planning | JWKS: JSON Web Key Set | JWT: JSON Web Token | KPI:) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 294.0 Td (Key Performance Indicator | ORM: Object-Relational Mapping | PDF: Portable) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 282.5 Td (Document Format | RBAC: Role-Based Access Control | RLS: Row-Level Security | RTM:) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 271.0 Td (Requirements Traceability Matrix | SPA: Single Page Application | XLSX: Office) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 259.5 Td (Open XML Workbook) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 242.0 m 566 242.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 222.0 Td (Section 9: Introduction & Domain Background) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 207.0 Td (Cotton ring-spinning transforms raw cotton bales through six ordered production) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 195.5 Td (stages operating across three daily shifts \(Shift A \(Morning Shift\), Shift B) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 184.0 Td (\(Evening Shift\), Shift C \(Night Shift\)\):) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 172.5 Td (1. Blow Room \(BR-01, BR-02\) - Opening, cleaning, and blending raw cotton lint.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 161.0 Td (2. Carding \(CD-01, CD-02, CD-03\) - Fiber individualization and short-fiber trash) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 149.5 Td (extraction.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 138.0 Td (3. Drawing \(DR-01, DR-02\) - Drafting and doubling sliver uniformity.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 126.5 Td (4. Simplex \(SX-01, SX-02\) - Attenuating sliver into roving bobbins.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 115.0 Td (5. Ring Spinning \(RF-01, RF-02, RF-03, RF-04, RF-08\) - High-speed twisting and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 103.5 Td (spinning yarn onto cops.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 92.0 Td (6. Winding \(WN-01, WN-02\) - Clearing slubs/imperfections and winding yarn onto) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 80.5 Td (finished cones.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 63.0 m 566 63.0 l S
+BT /F1 8 Tf 0.45 0.50 0.58 rg 522 22 Td (Page 2 of 8) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 6320 >>
+stream
+0.039 0.118 0.247 rg 0 764 612 28 re f
+BT /F2 8.5 Tf 1 1 1 rg 46 774 Td (EuroBangla IT - Final Academic & Internship Project Report) Tj ET
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 736 Td (Section 10: Problem Statement) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 721 Td (Upstream ERP systems capture shift entries accurately enough for inventory) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 709.5 Td (accounting, yet mill engineering teams face recurring operational blind spots:) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 698.0 Td (1. Structural & Physical Spreadsheet Defects: Missing dates, invalid calendar) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 686.5 Td (dates \(e.g., 2026-02-30\), placeholder machine IDs \(UNKNOWN, N/A\), negative) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 675.0 Td (quantities, duplicate \(log_date, machine_id, shift_name, stage_name\) keys, and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 663.5 Td (impossible negative wastage \(output_qty_kg > input_qty_kg\) corrupt raw reports.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 652.0 Td (2. Arithmetic Average Distortion: Simple row-level averages misrepresent mill) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 640.5 Td (efficiency when small test lots carry identical weight to full shifts.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 629.0 Td (3. Opaque Edits: Direct manual edits in Excel destroy cell history and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 617.5 Td (accountability.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 606.0 Td (4. Ungoverned Thresholds: One-size-fits-all plant tolerances trigger false alarms) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 594.5 Td (on high-waste stages like Carding while missing anomalies on Drawing/Simplex.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 583.0 Td (5. Security & Privacy Gaps: Uncontrolled accounts or unnecessary IP logging create) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 571.5 Td (compliance risks.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 554.0 m 566 554.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 534.0 Td (Section 11: Project Objectives & Implemented Scope Boundaries) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 519.0 Td (1. Zero-ERP Mutation Ingestion: Accept finalized .csv, .xls, and .xlsx files \(<=) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 507.5 Td (20 MB\) with zero write-back to external ERPs.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 496.0 Td (2. Two-Tier Quarantine Gate: Isolate bad rows into validation_quarantine_log) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 484.5 Td (before dashboard release \(invalid_rows == 0 check\).) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 473.0 Td (3. Weighted Ratio-of-Sums Analytics: Compute Plant, Stage, Shift, Machine, and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 461.5 Td (Time KPIs using Pandas/NumPy strictly on is_valid=True AND is_deleted=False rows.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 450.0 Td (4. Integrated Downtime Tracking: Monitor stoppage duration inside) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 438.5 Td (production_records.downtime_mins \(0-480 mins\) without a separate maintenance) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 427.0 Td (table.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 415.5 Td (5. Two-Role Governance & Privacy: Enforce strictly admin and production_manager) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 404.0 Td (accounts via Supabase JWT + PostgreSQL RBAC, immutable HTTP 403 audit logs, and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 392.5 Td (zero IP collection.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 375.0 Td (*\(Explicit Non-Goals Verified: No live PLC/SCADA polling, no SFTP ingestion) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 363.5 Td (daemon, no ERP database write-back, no AI chatbot/root-cause model, no) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 352.0 Td (operator/supervisor login roles, and no maintenance_incidents table.\)*) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 334.5 m 566 334.5 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 314.5 Td (Section 12: Methodology & Engineering Lifecycle) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 299.5 Td (The project followed an iterative, specification-driven Software Engineering) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 288.0 Td (workflow:) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 276.5 Td (- Domain Modeling: Established canonical spinning stages, machines, shift labels) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 265.0 Td (\(backend/app/utils/constants.py\), and 50+ ERP column header aliases) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 253.5 Td (\(erp_headers.py\).) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 242.0 Td (- Contract-First API & Schema Design: Consolidated PostgreSQL DDL) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 230.5 Td (\(0001_initial_migration.py, database/supabase_schema.sql\), SQLAlchemy 2.x ORM) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 219.0 Td (classes \(backend/app/models/\), and Pydantic v2 DTOs \(backend/app/schemas/\).) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 207.5 Td (- Modular Decoupling: Separated thin FastAPI routers \(backend/app/api/\) from) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 196.0 Td (computational services \(backend/app/services/\) and React UI presentation) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 184.5 Td (\(frontend/src/components/\).) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 173.0 Td (- Hardening & Refactoring Cycles: Eliminated legacy operator/supervisor login) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 161.5 Td (roles in favor of strict admin/production_manager RBAC, removed all client IP) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 150.0 Td (tracking \(system_audit_logs.ip_address dropped cleanly\), and verified zero-) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 138.5 Td (dependency PDF exports \(_BlueWhitePdfDocument\).) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 121.0 m 566 121.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 101.0 Td (Section 13: Requirements Specification Summary) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 86.0 Td (Fifteen core functional requirements \(FR-01-FR-15\) and five non-functional) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 74.5 Td (requirements \(NFR-01-NFR-05\) govern authentication, staged import, header mapping,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 63.0 Td (Tier 1/2 validation, quarantine remediation \(Edit, Soft Delete, Revalidate,) Tj ET
+BT /F1 8 Tf 0.45 0.50 0.58 rg 522 22 Td (Page 3 of 8) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 6248 >>
+stream
+0.039 0.118 0.247 rg 0 764 612 28 re f
+BT /F2 8.5 Tf 1 1 1 rg 46 774 Td (EuroBangla IT - Final Academic & Internship Project Report) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 742 Td (Release\), Ratio-of-Sums KPIs, machine comparison \(downtime_mins\), scoped) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 730.5 Td (thresholds & approval workflows, exception triage, in-app notifications, 10 report) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 719.0 Td (types \(PDF/XLSX/CSV\), Admin user management, immutable audit logging, formula) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 707.5 Td (sanitization, and PgBouncer SSL stability. See SRS.md and TESTING_AND_QA.md.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 690.0 m 566 690.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 670.0 Td (Section 14: System Architecture Overview) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 655.0 Td (The deployed architecture separates concerns into three cloud-ready tiers) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 643.5 Td (\(SYSTEM_ARCHITECTURE.md\):) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 632.0 Td (- Client Tier \(Vercel\): React 19 SPA compiled with Vite 8 and Tailwind CSS v4) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 620.5 Td (\(vercel.json rewrites routes to /index.html\). Communicates exclusively over HTTPS) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 609.0 Td (with Authorization: Bearer <Supabase JWT>.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 597.5 Td (- Application Tier \(Render\): Python FastAPI server \(render.yaml runs alembic) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 586.0 Td (upgrade head && uvicorn backend.app.main:app\) enforcing CORS allowlists,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 574.5 Td (cryptographic JWT validation \(security.py\), DB RBAC \(dependencies.py\),) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 563.0 Td (Pandas/NumPy KPI math, and disk upload staging \(database/uploads/\).) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 551.5 Td (- Persistence & Identity Tier \(Supabase Cloud\): Managed Supabase Auth \(JWKS) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 540.0 Td (ES256/RS256 & optional HS256\) and Supabase PostgreSQL 15+ accessed over SSL via) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 528.5 Td (Psycopg 3 with prepare_threshold=None for PgBouncer compatibility.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 511.0 m 566 511.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 491.0 Td (Section 15: Database Design & Persistence Governance) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 476.0 Td (The relational schema contains 9 active tables, 163 columns, 13 performance) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 464.5 Td (indexes, 1 CHECK constraint \(chk_users_role_allowed\), and 0 DDL FOREIGN KEY) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 453.0 Td (constraints \(DATABASE_ERD.md, DATA_DICTIONARY.md\):) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 441.5 Td (1. users \(13 cols\) - Authorized admin and production_manager accounts linked via) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 430.0 Td (supabase_user_id.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 418.5 Td (2. threshold_rules \(13 cols\) - Singleton baseline \('default'\) storing global) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 407.0 Td (limits, 6-stage wastage JSON, scoped overrides JSON, and 5 boolean notification) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 395.5 Td (toggles.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 384.0 Td (3. import_batches \(22 cols\) - Staging/validation summary, header mapping) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 372.5 Td (provenance, and is_active_scope.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 361.0 Td (4. production_records \(28 cols\) - Core metrics \(output_qty_kg, target_qty_kg,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 349.5 Td (input_qty_kg, downtime_mins\), precomputed percentages, raw_record_json, edit) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 338.0 Td (notes, and soft-delete flags.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 326.5 Td (5. validation_quarantine_log \(21 cols\) - Field-level defects/warnings with) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 315.0 Td (original_value, corrected_value, and resolution history.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 303.5 Td (6. performance_exceptions \(23 cols\) - Threshold violations across 5 categories, 4) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 292.0 Td (workflow statuses, and review_notes_json.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 280.5 Td (7. threshold_approval_requests \(14 cols\) - Manager-proposed threshold changes and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 269.0 Td (Admin decision records.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 257.5 Td (8. app_notifications \(14 cols\) - Unread/read and acknowledgment states for alerts) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 246.0 Td (and approvals.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 234.5 Td (9. system_audit_logs \(15 cols\) - Append-only event history \(previous_value,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 223.0 Td (new_value, category, status; zero ip_address column\).) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 205.5 m 566 205.5 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 185.5 Td (Section 16: Backend Service & API Architecture) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 170.5 Td (Backend endpoints are grouped across 11 routers \(57 route decorators\) delegating) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 159.0 Td (to 14 domain services \(BACKEND_IMPLEMENTATION.md, API_REFERENCE.md\):) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 147.5 Td (- health \(1\), auth \(4\), dashboard \(2\), data_import \(12\), validation \(8\), threshold) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 136.0 Td (\(7\), exception \(4\), notification \(7\), audit \(5\), reports \(2\), and users \(5\).) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 124.5 Td (- All routers enforce strict dependency guards \(get_current_user,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 113.0 Td (require_production_manager_or_admin, require_admin, require_audit_reader\), while) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 101.5 Td (PUT/PATCH/DELETE /api/audit-events/{id} unconditionally raise HTTP 403) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 90.0 Td (AUDIT_IMMUTABILITY_ENFORCED.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 72.5 m 566 72.5 l S
+BT /F1 8 Tf 0.45 0.50 0.58 rg 522 22 Td (Page 4 of 8) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 14 0 R >>
+endobj
+14 0 obj
+<< /Length 6227 >>
+stream
+0.039 0.118 0.247 rg 0 764 612 28 re f
+BT /F2 8.5 Tf 1 1 1 rg 46 774 Td (EuroBangla IT - Final Academic & Internship Project Report) Tj ET
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 742 Td (Section 17: Frontend UI Architecture) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 727 Td (frontend/src/App.tsx \(1,464 lines\) coordinates authentication state, dataset scope) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 715.5 Td (selection \(ActiveDatasetBar.tsx\), bounded date filtering \(DateRangeFilter.tsx\),) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 704.0 Td (and 10 VALID_TABS rendering 9 operational workspace views \(DashboardView,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 692.5 Td (DataImportView, DataValidationView, PerformanceAnalysisView, RulesConfigView,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 681.0 Td (ExceptionTrackerView, MachineComparisonSection, ReportsView, AuditTrackerView\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 669.5 Td (supported by PublicLandingView, LoginPage, NotificationModal,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 658.0 Td (ProductionPerformanceTrends, and ExceptionDetailModal) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 646.5 Td (\(FRONTEND_IMPLEMENTATION.md\).) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 629.0 m 566 629.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 609.0 Td (Section 18: Two-Tier Data Validation & Quarantine Lab) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 594.0 Td (Spreadsheet uploads up to 20 MB \(HTTP 400 if empty, oversized, or invalid format\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 582.5 Td (pass through erp_headers.py mapping and validation_service.py:) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 571.0 Td (- Tier 1: Checks missing required cells \(MISSING_FIELD\), invalid calendar dates) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 559.5 Td (\(INVALID_DATE\), unrecognized stages/shifts or placeholder machine tokens) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 548.0 Td (\(INVALID_CATEGORY\), and non-numeric quantities \(INVALID_TYPE\).) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 536.5 Td (- Tier 2: Checks negative quantities \(NEGATIVE_QTY\), non-positive targets) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 525.0 Td (\(INVALID_TARGET\), downtime_mins > 480 or zero input \(OUT_OF_RANGE\), physical mass-) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 513.5 Td (balance violation output_qty_kg > input_qty_kg \(INCONSISTENT_WASTAGE\), duplicate) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 502.0 Td (\(log_date, machine_id, shift_name, stage_name\) keys \(DUPLICATE_RECORD\), and non-) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 490.5 Td (blocking >150% achievement warnings.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 479.0 Td (- Faulty batches block clean CSV/XLSX exports \(HTTP 409\) until every critical) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 467.5 Td (error is corrected \(Edit with mandatory audit_note\) or removed via audited soft) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 456.0 Td (delete \(is_deleted=True with mandatory deletion_reason\), revalidated, and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 444.5 Td (explicitly released via POST /api/validation/release-kpi.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 427.0 m 566 427.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 407.0 Td (Section 19: Weighted KPI & Business Logic Engine) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 392.0 Td (kpi_service.py computes authoritative aggregates strictly over is_valid=True AND) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 380.5 Td (is_deleted=False records using Ratio-of-Sums with zero-denominator safety) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 369.0 Td (\(BUSINESS_LOGIC_AND_VALIDATION.md\):) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 357.5 Td (- $\\text{Target Achievement \(\\%\)} = \\frac{\\sum \\text{output\\_qty\\_kg}}{\\sum) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 346.0 Td (\\text{target\\_qty\\_kg}} \\times 100$) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 334.5 Td (- $\\text{Net Wastage \(kg\)} = \\sum \\text{input\\_qty\\_kg} - \\sum) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 323.0 Td (\\text{output\\_qty\\_kg}$) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 311.5 Td (- $\\text{Wastage \(\\%\)} = \\frac{\\text{Net Wastage \(kg\)}}{\\sum) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 300.0 Td (\\text{input\\_qty\\_kg}} \\times 100$) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 288.5 Td (- $\\text{Spinning Yield \(\\%\)} = \\frac{\\sum \\text{output\\_qty\\_kg}}{\\sum) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 277.0 Td (\\text{input\\_qty\\_kg}} \\times 100$) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 265.5 Td (- $\\text{Total Downtime \(mins\)} = \\sum \\text{downtime\\_mins}$) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 248.0 m 566 248.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 228.0 Td (Section 20: Threshold Governance & Exception Engine) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 213.0 Td (threshold_service.py resolves limits using deterministic precedence) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 201.5 Td (\(stage||shift||machine -> wildcard overrides -> global stage wastage + global) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 190.0 Td (achievement/downtime rules\). exception_service.py evaluates every eligible record) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 178.5 Td (against PRF-01/PRF-02 \(<75% / <85%\), WST-01/WST-02 \(stage-specific %\), and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 167.0 Td (DWN-01/DWN-02 \(>75m / >45m\), creating performance_exceptions tracked through New) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 155.5 Td (Alert -> Under Investigation -> Action Taken -> Resolved \(with reopen support\) and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 144.0 Td (emitting app_notifications.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 126.5 m 566 126.5 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 106.5 Td (Section 21: Reporting & Multi-Format Export Engine) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 91.5 Td (report_service.py previews and exports 10 distinct report types \(production,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 80.0 Td (machine_performance, shift_performance, wastage_analysis, efficiency, downtime,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 68.5 Td (target_vs_actual, validation, exception_analytics, audit_tracker\). CSV and) Tj ET
+BT /F1 8 Tf 0.45 0.50 0.58 rg 522 22 Td (Page 5 of 8) Tj ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 16 0 R >>
+endobj
+16 0 obj
+<< /Length 6167 >>
+stream
+0.039 0.118 0.247 rg 0 764 612 28 re f
+BT /F2 8.5 Tf 1 1 1 rg 46 774 Td (EuroBangla IT - Final Academic & Internship Project Report) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 742 Td (openpyxl .xlsx streams pass every string cell through sanitize_spreadsheet_cell\(\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 730.5 Td (to neutralize spreadsheet formula injection \(=, +, -, @, \\t, \\r\), while PDF) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 719.0 Td (exports use a zero-external-dependency %PDF-1.4 builder \(_BlueWhitePdfDocument\).) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 707.5 Td (Every export logs REPORT_EXPORTED to system_audit_logs.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 690.0 m 566 690.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 670.0 Td (Section 22: Security, Access Control & Privacy Architecture) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 655.0 Td (Security combines cryptographic Supabase JWT validation \(ES256/RS256 JWKS cached) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 643.5 Td (for 300s + optional HS256\), database-authoritative two-role RBAC \(admin,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 632.0 Td (production_manager\) with zero auto-provisioning, Admin-only user governance) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 620.5 Td (\(/api/users\), no direct browser PostgREST queries, SSL PostgreSQL enforcement,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 609.0 Td (unconditional HTTP 403 audit immutability \(backed by optional SQL trigger) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 597.5 Td (trg_prevent_mutation_system_audit_logs\), and complete absence of client IP) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 586.0 Td (collection \(SECURITY_AND_ACCESS_CONTROL.md\).) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 568.5 m 566 568.5 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 548.5 Td (Section 23: Testing & Verification Results) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 533.5 Td (Verification reflects strict honesty against container runtime constraints) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 522.0 Td (\(TESTING_AND_QA.md\):) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 510.5 Td (1. Static Frontend & Build Verification \(PASSED\): npm run lint \(tsc --noEmit\), npx) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 499.0 Td (tsc --noEmit --noUnusedLocals --noUnusedParameters, and npm run build \(vite build\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 487.5 Td (executed and passed with 0 errors.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 476.0 Td (2. Backend Bytecode Compilation & AST Audit \(PASSED\): python3 -m compileall -q) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 464.5 Td (backend alembic backend.py and Python AST checks passed with 0 syntax errors and 0) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 453.0 Td (unused imports/dead functions.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 441.5 Td (3. PostgreSQL/FastAPI Integration Suite \(NOT EXECUTED in Sandbox\):) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 430.0 Td (backend/tests/test_api.py contains 18 automated integration tests \(TC-01-TC-18\)) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 418.5 Td (verifying auth rejection, two-role RBAC, staging limits \(400\), clean export gates) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 407.0 Td (\(409\), quarantine edit/soft-delete/release, KPI ratio-of-sums math, scoped) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 395.5 Td (thresholds, approval workflow, exception triage, audit immutability \(403\), and) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 384.0 Td (zero IP leakage. Execution requires a live PostgreSQL target) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 372.5 Td (\(TEST_DATABASE_URL/DATABASE_URL\) and Python packages from) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 361.0 Td (backend/requirements.txt.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 349.5 Td (4. Live UI Vector Verification \(PASSED\): All 23 views and interactive modals) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 338.0 Td (\(01-23\) were rendered in Chromium and exported as high-fidelity vector graphics) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 326.5 Td (under docs/ui-svg/.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 309.0 m 566 309.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 289.0 Td (Section 24: Deployment & Operational Readiness) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 274.0 Td (vercel.json and render.yaml define reproducible cloud deployment pipelines \(npm) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 262.5 Td (run build -> dist/ on Vercel; pip install -r backend/requirements.txt and alembic) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 251.0 Td (upgrade head && uvicorn backend.app.main:app on Render\) paired with) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 239.5 Td (0001_initial_migration.py single-baseline schema initialization. Staged disk) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 228.0 Td (uploads \(database/uploads/\) assume non-ephemeral storage or future migration to) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 216.5 Td (object storage \(S3/Supabase Storage\) for multi-instance Render setups.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 199.0 m 566 199.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 179.0 Td (Section 25: Limitations & Engineering Challenges) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 164.0 Td (1. Ephemeral Container Upload Storage: Local disk staging \(database/uploads/\) does) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 152.5 Td (not persist across free-tier container restarts without object storage backing.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 141.0 Td (2. Client-Side Trend xlsx Package: ReportsView uses hardened backend openpyxl,) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 129.5 Td (whereas ProductionPerformanceTrends.tsx retains xlsx@0.18.5 for instant chart-data) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 118.0 Td (workbook download.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 106.5 Td (3. Manual ERP Export Trigger: Upstream ERP files are exported and uploaded) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 95.0 Td (manually by plant personnel \(intentional safety trade-off preserving the Zero-ERP) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 83.5 Td (Mutation Guarantee\).) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 66.0 m 566 66.0 l S
+BT /F1 8 Tf 0.45 0.50 0.58 rg 522 22 Td (Page 6 of 8) Tj ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 18 0 R >>
+endobj
+18 0 obj
+<< /Length 6614 >>
+stream
+0.039 0.118 0.247 rg 0 764 612 28 re f
+BT /F2 8.5 Tf 1 1 1 rg 46 774 Td (EuroBangla IT - Final Academic & Internship Project Report) Tj ET
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 736 Td (Section 26: Conclusion & Future Enhancements) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 721 Td (The Spinning Production Performance Monitoring, Analysis and Exception Detection) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 709.5 Td (System fulfills its engineering objective: transforming unverified spinning ERP) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 698.0 Td (spreadsheets into governed, audit-traceable, kilogram-weighted intelligence across) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 686.5 Td (6 spinning stages and 16 machines. Recommended future enhancements include) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 675.0 Td (migrating upload_storage.py to private Supabase Storage / S3 buckets, routing) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 663.5 Td (trend-chart .xlsx exports exclusively through FastAPI, adding scheduled digest) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 652.0 Td (notifications, and executing the 18-case pytest integration suite inside CI/CD) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 640.5 Td (against an ephemeral PostgreSQL service container.) Tj ET
+0.82 0.86 0.92 RG 0.6 w 46 623.0 m 566 623.0 l S
+BT /F2 11 Tf 0.145 0.388 0.922 rg 46 603.0 Td (Section 27: References & Appendices) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 582.0 Td (Appendix A: Authoritative Technical & Engineering References) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 569.0 Td (1. FastAPI Framework Documentation. Tiangolo, S. *FastAPI Official Documentation) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 557.5 Td (\(Routing, Dependencies, OpenAPI, Security\).* https://fastapi.tiangolo.com/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 546.0 Td (2. React 19 Official Documentation. Meta Open Source. *React Reference & Hooks) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 534.5 Td (API.* https://react.dev/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 523.0 Td (3. TypeScript Language Specification. Microsoft. *TypeScript Documentation &) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 511.5 Td (Compiler \(tsc\).* https://www.typescriptlang.org/docs/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 500.0 Td (4. Vite Build Tool. VoidZero / Vite Contributors. *Vite Guide & Configuration.*) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 488.5 Td (https://vitejs.dev/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 477.0 Td (5. Tailwind CSS v4. Tailwind Labs. *Tailwind CSS Documentation) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 465.5 Td (\(@tailwindcss/vite\).* https://tailwindcss.com/docs) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 454.0 Td (6. SQLAlchemy 2.0 ORM Documentation. Bayer, M. *SQLAlchemy 2.x Unified Tutorial &) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 442.5 Td (Declarative Mapping.* https://docs.sqlalchemy.org/en/20/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 431.0 Td (7. Psycopg 3 PostgreSQL Adapter. Varrazzo, D. *Psycopg 3 Documentation \(PgBouncer) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 419.5 Td (Prepared Statements & Pooler Compatibility\).*) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 408.0 Td (https://www.psycopg.org/psycopg3/docs/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 396.5 Td (8. Alembic Database Migrations. SQLAlchemy Project. *Alembic Documentation.*) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 385.0 Td (https://alembic.sqlalchemy.org/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 373.5 Td (9. Pandas & NumPy Documentation. *Pandas DataFrame Operations & NumPy Vectorized) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 362.0 Td (Arrays.* https://pandas.pydata.org/docs/ and https://numpy.org/doc/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 350.5 Td (10. Supabase Auth & PostgreSQL Documentation. Supabase Inc. *Supabase Auth JWT) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 339.0 Td (Verification \(JWKS\) & Connection Pooling.* https://supabase.com/docs) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 327.5 Td (11. Chart.js & react-chartjs-2. Chart.js Contributors. *Canvas Charts) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 316.0 Td (Documentation.* https://www.chartjs.org/docs/) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 304.5 Td (12. OWASP CSV / Spreadsheet Formula Injection Prevention. OWASP Foundation. *CSV) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 293.0 Td (Injection Threat & Mitigation Guidelines \(=, +, -, @, \\t, \\r\).*) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 281.5 Td (https://owasp.org/www-community/attacks/CSV_Injection) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 270.0 Td (13. RFC 7519 - JSON Web Token \(JWT\) & RFC 7517 - JSON Web Key \(JWK\). IETF.) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 258.5 Td (https://datatracker.ietf.org/doc/html/rfc7519) Tj ET
+BT /F2 10 Tf 0.059 0.090 0.165 rg 46 241.0 Td (Appendix B: Repository Verification Artifacts & Sample Datasets) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 228.0 Td (| Artifact Path | Purpose |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 216.5 Td (| :--- | :--- |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 205.0 Td (| /public/EuroBangla_Clean_Production_Benchmark.csv | 48-row verified clean) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 193.5 Td (benchmark dataset covering all 6 spinning stages \(Blow Room..Winding\) |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 182.0 Td (| /public/EuroBangla_Validation_Test_Sample.csv | Multi-defect QA spreadsheet) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 170.5 Td (exercising Tier 1 & Tier 2 quarantine rules |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 159.0 Td (| /database/supabase_schema.sql | Full PostgreSQL 15+ DDL mirror \(9 tables, 163) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 147.5 Td (columns, 13 indexes, audit immutability trigger\) |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 136.0 Td (| /alembic/versions/0001_initial_migration.py | Consolidated single-head Alembic) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 124.5 Td (schema baseline \(down_revision = None\) |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 113.0 Td (| /backend/tests/test_api.py | 18 end-to-end PostgreSQL/FastAPI automated test) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 101.5 Td (cases \(TC-01..TC-18\) |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 90.0 Td (| /docs/DATA_DICTIONARY.md | Canonical 9-table, 163-column database reference |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 78.5 Td (| /docs/API_REFERENCE.md | Full 57-endpoint FastAPI payload & response catalog |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 67.0 Td (| /docs/SECURITY_AND_ACCESS_CONTROL.md | Security, Two-Role RBAC & Zero-IP privacy) Tj ET
+BT /F1 8 Tf 0.45 0.50 0.58 rg 522 22 Td (Page 7 of 8) Tj ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 20 0 R >>
+endobj
+20 0 obj
+<< /Length 388 >>
+stream
+0.039 0.118 0.247 rg 0 764 612 28 re f
+BT /F2 8.5 Tf 1 1 1 rg 46 774 Td (EuroBangla IT - Final Academic & Internship Project Report) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 742 Td (baseline |) Tj ET
+BT /F1 9.2 Tf 0.12 0.16 0.23 rg 46 730.5 Td (| /COMMANDS.md | Local setup, PostgreSQL Alembic, and testing CLI commands |) Tj ET
+BT /F1 8 Tf 0.45 0.50 0.58 rg 522 22 Td (Page 8 of 8) Tj ET
+endstream
+endobj
+xref
+0 21
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000162 00000 n 
+0000000259 00000 n 
+0000000361 00000 n 
+0000000497 00000 n 
+0000006184 00000 n 
+0000006320 00000 n 
+0000013056 00000 n 
+0000013193 00000 n 
+0000019566 00000 n 
+0000019704 00000 n 
+0000026005 00000 n 
+0000026143 00000 n 
+0000032423 00000 n 
+0000032561 00000 n 
+0000038781 00000 n 
+0000038919 00000 n 
+0000045586 00000 n 
+0000045724 00000 n 
+trailer
+<< /Size 21 /Root 1 0 R >>
+startxref
+46164
+%%EOF

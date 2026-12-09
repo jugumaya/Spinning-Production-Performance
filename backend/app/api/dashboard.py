@@ -5,15 +5,20 @@ Architectural Role (API Layer — Dashboard & Analytics):
   delegates dataset scoping, KPI gating, and record serialization to `dashboard_service`.
 """
 
+# Date query filter typing
 from datetime import date
 from typing import Optional
 
+# FastAPI routing and DB session dependency helpers
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+# Enforce verified user session on all dashboard endpoints
 from backend.app.core.dependencies import get_current_user, get_db
+# Domain service executing batch scoping, KPI aggregation, and record serialization
 from backend.app.services import dashboard_service
 
+# Protect both `/api/summary` and `/api/records` behind Supabase JWT verification
 router = APIRouter(
     tags=["Dashboard & Performance Analytics"],
     dependencies=[Depends(get_current_user)],
@@ -37,6 +42,7 @@ def get_summary(
     - Response: `200 OK` `{ aggregates, shifts, stages, machines, dates, eligible_for_kpi, kpi_blocked, blocking_errors_count, batch_status, active_batch_id, dataset_scope_mode }`
     - Error Responses: `401 Unauthorized` (invalid JWT), `422 Unprocessable Entity` (invalid date format or `start_date > end_date`)
     """
+    # Compute stage/shift/machine rollups and release-gate state for the active or requested dataset scope
     return dashboard_service.get_summary_data(
         db,
         batch_id=batch_id,
@@ -64,6 +70,7 @@ def get_records(
     - Response: `200 OK` `{ total, records: ProductionRecord[], active_batch_id, dataset_scope_mode }`
     - Error Responses: `401 Unauthorized` (invalid JWT), `422 Unprocessable Entity` (invalid date range)
     """
+    # Fetch production rows filtered by batch scope, date window, soft-delete visibility, and validation gate
     return dashboard_service.get_records_data(
         db,
         batch_id=batch_id,

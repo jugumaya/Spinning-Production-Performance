@@ -9,11 +9,13 @@ from backend.app.api.health import router as health_router
 from backend.app.api.notification import router as notification_router
 from backend.app.api.reports import router as reports_router
 from backend.app.api.threshold import router as threshold_router
+from backend.app.api.users import router as users_router
 from backend.app.api.validation import router as validation_router
 
 ALL_ROUTERS = [
     health_router,
     auth_router,
+    users_router,
     dashboard_router,
     data_import_router,
     validation_router,
@@ -35,5 +37,6 @@ __all__ = [
     "notification_router",
     "reports_router",
     "threshold_router",
+    "users_router",
     "validation_router",
 ]

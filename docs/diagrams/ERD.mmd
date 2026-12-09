@@ -1,0 +1,98 @@
+erDiagram
+    users ||--o{ import_batches : "uploaded_by_id (logical)"
+    users ||--o{ threshold_approval_requests : "user_id (logical)"
+    users ||--o{ system_audit_logs : "user_id (logical)"
+    import_batches ||--o{ import_batches : "parent_batch_id (self)"
+    import_batches ||--o{ production_records : "import_batch_id (logical)"
+    import_batches ||--o{ validation_quarantine_log : "import_batch_id (logical)"
+    import_batches ||--o{ system_audit_logs : "related_batch_id (logical)"
+    production_records ||--o{ validation_quarantine_log : "record_id (logical)"
+    production_records ||--o{ performance_exceptions : "record_id (logical)"
+
+    users {
+        varchar id PK
+        varchar supabase_user_id UK
+        varchar username UK
+        varchar email UK
+        varchar role "CHK admin|production_manager"
+        boolean is_active
+    }
+    threshold_rules {
+        varchar id PK "default"
+        float min_target_achievement_critical
+        float min_target_achievement_warning
+        int max_downtime_warning_mins
+        int max_downtime_critical_mins
+        text stage_wastage_thresholds
+        text scoped_rules_json
+        text notification_settings_json
+    }
+    import_batches {
+        varchar id PK
+        varchar filename
+        varchar uploaded_by_id
+        int total_rows
+        int valid_rows
+        int invalid_rows
+        varchar status
+        boolean is_active_scope
+    }
+    production_records {
+        varchar id PK
+        varchar import_batch_id
+        int row_index
+        varchar log_date
+        varchar stage_name
+        varchar machine_id
+        varchar shift_name
+        float output_qty_kg
+        float target_qty_kg
+        float input_qty_kg
+        int downtime_mins
+        boolean is_valid
+        boolean is_deleted
+    }
+    validation_quarantine_log {
+        varchar id PK
+        varchar record_id
+        varchar import_batch_id
+        varchar field_name
+        varchar error_code
+        varchar severity
+        varchar correction_status
+        boolean is_resolved
+    }
+    performance_exceptions {
+        varchar id PK
+        varchar record_id
+        varchar category
+        varchar severity
+        varchar triggering_rule
+        varchar status
+        text review_notes_json
+    }
+    threshold_approval_requests {
+        varchar id PK
+        varchar user_id
+        varchar parameter_name
+        float previous_value
+        float proposed_value
+        varchar status
+    }
+    app_notifications {
+        varchar id PK
+        varchar category
+        varchar severity
+        varchar read_status
+        boolean acknowledged
+    }
+    system_audit_logs {
+        varchar id PK
+        timestamptz timestamp
+        varchar user_id
+        varchar category
+        varchar action
+        varchar status
+        text previous_value
+        text new_value
+    }

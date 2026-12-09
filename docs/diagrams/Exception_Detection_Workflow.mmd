@@ -1,0 +1,9 @@
+flowchart TD
+    ROW["Valid, Non-Deleted Production Row\n(is_valid=True AND is_deleted=False)"] --> SCOPE["Resolve Scoped Rule Precedence:\n1. stage||shift||machine\n2. stage||*||machine / stage||shift||*\n3. Stage Wastage + Global Defaults"]
+    SCOPE --> C1{"target_achievement_pct\n< 75% / < 85%?"}
+    SCOPE --> C2{"wastage_pct\n> Stage Crit / Warn?"}
+    SCOPE --> C3{"downtime_mins\n> 75m / > 45m?"}
+    C1 -->|Yes| E1["Emit PRF-01 / PRF-02\n(Low Target Achievement)"]
+    C2 -->|Yes| E2["Emit WST-01 / WST-02\n(Excessive Wastage)"]
+    C3 -->|Yes| E3["Emit DWN-01 / DWN-02\n(High Machine Downtime)"]
+    E1 & E2 & E3 --> PERSIST["Store in performance_exceptions\n+ Emit app_notifications"]

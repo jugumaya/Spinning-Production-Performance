@@ -10,23 +10,16 @@ Architectural Role (Domain / Service Layer):
   * Wastage (%)            = (Net Wastage kg / SUM(input_qty_kg)) * 100
   * Spinning Yield (%)     = (SUM(output_qty_kg) / SUM(input_qty_kg)) * 100
 """
+# Standard library typing helpers
 from typing import Any, Dict, List
 
+# Vectorized numeric array and DataFrame aggregation engines
 import numpy as np
 import pandas as pd
 
+# Shared Pydantic contract describing normalized production rows passed from DB/validation services
 from backend.app.schemas import ProductionRecordSchema
-
-# Placeholder strings that must not be counted as real spinning machines in KPI totals.
-INVALID_MACHINE_TOKENS = {
-    "", "UNKNOWN", "M-UNKNOWN", "NULL", "NONE", "NAN", "N/A", "NA", "TBD", "-", "?", "UNDEFINED", "UNASSIGNED"
-}
-
-def _is_valid_machine_id(val: Any) -> bool:
-    """Return True only if `val` represents an actual machine identifier rather than a placeholder."""
-    if val is None:
-        return False
-    return str(val).strip().upper() not in INVALID_MACHINE_TOKENS
+from backend.app.utils.constants import is_valid_machine_id
 
 def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Dict[str, Any]:
     """Vectorized calculation of KPI aggregates using Pandas across plant, shift, stage, machine, and date slices."""
@@ -43,12 +36,13 @@ def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Di
             "shifts": {}, "stages": {}, "machines": [], "dates": []
         }
 
-    # Include only validated, non-soft-deleted production rows in KPI math.
+    # Skip invalid or soft-deleted rows because quarantined data must never distort mill KPI totals.
     data = [
         r.dict() if hasattr(r, 'dict') else r.model_dump()
         for r in records
         if r.is_valid and not getattr(r, "is_deleted", False)
     ]
+    # Return zeroed KPIs while still preserving the quarantined record count when all rows failed validation.
     if not data:
         return {
             "aggregates": {
@@ -61,6 +55,7 @@ def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Di
             "shifts": {}, "stages": {}, "machines": [], "dates": []
         }
 
+    # Load validated records into Pandas so sum aggregations execute cleanly in C/NumPy vector loops.
     df = pd.DataFrame(data)
     # Coerce quantity columns defensively so non-finite numbers become 0.0 instead of poisoning sums.
     for col in ["output_qty_kg", "target_qty_kg", "input_qty_kg", "downtime_mins"]:
@@ -73,10 +68,12 @@ def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Di
     net_wst = round(tot_inp - tot_out, 2)
     tot_dwn = int(df["downtime_mins"].sum())
 
+    # Compute overall percentages using total kg denominators while guarding against zero divisors.
     avg_ach = round((tot_out / tot_tgt) * 100.0, 2) if tot_tgt > 0 else 0.0
     avg_wst = round((net_wst / tot_inp) * 100.0, 2) if tot_inp > 0 else 0.0
     spin_yld = round((tot_out / tot_inp) * 100.0, 2) if tot_inp > 0 else 0.0
-    valid_machine_df = df[df["machine_id"].apply(_is_valid_machine_id)]
+    # Exclude placeholder machine tokens (e.g., UNKNOWN) before counting active mill assets.
+    valid_machine_df = df[df["machine_id"].apply(is_valid_machine_id)]
     unique_machines = int(valid_machine_df["machine_id"].astype(str).str.strip().nunique())
 
     # Group breakdowns (each slice recalculates ratio-of-sums independently)
@@ -99,6 +96,7 @@ def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Di
             "count": len(group)
         }
 
+    # Compute per-stage KPIs across the 6 spinning stages (Blow Room -> Winding).
     stages = {}
     for stg, group in df.groupby("stage_name"):
         stg_out = float(group["output_qty_kg"].sum())
@@ -118,6 +116,7 @@ def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Di
             "count": len(group)
         }
 
+    # Aggregate individual machine metrics strictly across validated machine IDs.
     machines = []
     for m_id, group in valid_machine_df.groupby("machine_id"):
         m_out = float(group["output_qty_kg"].sum())
@@ -139,6 +138,7 @@ def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Di
             "records_count": len(group)
         })
 
+    # Build chronological daily trend points later sorted ascending by ISO date.
     dates = []
     for d_val, group in df.groupby("log_date"):
         d_out = float(group["output_qty_kg"].sum())
@@ -159,6 +159,7 @@ def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Di
             "records_count": len(group)
         })
 
+    # Track total vs quarantined counts so dashboard callers can enrich exception counts afterwards.
     valid_cnt = len(data)
     inv_cnt = len(records) - valid_cnt
 

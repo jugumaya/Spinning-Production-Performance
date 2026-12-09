@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 500" width="1040" height="500">
+  <defs>
+    <marker id="arrow_end" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
+      <polygon points="0 0, 9 3.5, 0 7" fill="#334155"/>
+    </marker>
+    <marker id="arrow_start" markerWidth="9" markerHeight="7" refX="1" refY="3.5" orient="auto">
+      <polygon points="9 0, 0 3.5, 9 7" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1040" height="500" fill="#ffffff"/>
+  <rect x="0" y="0" width="1040" height="58" fill="#0a1e3f"/>
+  <text x="24" y="26" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="bold" fill="#ffffff">15. Multi-Format Analytical Report &amp; Sanitization Workflow</text>
+  <text x="24" y="45" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="#cbd5e1">10 Report Types, Formula-Injection Defense &amp; Zero-Dependency PDF Generation</text>
+<rect x="50" y="195" width="210" height="85" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="155.0" y="224.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">ReportsView.tsx</text>
+  <text x="155.0" y="241.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Select report_type (1-10)</text>
+  <text x="155.0" y="258.0" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Date, Granularity, Stage, Shift</text>
+  <rect x="315" y="120" width="225" height="70" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="427.5" y="141.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Preview API</text>
+  <text x="427.5" y="158.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">GET /api/reports/preview/{type}</text>
+  <text x="427.5" y="175.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">HTML Table Verification</text>
+  <rect x="315" y="270" width="225" height="70" rx="8" fill="#0a1e3f" stroke="#0a1e3f" stroke-width="2"/>
+  <text x="427.5" y="291.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#ffffff">Export API</text>
+  <text x="427.5" y="308.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">GET /api/reports/export/{type}</text>
+  <text x="427.5" y="325.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">require_pm_or_admin / audit</text>
+  <rect x="600" y="120" width="220" height="62" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="710.0" y="137.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">CSV Export</text>
+  <text x="710.0" y="154.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">sanitize_spreadsheet_cell()</text>
+  <text x="710.0" y="171.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Neutralize = + - @ \t \r</text>
+  <rect x="600" y="215" width="220" height="62" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="710.0" y="232.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">XLSX Export</text>
+  <text x="710.0" y="249.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">openpyxl Styled Sheet +</text>
+  <text x="710.0" y="266.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Formula Neutralization</text>
+  <rect x="600" y="310" width="220" height="62" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+  <text x="710.0" y="327.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">PDF Export</text>
+  <text x="710.0" y="344.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">_BlueWhitePdfDocument</text>
+  <text x="710.0" y="361.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#0f172a">Zero-Dep %PDF-1.4 Stream</text>
+  <rect x="865" y="215" width="140" height="70" rx="8" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
+  <text x="935.0" y="236.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#ffffff">Audit Trail</text>
+  <text x="935.0" y="253.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">REPORT_EXPORTED</text>
+  <text x="935.0" y="270.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="normal" fill="#ffffff">system_audit_logs</text>
+  <line x1="260" y1="220" x2="315" y2="155" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="260" y1="255" x2="315" y2="305" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="540" y1="290" x2="600" y2="151" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="540" y1="305" x2="600" y2="246" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="540" y1="320" x2="600" y2="341" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <line x1="820" y1="246" x2="865" y2="246" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow_end)"/>
+  <text x="24" y="488" font-family="Arial,Helvetica,sans-serif" font-size="10" fill="#64748b">EuroBangla IT — Spinning Division | Single Source of Truth Architecture Diagram (Verified Against Live Codebase)</text>
+</svg>

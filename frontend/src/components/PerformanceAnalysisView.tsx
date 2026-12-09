@@ -2,7 +2,9 @@
  * Multi-stage KPI Calculation & Analysis workspace computing safe ratio-of-sums metrics,
  * stage wastage breakdowns, shift comparisons, and machine-level yield diagnostics.
  */
+// React hooks for multi-filter state, async sync effects, refs, and memoized KPIs
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+// Chart.js primitives for daily achievement/wastage trend lines and stage bar charts
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -16,14 +18,18 @@ import {
   Filler,
   ChartOptions
 } from 'chart.js';
+// React Chart.js wrapper components
 import { Line, Bar } from 'react-chartjs-2';
+// Shared rule thresholds, import batches, exception alerts, and production log types
 import {
   ConfigurableRules,
   ImportBatch,
   PerformanceException,
   ProductionRecord
 } from '../types/index.ts';
+// Canonical spinning stage order, default thresholds, plant machine rosters, and shift labels
 import { SPINNING_STAGES, DEFAULT_RULES, DEFAULT_STAGE_MACHINES, formatShiftLabel } from '../utils/spinningConstants.ts';
+// Pure KPI calculation, status evaluation, and record/machine validation helpers
 import {
   calculateNetWastageKg,
   calculateSpinningYieldPct,
@@ -35,6 +41,7 @@ import {
   safeFiniteNumber
 } from '../utils/engine.ts';
 import { normalizeShiftName } from '../utils/machineComparison.ts'; // Shared canonical shift normalizer
+// Lucide icons for KPI cards, filter sidebar toggles, status badges, and table sorting
 import {
   Activity,
   AlertTriangle,
@@ -62,6 +69,7 @@ import {
   TrendingUp,
   X
 } from 'lucide-react';
+// Shared cross-view date range filter component, inclusion predicate, and hook
 import { DateRangeFilter, isInDateRange, useSharedDateRange } from './DateRangeFilter.tsx';
 
 // Register Chart.js components
@@ -77,31 +85,34 @@ ChartJS.register(
   Filler
 );
 
+// Props passed from App.tsx into the KPI Calculation & Performance Analysis workspace
 interface PerformanceAnalysisViewProps {
-  records: ProductionRecord[];
-  initialStage?: string;
-  rules?: ConfigurableRules;
-  exceptions?: PerformanceException[];
-  selectedBatchId?: string | null;
-  activeBatchId?: string | null;
-  importHistory?: ImportBatch[];
-  onClearBatchFilter?: () => void;
-  onSelectBatchId?: (batchId: string | null) => void;
-  onRefreshData?: () => Promise<void> | void;
-  onNavigateTab?: (tab: 'rules' | 'exceptions' | 'comparison' | string) => void;
+  records: ProductionRecord[]; // Active dataset records (validated rows used after eligibility filter)
+  rules?: ConfigurableRules; // Active KPI & wastage evaluation limits
+  exceptions?: PerformanceException[]; // Detected exceptions for machine status correlation
+  selectedBatchId?: string | null; // Controlled batch scope filter
+  activeBatchId?: string | null; // Workspace active batch identifier
+  importHistory?: ImportBatch[]; // Uploaded batch metadata for status badges and switcher
+  onClearBatchFilter?: () => void; // Resets batch scope filter
+  onSelectBatchId?: (batchId: string | null) => void; // Switches analyzed batch
+  onRefreshData?: () => Promise<void> | void; // Triggers backend workspace refresh
+  onNavigateTab?: (tab: 'rules' | 'exceptions' | 'comparison' | string) => void; // Deep-links to related modules
 }
 
+// Shift schedule metadata pairing canonical shift IDs with mill operating hours
 interface ShiftDescriptor {
   id: 'Shift A' | 'Shift B' | 'Shift C';
   windowLabel: string;
   shortLabel: string;
 }
 
+// Standard 3-shift textile spinning schedule (06:00 -> 14:00 -> 22:00 -> 06:00)
 const SHIFT_DESCRIPTORS: ShiftDescriptor[] = [
   { id: 'Shift A', windowLabel: '06:00–14:00', shortLabel: '06–14h' },
   { id: 'Shift B', windowLabel: '14:00–22:00', shortLabel: '14–22h' },
   { id: 'Shift C', windowLabel: '22:00–06:00', shortLabel: '22–06h' }
 ];
+// Canonical shift identifiers used for sidebar toggles
 const SHIFT_OPTIONS = SHIFT_DESCRIPTORS.map(s => s.id);
 
 /** Maps varied shift labels (A/Morning/Shift A) into canonical `Shift A/B/C` buckets via shared normalizer. */
@@ -146,7 +157,6 @@ function formatBatchStatusBadge(status?: string, invalidCount = 0, eligibleCount
  */
 export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = ({
   records,
-  initialStage,
   rules = DEFAULT_RULES,
   exceptions = [],
   selectedBatchId = null,
@@ -312,8 +322,10 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
     return Array.from(map.values()).sort((a, b) => a.machine_id.localeCompare(b.machine_id));
   }, [eligibleRecords, batchScopedActiveRecords.length, activeBatchId]);
 
+  // Flat sorted list of valid selectable machine IDs
   const allMachineIds = useMemo(() => machineMetadata.map(m => m.machine_id), [machineMetadata]);
 
+  // Chronologically sorted distinct ISO dates available for the sidebar Date dropdown
   const uniqueDates = useMemo(() => {
     const set = new Set<string>();
     eligibleRecords.forEach(r => {
@@ -326,7 +338,7 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
   // Sidebar & Filter States
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [selectedStages, setSelectedStages] = useState<Set<string>>(
-    new Set(initialStage && initialStage !== 'all' ? [initialStage] : SPINNING_STAGES)
+    new Set(SPINNING_STAGES)
   );
   const [selectedShifts, setSelectedShifts] = useState<Set<string>>(new Set(SHIFT_OPTIONS));
   const [selectedMachines, setSelectedMachines] = useState<Set<string>>(new Set(allMachineIds));
@@ -345,13 +357,6 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
   const [isFormulaDetailsOpen, setIsFormulaDetailsOpen] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
-  // Sync stage when navigated from Dashboard stage pipeline
-  useEffect(() => {
-    if (initialStage && initialStage !== 'all') {
-      setSelectedStages(new Set([initialStage]));
-    }
-  }, [initialStage]);
-
   // Reset date & machine selections smoothly when switching batches
   useEffect(() => {
     hasManualMachineSelection.current = false;
@@ -359,10 +364,8 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
     setMachineSearchQuery('');
     setStatusFilter('All');
     setSelectedMachines(new Set(allMachineIds));
-    if (!initialStage || initialStage === 'all') {
-      setSelectedStages(new Set(SPINNING_STAGES));
-      setSelectedShifts(new Set(SHIFT_OPTIONS));
-    }
+    setSelectedStages(new Set(SPINNING_STAGES));
+    setSelectedShifts(new Set(SHIFT_OPTIONS));
   }, [effectiveBatchId]);
 
   // Keep selectedMachines aligned when allMachineIds loads asynchronously
@@ -711,6 +714,7 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
   }, [trendData]);
 
   // Chart 1: Target Achievement Trend (auto-pad Y-axis bounds around threshold lines)
+  // Padded minimum/maximum bounds keeping threshold guide lines legible inside Chart 1
   const achMinY = useMemo(() => {
     const critFloor = Math.max(0, Math.floor((rules.min_target_achievement_critical - 10) / 5) * 5);
     if (achStats.min === null) return critFloor;
@@ -722,6 +726,7 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
     return Math.max(105, Math.ceil((achStats.max + 5) / 5) * 5);
   }, [achStats.max]);
 
+  // Chart.js dataset object for Daily Target Achievement (%) + optional 100%/Warning/Critical reference lines
   const achChartData = {
     labels: trendData.map(d => d.label),
     datasets: [
@@ -779,6 +784,7 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
     ]
   };
 
+  // Chart.js tooltip and Y/X axis styling for Target Achievement Trend
   const achChartOptions: ChartOptions<'line'> = {
     responsive: true,
     maintainAspectRatio: false,
@@ -1013,6 +1019,7 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
     });
   }, [filtered, rules]);
 
+  // Stage comparison grouped bar dataset pairing Target Achievement % with Spinning Yield %
   const stageBarChartData = useMemo(() => {
     const activeStages = stageAnalysis.filter(s => s.logsCount > 0);
     return {
@@ -1051,6 +1058,7 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
     };
   }, [stageAnalysis, rules]);
 
+  // Axis & tooltip styling for the 6-stage grouped bar chart
   const stageBarChartOptions: ChartOptions<'bar'> = {
     responsive: true,
     maintainAspectRatio: false,
@@ -1257,6 +1265,7 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
     return list;
   }, [filtered, rules, exceptions, sortBy, sortOrder]);
 
+  // Counts machines in Critical, Warning, and Nominal health buckets for filter pills
   const statusCounts = useMemo(() => {
     let critical = 0;
     let warning = 0;
@@ -1269,6 +1278,7 @@ export const PerformanceAnalysisView: React.FC<PerformanceAnalysisViewProps> = (
     return { critical, warning, nominal, total: machineList.length };
   }, [machineList]);
 
+  // Machine rows filtered by the selected health pill ('All' | 'Critical' | 'Warning' | 'Nominal')
   const displayedMachines = useMemo(() => {
     if (statusFilter === 'All') return machineList;
     return machineList.filter(m => m.evaluation.status === statusFilter);

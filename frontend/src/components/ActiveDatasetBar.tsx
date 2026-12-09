@@ -2,7 +2,9 @@
  * Persistent dataset scope selector allowing users to switch between uploaded
  * ERP import batches, combined analysis, or an empty clean state.
  */
+// React hooks for dropdown open state, search filtering, and outside-click dismissal
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+// Dataset selector, search, and upload action icons
 import {
   Check,
   ChevronDown,
@@ -13,8 +15,10 @@ import {
   UploadCloud,
   XCircle
 } from 'lucide-react';
+// Batch metadata contract shared with root App state
 import type { ImportBatch } from '../types/index.ts';
 
+// Props controlling available uploaded datasets and scope switch callbacks
 interface ActiveDatasetBarProps {
   importHistory: ImportBatch[];
   activeBatchId: string | null | undefined;
@@ -58,19 +62,18 @@ export const ActiveDatasetBar: React.FC<ActiveDatasetBarProps> = ({
   onSwitchDataset,
   onUploadNewClick
 }) => {
+  // Local dropdown state, search query, switching spinner, and inline error banner
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSwitching, setIsSwitching] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // All non-failed, non-sandbox uploaded datasets — zero artificial cap
+  // All non-failed uploaded datasets — zero artificial cap
   const availableDatasets = useMemo(() => {
     return importHistory.filter(
       (b) =>
         b &&
-        b.batch_scope !== 'sandbox' &&
-        !String(b.id || '').startsWith('BATCH-TEST-') &&
         b.status !== 'failed' &&
         b.status !== 'uploaded'
     );
@@ -127,6 +130,7 @@ export const ActiveDatasetBar: React.FC<ActiveDatasetBarProps> = ({
     }
   };
 
+  // Derive mutually exclusive display modes for the dataset summary badge
   const isCombinedMode = activeBatchId === 'ALL';
   const isEmptyMode = activeBatchId === null;
 

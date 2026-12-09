@@ -1,157 +1,120 @@
 # Software Requirements Specification (`SRS.md`)
 
-**Project:** EuroBangla IT — Spinning Production Performance Monitoring, Analysis & Exception Detection System  
-**Standard Alignment:** ISO/IEC/IEEE 29148:2018 (*Systems and software engineering — Life cycle processes — Requirements engineering*)  
-**Document Version:** `1.1` (Synchronized to Backend API `2.2.0` & Database Schema `2.4.0` / Alembic `0001_initial_migration`)  
-**Repository References:** [ARCHITECTURE.md](./ARCHITECTURE.md) · [DESIGN.md](./DESIGN.md) · [API_DOCUMENTATION.md](../API_DOCUMENTATION.md) · [DATABASE_TECHNICAL_DOCUMENTATION.md](../DATABASE_TECHNICAL_DOCUMENTATION.md)
+**Project:** EuroBangla IT — Spinning Production Performance Monitoring, Analysis and Exception Detection System  
+**Basis:** Verified strictly against `frontend/src/`, `backend/app/`, `alembic/versions/0001_initial_migration.py`, and `database/supabase_schema.sql`.
 
 ---
 
-## 1. Introduction
+## 1. Purpose, Product Perspective & Intended Audience
 
-### 1.1 Purpose
-This Software Requirements Specification (SRS) defines the verified functional, non-functional, external interface, data persistence, and verification requirements for the **EuroBangla IT — Spinning Production Performance Monitoring, Analysis & Exception Detection System**. It is intended for academic evaluators, production managers, quality assurance engineers, and software maintainers reviewing the actual implemented platform and its documented boundaries.
+This Software Requirements Specification (SRS) defines all functional, non-functional, user, software, hardware, security, and interface requirements implemented in the **EuroBangla IT Spinning Production Performance Monitoring, Analysis & Exception Detection System**.
 
-### 1.2 Scope
-The platform is an external, non-invasive analytical governance system for cotton ring spinning manufacturing lines (`Blow Room`, `Carding`, `Drawing`, `Simplex`, `Ring Spinning`, `Winding`). Under a strict **Zero-ERP Mutation Guarantee**, the software ingests exported ERP shift logs (`.csv`, `.xls`, `.xlsx`), enforces Two-Tier structural and physical mass-balance validation, isolates defective rows inside a Validation Lab, computes weighted ratio-of-sums KPIs, detects threshold-driven exceptions, tracks production downtime metrics, manages in-app alerts, preserves an immutable audit ledger, and exports multi-format reports backed by **Supabase Auth** and **Supabase PostgreSQL**.
-
-### 1.3 Definitions, Acronyms, and Abbreviations
-| Term | Definition |
-| :--- | :--- |
-| **ERP** | Enterprise Resource Planning system producing external shift/order CSV or Excel exports. |
-| **Zero-ERP Mutation** | Core design invariant guaranteeing the monitoring system never modifies or writes back to the source ERP database or original staged upload binary. |
-| **KPI** | Key Performance Indicator (`Target Achievement %`, `Net Fiber Wastage kg`, `Fiber Wastage %`, `Spinning Yield %`, `Downtime mins`). |
-| **RBAC** | Role-Based Access Control resolved from PostgreSQL `users` (`admin`, `operator`, `production_manager`). |
-| **Two-Tier Validation** | Sequential **Tier 1** (file format, columns, syntax, stage/shift domains) and **Tier 2** (mass balance `output <= input`, positive target, composite uniqueness) gate. |
-| **PgBouncer** | Supabase PostgreSQL connection pooler requiring `prepare_threshold=None` in Psycopg 3. |
-
-### 1.4 Standards & Official Technical References
-1. **ISO/IEC/IEEE 29148:2018** — Requirements engineering specification structure (purpose, overall description, specific functional/non-functional requirements, external interfaces, verification traceability).
-2. **NASA Systems Engineering Handbook (SP-2016-6105 Rev2, Section 4.2)** — Technical requirements definition best practices (verifiable, unambiguous, implementation-traceable "shall" statements and requirement-to-verification traceability).
-3. **React 19** (`https://react.dev/`), **TypeScript** (`https://www.typescriptlang.org/docs/`), **Vite** (`https://vite.dev/guide/`), **Tailwind CSS v4** (`https://tailwindcss.com/docs`).
-4. **FastAPI** (`https://fastapi.tiangolo.com/`), **Pydantic v2** (`https://docs.pydantic.dev/`), **SQLAlchemy 2.x** (`https://docs.sqlalchemy.org/`), **Alembic** (`https://alembic.sqlalchemy.org/`), **Psycopg 3** (`https://www.psycopg.org/psycopg3/docs/`).
-5. **Supabase Auth & PostgreSQL 15+** (`https://supabase.com/docs`, `https://www.postgresql.org/docs/`).
+The platform operates as a decoupled three-tier analytical web application downstream of proprietary spinning ERP software (**Zero-ERP Mutation Guarantee**):
+- **Client SPA (`frontend/src/`):** React 19 + TypeScript 7 + Vite 8 + Tailwind CSS v4.
+- **Application Server (`backend/app/`):** Python 3.11+ FastAPI (`v2.2.0`) communicating via JSON/multipart/binary HTTP with Supabase Bearer JWTs.
+- **Identity & Persistence:** Supabase GoTrue Auth (`/auth/v1`) and Supabase PostgreSQL 15+ (`psycopg` 3 + SQLAlchemy 2.x + single-baseline Alembic `0001_initial_migration`).
 
 ---
 
-## 2. Overall Description
+## 2. Functional Requirements (`FR-01` – `FR-15`)
 
-### 2.1 Product Perspective
-The system operates as a decoupled three-tier web platform:
-1. **Client SPA (`frontend/src/`)**: React 19 + TypeScript + Vite 8 + Tailwind CSS v4 served on port `3000` in development (`vercel.json` SPA rewrites in production).
-2. **REST API & Analytics Backend (`backend/app/`)**: Python 3.11+ FastAPI application (`backend/app/main.py`) mounted across 10 modular routers (`52` handler functions / `57` route bindings) on port `8000` (`render.yaml` in production), executing Pandas/NumPy KPI calculations, Two-Tier validation, and binary PDF/XLSX/CSV streaming.
-3. **Authentication & Relational Persistence**: **Supabase Auth** issues ES256/RS256 (or HS256) JWTs; **Supabase PostgreSQL 15+** persists **9 active ORM & DDL entities** managed via Alembic (`0001_initial_migration` -> `0002_reconcile_roles` -> `0003_drop_maintenance_table`, aligned with `database/supabase_schema.sql`).
-
-### 2.2 Product Functions Summary
-- Public marketing/overview portal (`PublicLandingView.tsx`) and Supabase Auth login + password recovery (`LoginPage.tsx`).
-- Two-step non-mutating ERP import staging (`/api/upload-file/stage`) and validation commit (`/api/upload`), plus Replace/Append modes and QA Sandbox (`BATCH-TEST-*`) when explicitly flagged.
-- Cell-level Quarantine Validation Lab (`DataValidationView.tsx`) with Quick Fix, Edit, Soft Delete, Revalidation, and KPI Release Gate.
-- Weighted ratio-of-sums KPI computation across 6 spinning stages, 3 shifts (`Shift A/B/C`), and 16+ plant machines.
-- Scoped `Stage||Shift||Machine` threshold configuration (`RulesConfigView.tsx`, Admin-only saves) paired with read-only threshold monitoring and Production-Manager-to-Admin change requests (`threshold_approval_requests`).
-- Exception detection & 4-stage investigation lifecycle (`New Alert -> Under Investigation -> Action Taken -> Resolved`).
-- Machine comparison benchmarking based on validated production records and `production_records.downtime_mins`.
-- Append-only `system_audit_logs` ledger, in-app `app_notifications` hub, and 10 dynamic server-generated report types (`CSV`, `XLSX`, `PDF 1.4`).
-
-### 2.3 User Classes and Characteristics (RBAC)
-| Role Code | Canonical Title | Permissions & Constraints (`backend/app/core/dependencies.py`) |
+| ID | Functional Requirement Description (Implemented Behavior) | Primary Code Evidence |
 | :--- | :--- | :--- |
-| **`admin`** | Admin | Full application administration, user/role management, system configuration, threshold rule saves (`PUT /api/rules`), threshold approval decisions (`PATCH /api/threshold-requests/{id}`), imports, Validation Lab, exceptions, audit trail, notification settings, and privileged exports. |
-| **`production_manager`** | Production Manager | Production performance monitoring, KPI & machine performance analysis, exception monitoring and investigation, Validation Lab remediation & release, notification acknowledgments, audit trail read access, production report exports, read-only threshold monitoring, and threshold change requests (`POST /api/threshold-requests`). Blocked (`HTTP 403`) from `PUT /api/rules` and `PATCH /api/threshold-requests/{id}`. |
-| **`operator`** | Operator | Access to operational functionalities, production data viewing, data import staging & staged-file upload, dataset switching, report previews, and notification read toggles; no administrative privileges (blocked `HTTP 403` from privileged mutations, audit trail `GET /api/audit-events`, and binary report exports `GET /api/reports/export/*`). |
-
-*(Strictly these three roles are permitted via `chk_users_role_allowed`; any unknown authenticated email auto-provisions strictly as `operator`, and `0001_initial_migration` / `bootstrap_service.py` safely migrate any legacy accounts to `production_manager`.)*
-
-### 2.4 Operating Environment & Constraints
-- **Database Mandate:** Runtime must connect exclusively to PostgreSQL/Supabase PostgreSQL; SQLite DSNs raise `ValueError` in `backend/app/core/config.py`.
-- **No Node.js/Express Gateway:** Frontend communicates directly with FastAPI via `VITE_API_BASE_URL`.
-- **File Upload Ceiling:** 20 MB maximum per `.csv`, `.xls`, or `.xlsx` upload; untouched source bytes saved in `database/uploads/`.
-- **Offline / Browser Constraint:** Local development requires Node 20+, Python 3.11–3.14, and active network reachability to Supabase Auth JWKS and Supabase PostgreSQL.
+| **FR-01** | **Public Landing & Authenticated Session Gateway:** Present a pre-login platform overview (`PublicLandingView`) and email/password Supabase sign-in with Remember-Me dual storage and password recovery (`type=recovery`). | `PublicLandingView.tsx`, `LoginPage.tsx`, `supabaseClient.ts` |
+| **FR-02** | **Server-Side JWT & Two-Role DB Authorization:** Verify Supabase `ES256`/`RS256` JWKS (or `HS256`) JWTs, match against PostgreSQL `users` (`admin` or `production_manager`), update `last_login_at`, and reject unrecognized/inactive accounts with `HTTP 403` (zero auto-provisioning). | `security.py`, `dependencies.py`, `auth.py`, `auth_service.py` |
+| **FR-03** | **Admin User & Role Governance:** Allow `admin` users exclusively to list, authorize, update roles (`admin` <-> `production_manager`), activate/deactivate, and revoke non-self accounts via `/api/users` with `USER_MANAGEMENT` audit logging. | `users.py`, `user_service.py`, `AuditTrackerView.tsx` |
+| **FR-04** | **ERP Import Specification & CSV Template Download:** Expose authoritative required (8) / optional (4) schema metadata (`GET /api/import/specification`) and downloadable template (`GET /api/import/template`). | `data_import.py`, `data_import_service.py`, `erp_headers.py` |
+| **FR-05** | **Two-Phase File Staging & Header Mapping:** Accept `.csv`, `.xls`, and `.xlsx` files up to `20 MB` (`HTTP 400` on invalid/empty/oversized files), persist raw bytes in `database/uploads/`, detect 50+ header aliases, and create staged `import_batches` (`status='uploaded'`) without mutating active KPIs. | `POST /api/upload-file/stage`, `spreadsheet_parser.py`, `upload_storage.py`, `DataImportView.tsx` |
+| **FR-06** | **Batch Scope Isolation & Management:** Support Replace vs. Append ingestion, activating single batches (`POST /api/imports/{id}/activate`), combined validated scope (`ALL`), explicit empty scope (`POST /api/datasets/deactivate` / `__NONE__`), original file download, and batch deletion. | `dataset_scope.py`, `ActiveDatasetBar.tsx`, `data_import.py` |
+| **FR-07** | **Two-Tier Data Validation & Quarantine Logging:** Validate Tier 1 syntax/enums (`YYYY-MM-DD`, 6 stages, 3 shifts, non-placeholder machine IDs, numeric weights) and Tier 2 business rules (`target > 0`, non-negative weights, downtime `0..480`, mass balance `output <= input`, duplicate composite keys), storing per-cell defects in `validation_quarantine_log`. | `validation_service.py`, `production.py` |
+| **FR-08** | **Audited Remediation Lab & KPI Release Gate:** Provide `PUT /api/records/edit` (**Edit** with mandatory `audit_note`), `DELETE /api/records/by-index/{row_index}` (soft **Delete** with mandatory `deletion_reason`), `POST /api/validation/revalidate`, `POST /api/validation/release-kpi`, and `409 Conflict`-gated clean CSV/XLSX exports. | `validation.py`, `validation_workflow_service.py`, `DataValidationView.tsx` |
+| **FR-09** | **Ratio-of-Sums KPI Calculation & Analytics:** Compute Plant, Stage (6), Shift (3), Machine (16+ dynamic), and Date (`daily`/`weekly`/`monthly`/`yearly`) Target Achievement %, Net Wastage kg, Wastage %, Spinning Yield %, and Downtime Mins strictly on valid non-deleted rows, blocking single quarantined batches (`kpi_blocked: true`). | `kpi_service.py`, `dashboard_service.py`, `DashboardView.tsx`, `PerformanceAnalysisView.tsx` |
+| **FR-10** | **Same-Stage Machine Benchmarking & Downtime Analysis:** Rank machines within spinning stages by achievement, output vs. target, wastage, yield, active exceptions, and stoppage duration (`production_records.downtime_mins` + optional scheduled/unscheduled breakdown fields). | `MachineComparisonSection.tsx`, `machineComparison.ts`, `GET /api/rules/machines` |
+| **FR-11** | **Global & Scoped Threshold Configuration & Approvals:** Allow `admin` users to save/reset global, per-stage, and `stage||shift||machine` overrides (`PUT /api/rules`), and allow `production_manager` users to submit justified threshold change requests (`POST /api/threshold-requests`) for Admin approval/rejection (`PATCH`/`PUT /api/threshold-requests/{id}`). | `threshold.py`, `threshold_service.py`, `RulesConfigView.tsx` |
+| **FR-12** | **Automated Rule-Based Exception Detection & Triage:** Generate `Low Target Achievement` (`PRF-01`/`02`), `Excessive Wastage` (`WST-01`/`02`), and `High Machine Downtime` (`DWN-01`/`02`) exceptions on valid rows and manage 4-stage lifecycle (`New Alert → Under Investigation → Action Taken → Resolved`) individually or via bulk status update. | `validation_service.py`, `exception_service.py`, `ExceptionTrackerView.tsx`, `ExceptionDetailModal.tsx` |
+| **FR-13** | **In-App Notification Hub & Preferences:** Fan out exception and threshold approval notifications (`app_notifications`), support read/unread toggles, mark-all-read, formal acknowledgments, and toggle notification settings (`threshold_rules.notification_settings_json`). | `notification.py`, `notification_service.py`, `NotificationModal.tsx` |
+| **FR-14** | **Immutable Audit Trail (`Zero IP Tracking`):** Record authentication, upload, remediation, threshold, exception, notification, export, and user-management events into `system_audit_logs` (15 columns, no IP column), allow filtered reads for authorized roles, and unconditionally return `HTTP 403` on `PUT`/`PATCH`/`DELETE /api/audit-events/{id}`. | `audit.py`, `audit_service.py`, `AuditTrackerView.tsx` |
+| **FR-15** | **Multi-Format Reporting & Formula Sanitization:** Preview and export 10 backend `report_type` datasets (`5` mapped UI tabs in `ReportsView.tsx`) in pure-Python `%PDF-1.4` (`_BlueWhitePdfDocument`), OpenPyXL `.xlsx`, and CSV formats with `sanitize_spreadsheet_cell()` formula-injection protection, plus client-side trend export (`jsPDF` / SheetJS) and `@media print` CSS. | `reports.py`, `report_service.py`, `ReportsView.tsx`, `ProductionPerformanceTrends.tsx` |
 
 ---
 
-## 3. Specific Requirements
+## 3. Non-Functional Requirements (`NFR-01` – `NFR-05`)
 
-### 3.1 Functional Requirements (`FR-001` – `FR-020`)
-
-| ID | Requirement Statement ("The system shall...") | Primary Implementation Modules |
+| ID | Category | Implemented Standard / Behavior |
 | :--- | :--- | :--- |
-| **FR-001** | Authenticate users via Supabase Auth email/password login, support "Remember Me" ephemeral vs. persistent browser sessions, and handle `?type=recovery` / `#type=recovery` password reset links. | `frontend/src/utils/supabaseClient.ts`, `LoginPage.tsx`, `App.tsx` |
-| **FR-002** | Cryptographically verify Supabase Bearer JWTs on protected API routes using JWKS (`ES256`/`RS256`, 300s lock cache) or `HS256` fallback, and reject tokens where `role != "authenticated"`. | `backend/app/core/security.py`, `backend/app/core/dependencies.py` |
-| **FR-003** | Enforce authoritative RBAC from PostgreSQL `users`, ignore client-supplied `app_metadata` claims, link `supabase_user_id` on first sign-in, and auto-provision new emails strictly as `operator`. | `backend/app/core/dependencies.py`, `auth.py` |
-| **FR-004** | Accept `.csv`, `.xls`, and `.xlsx` files up to `20 MB` in a non-mutating staging step (`/api/upload-file/stage`), preserve raw untouched bytes in `database/uploads/`, and provide raw file download (`/api/imports/{id}/original-file`). | `backend/app/api/data_import.py`, `data_import_service.py`, `upload_storage.py` |
-| **FR-005** | Canonicalize flexible ERP column headers via `HEADER_ALIAS_MAP` and validate 8 required fields (`production_order_id`, `log_date`, `stage_name`, `machine_id`, `shift_name`, `output_qty_kg`, `target_qty_kg`, `input_qty_kg`) plus 4 optional fields (`downtime_mins`, `batch_no`, `operator_name`, `yarn_count`). | `backend/app/utils/erp_headers.py`, `validation_service.py`, `data_import_service.py` |
-| **FR-006** | Execute **Tier 1** structural validation (`YYYY-MM-DD` date validity, 6 canonical stages, 3 canonical shifts `Shift A/B/C`, numeric parsing, `0 <= downtime_mins <= 480`) and **Tier 2** physical/uniqueness validation (`output >= 0`, `input >= 0`, `target > 0`, `output <= input`, duplicate `(log_date, machine_id, shift_name, stage_name)` detection). | `backend/app/services/validation_service.py` |
-| **FR-007** | Quarantine failing rows in `production_records` (`is_valid = false`) and record cell-level metadata (`original_value`, `observed_value`, `error_code`, `severity`, `expected_guidance`) in `validation_quarantine_log`. | `production_service.py`, `models/production.py`, `models/batch.py` |
-| **FR-008** | Support Validation Lab remediation by privileged users: cell-level guided resolution (`/api/validation/resolve-issue`), full row edit (`/api/records/edit` with mandatory `edit_reason`), and soft deletion (`/api/records/by-index/{row_index}` with mandatory `deletion_reason`). | `DataValidationView.tsx`, `validation.py`, `validation_workflow_service.py` |
-| **FR-009** | Enforce a strict KPI Release Gate (`/api/validation/release-kpi`): block activation (`HTTP 400`) when `invalid_rows > 0` or `valid_rows == 0` or for `BATCH-TEST-*` sandbox batches; promote clean batches to active KPI scope upon release. | `validation.py`, `validation_workflow_service.py`, `dataset_scope.py` |
-| **FR-010** | Maintain Single Active Dataset Scope isolation across stored batches (`is_active_scope`), allowing explicit batch switching (`/api/imports/{id}/activate`), clearing (`/api/datasets/deactivate`), `ALL` cross-batch viewing, and transactional deletion (`DELETE /api/imports/{id}`) with automatic fallback activation. | `backend/app/utils/dataset_scope.py`, `ActiveDatasetBar.tsx`, `data_import.py`, `data_import_service.py` |
-| **FR-011** | Compute weighted ratio-of-sums KPIs across validated, non-deleted active records: `Target Achievement % = (Sum(Output)/Sum(Target))*100`, `Net Wastage = Sum(Input)-Sum(Output)`, `Wastage % = (Net Wastage/Sum(Input))*100`, `Yield % = (Sum(Output)/Sum(Input))*100`, guarding against zero denominators (`0.0` / `No Data Available`). | `backend/app/services/kpi_service.py`, `frontend/src/utils/engine.ts` |
-| **FR-012** | Preserve canonical ERP shift codes (`Shift A`, `Shift B`, `Shift C`) in storage/APIs while displaying human-readable shift labels (`Shift A (Morning Shift)`, `Shift B (Evening Shift)`, `Shift C (Night Shift)`) across UI views and exports. | `constants.py`, `spinningConstants.ts` |
-| **FR-013** | Support global, stage-level, and scoped `Stage||Shift||Machine` threshold overrides (`threshold_rules`), dynamically merge canonical 16 plant machines with discovered machines (`/api/rules/machines`), and synchronously recalculate exceptions on rule updates (`_recompute_records_and_exceptions`). | `backend/app/api/threshold.py`, `threshold_service.py`, `RulesConfigView.tsx` |
-| **FR-014** | Provide a Production-Manager-to-Admin Threshold Approval workflow (`POST /api/threshold-requests` for Production Manager/Admin; `PATCH /api/threshold-requests/{id}` restricted to Admin), applying approved changes automatically to `threshold_rules` and recalculating exceptions. | `threshold.py`, `threshold_service.py`, `NotificationModal.tsx` |
-| **FR-015** | Automatically detect `PERFORMANCE_ACHIEVEMENT` (`PRF-01`/`PRF-02`), `EXCESSIVE_WASTAGE` (`WST-01`/`WST-02`), and `HIGH_DOWNTIME` (`DWN-01`/`DWN-02`) exceptions on valid rows and manage their 4-stage triage lifecycle (`New Alert` -> `Under Investigation` -> `Action Taken` -> `Resolved`) individually and in bulk. | `exception.py`, `exception_service.py`, `ExceptionTrackerView.tsx`, `ExceptionDetailModal.tsx` |
-| **FR-016** | Benchmark peer machines within identical spinning stages across achievement, wastage %, output vs. target, and ERP production downtime (`production_records.downtime_mins`), highlighting top/outlier units. | `MachineComparisonSection.tsx`, `machineComparison.ts` |
-| **FR-017** | Maintain an append-only audit ledger (`system_audit_logs`) recording actor identity from the verified DB user and server-extracted client IP, while unconditionally rejecting `PUT`, `PATCH`, and `DELETE` requests to `/api/audit-events/{id}` with `HTTP 403 AUDIT_IMMUTABILITY_ENFORCED`. | `audit.py`, `audit_service.py`, `AuditTrackerView.tsx` |
-| **FR-018** | Generate in-app notifications (`app_notifications`) on exceptions and threshold requests, track unread counters, support read/mark-all-read toggles, privileged acknowledgments, and PostgreSQL-persisted notification settings (`threshold_rules.notification_settings_json`). | `notification.py`, `notification_service.py`, `NotificationModal.tsx` |
-| **FR-019** | Render interactive filtered previews (`GET /api/reports/preview/{report_type}`) and stream downloadable **CSV**, **XLSX** (OpenPyXL styled workbooks), and **PDF 1.4** (`_BlueWhitePdfDocument`) exports across 10 report types (`GET /api/reports/export/{report_type}`), logging `REPORT_EXPORTED` audits. | `report_service.py`, `reports.py`, `ReportsView.tsx` |
-| **FR-020** | Isolate QA sandbox and demo actions behind explicit environment flags (`ENABLE_QA_IMPORT_TESTS`, `ENABLE_DEMO_RESET`, `ENABLE_DEMO_SEED`, all defaulting `"false"`), returning `HTTP 404` when disabled and excluding `BATCH-TEST-*` from plant KPI aggregates. | `config.py`, `data_import.py`, `bootstrap_service.py`, `main.py` |
+| **NFR-01** | **Security & Privacy** | Cryptographic JWT validation (`ES256`/`RS256` JWKS `300s` cache + `HS256`), DB-backed 2-role RBAC, zero auto-provisioning, zero client IP tracking, `sanitize_spreadsheet_cell()` and `sanitize_download_filename()`, global error handlers hiding SQL tracebacks (`503`/`500`). |
+| **NFR-02** | **Data Integrity** | Ratio-of-sums aggregation preventing division-by-zero (`0.0`/`null`), soft-delete tombstones preserving historical rows, single-head Alembic `0001_initial_migration` schema parity, `chk_users_role_allowed` DB constraint. |
+| **NFR-03** | **Usability & Responsiveness** | Responsive Tailwind CSS v4 layout collapsing sidebar on mobile viewports, interactive Chart.js canvases, synchronized date-range persistence across views (`useSharedDateRange`), and dedicated print media stylesheet. |
+| **NFR-04** | **Portability & Deployment** | Split cloud IaC blueprints (`render.yaml` Python `3.11.9`, `vercel.json` Vite static SPA), dependency-free pure-Python PDF generator requiring zero OS graphics libraries, and PgBouncer `prepare_threshold=None` pooler support. |
+| **NFR-05** | **Maintainability & Reliability** | Modular backend layers (`api/`, `services/`, `models/`, `schemas/`, `utils/`), TypeScript strict compile checks (`tsc --noEmit`), and an 18-case PostgreSQL integration suite (`backend/tests/test_api.py`). |
 
-### 3.2 Non-Functional Requirements (`NFR-001` – `NFR-012`)
+---
 
-| ID | Category | Requirement Specification | Verified Implementation Status |
+## 4. User, Software & Hardware Requirements
+
+### 4.1 User Requirements
+- **Production Managers (`production_manager`):** Guided quarantine diagnostics explaining *why* a row failed (e.g., `Output 540 > Input 500`), audited **Edit** with mandatory audit notes, audited **Delete** with deletion reasons, stage/shift/machine KPI drill-downs, exception triage, threshold modification proposals, and exportable PDFs/Excels.
+- **Plant Admins (`admin`):** Full manager capabilities plus direct threshold override governance, approval/rejection queue for Production Manager proposals, and self-service user authorization/revocation via `/api/users`.
+
+### 4.2 Software & Runtime Stack
+- **Frontend Build/Runtime (`package.json`):** Node.js 20 LTS+ & npm (`react@^19.0.1`, `react-dom@^19.0.1`, `typescript@^7.0.2`, `vite@^8.3.0`, `tailwindcss@^4.3.3`, `@tailwindcss/vite@^4.3.3`, `@supabase/supabase-js@^2.119.2`, `chart.js@^4.6.1`, `react-chartjs-2@^5.3.1`, `lucide-react@^0.546.0`, `jspdf@^4.2.1`, `jspdf-autotable@^5.0.9`, `xlsx@^0.18.5`).
+- **Backend Runtime (`backend/requirements.txt`):** Python `3.11.x`–`3.14.x` (`3.11.9` in `render.yaml`) with `fastapi`, `uvicorn[standard]`, `pydantic`, `sqlalchemy`, `psycopg[binary]`, `pandas`, `numpy`, `openpyxl`, `xlrd`, `python-multipart`, `httpx`, `python-jose[cryptography]`, `python-dotenv`, `alembic`, `pytest`.
+- **Database & Identity:** Managed **Supabase PostgreSQL 15+** and **Supabase GoTrue Auth**.
+
+### 4.3 Minimum Hardware Requirements
+- **Client Workstation:** Modern Chromium/Firefox/Edge/Safari browser, 4 GB RAM, `1280×720+` display.
+- **Application Server (Local / Cloud):** 1+ vCPU, `512 MB–2 GB` RAM (sufficient for Pandas/OpenPyXL spreadsheet parsing up to `20 MB`), plus Supabase PostgreSQL storage.
+
+---
+
+## 5. User Roles & Permissions Matrix
+
+> **Codebase Note:** Active PostgreSQL RBAC (`users.role`, `chk_users_role_allowed`, `dependencies.py`) enforces strictly **two system login roles: `admin` and `production_manager`**. Legacy `operator` and `supervisor` login roles were consolidated (`0001_initial_migration.py` and `bootstrap_service.py`), while floor operators remain represented solely as optional shift string metadata (`production_records.operator_name`). Unrecognized Supabase accounts receive `HTTP 403 Forbidden`.
+
+| Capability | Unauthenticated | `production_manager` | `admin` | Code Guard |
+| :--- | :---: | :---: | :---: | :--- |
+| Public Landing & `/api/health` | Allowed | Allowed | Allowed | Public |
+| Sign In / Session Sync (`/api/auth/sync`) | `401`/`403` | Allowed | Allowed | `get_current_user` |
+| View Dashboard KPIs, Analysis, Machine Comparison | `401` | Allowed | Allowed | `get_current_user` |
+| Stage, Upload, Activate, Deactivate, Delete Datasets | `401` | Allowed | Allowed | `get_current_user` / `require_production_manager_or_admin` |
+| Quarantine Remediation (`Edit`, Soft `Delete`, `Revalidate`, `Release`) | `401` | Allowed | Allowed | `require_production_manager_or_admin` |
+| Update Exceptions & Acknowledge Notifications | `401` | Allowed | Allowed | `require_production_manager_or_admin` |
+| Submit Threshold Change Request (`POST /api/threshold-requests`) | `401` | Allowed | Allowed | `require_production_manager_or_admin` |
+| Save/Reset Global & Scoped Rules (`PUT /api/rules`) | `401` | **Denied (`403`)** | Allowed | `require_admin` |
+| Approve/Reject Threshold Requests (`PATCH`/`PUT /api/threshold-requests/{id}`) | `401` | **Denied (`403`)** | Allowed | `require_admin` |
+| Preview & Export Analytical Reports (`PDF`/`XLSX`/`CSV`) | `401` | Allowed | Allowed | `get_current_user` / `require_production_manager_or_admin` |
+| Inspect Audit Trail & `audit_tracker` Reports | `401` | Allowed | Allowed | `require_audit_reader` |
+| Manage Users & Roles (`/api/users`) | `401` | **Denied (`403`)** | Allowed | `require_admin` |
+| Modify or Delete Audit Logs (`PUT`/`PATCH`/`DELETE /api/audit-events/{id}`) | **Denied (`403`)** | **Denied (`403`)** | **Denied (`403`)** | Explicit `AUDIT_IMMUTABILITY_ENFORCED` |
+
+---
+
+## 6. Use Case Specifications (`UC-01` – `UC-09`)
+
+| Use Case ID | Name | Primary Actor(s) | Main Flow & Outcome |
 | :--- | :--- | :--- | :--- |
-| **NFR-001** | **Security** | API endpoints (except `/api/health` and optional `/api/auth/session`) shall require valid Supabase JWTs; `anon` role tokens and `app_metadata` privilege claims shall be rejected/ignored. | Implemented (`security.py`, `dependencies.py`) |
-| **NFR-002** | **Audit Integrity** | Audit logs shall be immutable at the application API tier (`HTTP 403`), with optional PostgreSQL `BEFORE UPDATE OR DELETE` trigger protection available in `database/supabase_schema.sql`. | Implemented in API (`audit.py`); trigger optional in SQL file |
-| **NFR-003** | **Data Sovereignty** | SQLite shall never be used as a runtime or test database; all DSNs shall normalize to `postgresql+psycopg://` with `sslmode=require` on remote hosts. | Implemented (`config.py`, `supabase_client.py`) |
-| **NFR-004** | **Pooler Compatibility** | Connections routed through Supabase PgBouncer (`pooler.supabase.com`) shall disable Psycopg 3 server-side prepared statements (`prepare_threshold=None`) and enable `pool_pre_ping=True`. | Implemented (`supabase_client.py`) |
-| **NFR-005** | **Mathematical Accuracy** | All percentage KPIs shall use ratio-of-sums aggregation rather than mean-of-ratios and handle zero denominators without runtime division-by-zero exceptions. | Implemented (`kpi_service.py`, `engine.ts`) |
-| **NFR-006** | **Temporal Precision** | Date range filters shall validate `start_date <= end_date` (`HTTP 400`), reject conflicting aliases (`422`), and normalize persisted timestamps to UTC `TIMESTAMPTZ`. | Implemented (`date_range.py`, `FlexibleUTCDateTime`) |
-| **NFR-007** | **Usability & Responsiveness** | Frontend SPA shall provide 10 canonical navigable workspace tabs (`VALID_TABS`), browser Print support (`@media print` without forced `@page` paper size), and client token refresh retry on `401`. | Implemented (`App.tsx`, `index.css`, `api.ts`) |
-| **NFR-008** | **Performance & Scalability** | Vectorized Pandas aggregation and 13 PostgreSQL analytical indexes shall support batch queries; bulk imports are bounded to 20 MB per file. *(Formal 10k-row load benchmarks remain untested.)* | Partially verified (indexes & Pandas implemented; load test pending) |
-| **NFR-009** | **Reliability & Recoverability** | Batch deletions and revalidations shall run within SQLAlchemy transaction boundaries, automatically promoting fallback active batches when deleting the active dataset. | Implemented (`data_import_service.py`, `validation_workflow_service.py`) |
-| **NFR-010** | **Maintainability** | Codebase shall enforce static TypeScript typing (`tsc --noEmit`), Pydantic v2 request validation, and Alembic reversible migration scripts (`0001_initial_migration` -> `0002_reconcile_roles` -> `0003_drop_maintenance_table`). | Implemented (`tsconfig.json`, `backend/app/schemas/*.py`, `alembic/`) |
-| **NFR-011** | **Portability** | PDF generation (`_BlueWhitePdfDocument`) shall execute purely in Python memory (`io.BytesIO`) without OS binary dependencies (wkhtmltopdf/Chromium). | Implemented (`report_service.py`) |
-| **NFR-012** | **Row Level Security** | PostgreSQL-native Row Level Security (RLS) is not enabled in current migrations because authorization is enforced by FastAPI using a pooled backend role. | Explicitly documented boundary ([SUPABASE.md](./SUPABASE.md)) |
+| **UC-01** | Authenticate & Sync RBAC Session | Admin, Production Manager | User signs in via Supabase Auth (`LoginPage.tsx`), browser sends JWT to `POST /api/auth/sync`, FastAPI verifies signature & PostgreSQL active role (`403` if pre-registration missing), logs `USER_LOGIN`. |
+| **UC-02** | Stage & Map ERP Export | Admin, Production Manager | User uploads `.csv`/`.xls`/`.xlsx` (`<= 20 MB`) via `DataImportView`; backend parses headers via `erp_headers.py`, saves raw file, and returns `staged_batch_id` + format report. |
+| **UC-03** | Remediate Quarantined Defects | Admin, Production Manager | When `invalid_rows > 0`, batch stays isolated (`is_active_scope=False`). User applies **Edit** (with `audit_note`) or soft **Delete** (with `deletion_reason`), clicks **Revalidate**, then **Release to KPI Engine**. |
+| **UC-04** | Analyze Stage, Shift & Daily KPIs | Admin, Production Manager | System filters `is_valid=True AND is_deleted=False` rows via `dataset_scope.py` and computes ratio-of-sums KPIs in `kpi_service.py` for `DashboardView` & `PerformanceAnalysisView`. |
+| **UC-05** | Benchmark Plant Machines & Downtime | Admin, Production Manager | User inspects 16 canonical machines + uploaded frames in `MachineComparisonSection`, comparing achievement %, wastage %, yield %, downtime minutes, and exceptions. |
+| **UC-06** | Configure or Request Threshold Changes | Admin (`PUT /api/rules`), Production Manager (`POST /api/threshold-requests`) | Admin directly configures global or `(stage, shift, machine)` thresholds and recalculates exceptions; Production Manager submits justified proposal for Admin approval. |
+| **UC-07** | Triage & Resolve Exceptions | Admin, Production Manager | User filters `ExceptionTrackerView` by severity/status/stage/date, transitions alerts through `New Alert → Under Investigation → Action Taken → Resolved` with investigator notes. |
+| **UC-08** | Generate & Export Filtered Reports | Admin, Production Manager | User previews 5 report categories in `ReportsView` (`10` backend `report_type` endpoints), exports pure-Python PDF, formula-sanitized `.xlsx`, or CSV (`REPORT_EXPORTED` audit logged). |
+| **UC-09** | Audit Ledger Inspection & User Governance | Production Manager (read audit), Admin (read audit + CRUD users) | Authorized user filters `AuditTrackerView` ledger and exports CSV; Admin authorizes new Supabase users, toggles `admin`/`production_manager` roles, or revokes access (`/api/users`). |
 
 ---
 
-## 4. External Interface Requirements
+## 7. Feasibility & System Constraints
 
-### 4.1 User Interfaces
-- **Entry Shell:** `PublicLandingView.tsx` (branded introduction) -> `LoginPage.tsx` (Supabase Auth sign-in & password recovery) -> Authenticated workspace (`Header.tsx`, `Sidebar.tsx`, `ActiveDatasetBar.tsx`, `AppFooter.tsx`).
-- **Workspace Tabs (`VALID_TABS` in `frontend/src/App.tsx`):** `dashboard`, `import`, `validation`, `analysis`, `rules`, `exceptions`, `comparison`, `reports`, `audit`, `security`.
-- **Modals:** `ExceptionDetailModal.tsx` (triage & notes), `NotificationModal.tsx` (alerts, acknowledgments, threshold approvals, notification settings).
+### 7.1 Feasibility Summary
+- **Technical Feasibility:** Proven via React 19 + TypeScript + FastAPI + SQLAlchemy 2 + Supabase managed auth/Postgres, requiring zero native C PDF libraries (`_BlueWhitePdfDocument`).
+- **Operational Feasibility:** Aligns cleanly with EuroBangla IT's 6 spinning stages, 3 shifts, 16 machines, and finalized ERP exports without disrupting upstream ERP operations.
+- **Economic Feasibility:** Relies strictly on open-source stacks and cloud-compatible blueprints (`vercel.json`, `render.yaml`, Supabase).
 
-### 4.2 Software & API Interfaces
-- **FastAPI REST API:** 52 handlers (57 HTTP route bindings) across 10 modular routers (`health.py`, `auth.py`, `dashboard.py`, `data_import.py`, `validation.py`, `exception.py`, `threshold.py`, `notification.py`, `audit.py`, `reports.py`). Full contract in [API_DOCUMENTATION.md](../API_DOCUMENTATION.md).
-- **Supabase Auth Interface:** Client `@supabase/supabase-js` `signInWithPassword` / `resetPasswordForEmail` / `updateUser` + server JWKS endpoint `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`.
-- **Deployment Interfaces:** `vercel.json` (frontend static SPA build & fallback rewrite) and `render.yaml` (Python 3.11.9 Uvicorn web service).
-
----
-
-## 5. Data & Persistence Requirements
-
-The active ORM layer and `database/supabase_schema.sql` bind **9 PostgreSQL tables** (**164 columns / 13 active indexes**), **1 role check constraint** (`chk_users_role_allowed`), **0 DDL foreign key constraints** (application-tier correlation), and **3 sequential Alembic revisions** (`0001_initial_migration` -> `0002_reconcile_roles` -> `0003_drop_maintenance_table`). Full table/column definitions and Mermaid ERD are documented in [DATABASE_TECHNICAL_DOCUMENTATION.md](../DATABASE_TECHNICAL_DOCUMENTATION.md).
-
----
-
-## 6. Verification & Traceability Matrix
-
-| Requirement Range | Verification Method | Verified Artifact / Test Case | Current Execution Status |
-| :--- | :--- | :--- | :--- |
-| **FR-001, NFR-007** | Static TypeScript Check + Vite Build + Manual UI QA | `npm run lint` (`tsc --noEmit`), `npm run build`, [TESTING_DOCUMENTATION.md](./TESTING_DOCUMENTATION.md) §2 | Static build verified; live browser E2E not automated |
-| **FR-002, FR-003, NFR-001** | Automated Integration Test | `test_supabase_jwt_verification_and_rbac_authorization` (`backend/tests/test_api.py`) | Implemented in `test_api.py`; requires live PostgreSQL to execute |
-| **FR-004 – FR-010** | Automated Integration Tests | `test_import_specification_and_template`, `test_excel_upload_replacement_and_date_filtering`, `test_validation_date_and_missing_fields`, `test_data_import_staging_xlsx_and_testing_options_isolated`, `test_validation_lab_remediation_and_soft_delete`, `test_validation_visibility_quarantine_log_and_resolve_workflow`, `test_e2e_15_rows_10_valid_5_invalid_corrected_xlsx_export`, `test_unlimited_multi_file_isolation_switching_and_deletion` | Implemented in `test_api.py`; unexecuted locally without `.env` / PostgreSQL |
-| **FR-011 – FR-015, NFR-005** | Automated Integration Tests | `test_kpi_ratio_of_sums_and_dwn_rules`, `test_e2e_zero_error_and_exception_threshold_recalc_and_zero_carryover`, `test_scoped_threshold_configuration_and_dynamic_stage_machines` | Implemented in `test_api.py`; unexecuted locally without `.env` / PostgreSQL |
-| **FR-016, FR-018** | Static Code Inspection + Manual QA | `MachineComparisonSection.tsx`, `machineComparison.ts`, `notification.py`, `NotificationModal.tsx` | Verified via TypeScript check and UI inspection |
-| **FR-017, NFR-002** | Automated Integration Test + SQL DDL Inspection | `test_supabase_jwt_verification_and_rbac_authorization` (`403 AUDIT_IMMUTABILITY_ENFORCED`), `database/supabase_schema.sql` | API gate tested in `test_api.py`; SQL trigger verified by inspection |
-| **FR-019, NFR-011** | Automated Integration Test | `test_dynamic_report_filtering_and_blue_white_pdf_exports` | Implemented in `test_api.py` (`%PDF-1.4`, `.xlsx`, `.csv`) |
-| **NFR-003, NFR-004** | Automated Integration Test | `test_supabase_dsn_normalization` (`normalize_database_url`) | Implemented in `test_api.py` |
-
----
-
-## 7. Implemented vs. Planned / Pending Verification
-
-- **Implemented & Verified in Source Code:** All `FR-001..FR-020` modules, FastAPI 10 modular routers (`52` handler functions / `57` route bindings), 13 domain services, React 19 SPA (10 tabs, 21 components), Alembic `0001_initial_migration`, `17` backend integration test cases (`test_api.py`), and `tsc --noEmit` + Vite production build.
-- **Pending Live Environment Verification:** Executing `alembic upgrade head` and `pytest backend/tests/test_api.py -v` against a provisioned Supabase PostgreSQL instance (`DATABASE_URL` / `.env` absent in isolated build sandbox).
-- **Planned / Not Yet Implemented:** Automated frontend unit tests (`Vitest`), automated browser E2E suite (`Playwright`), PostgreSQL Row Level Security policies (if direct client PostgREST access is ever introduced), direct ERP machine PLC/IoT real-time ingestion, and 10k-row memory load benchmarks.
+### 7.2 Hard System Constraints
+1. **Zero-ERP Mutation Constraint:** Read-downstream spreadsheet ingestion only; zero outbound ERP DB write-back logic.
+2. **Supabase PostgreSQL Mandate:** `backend/app/core/config.py` enforces **Supabase PostgreSQL 15+** via `postgresql+psycopg://` exclusively.
+3. **Upload Ceiling:** Hard cap of `20 MB` (`MAX_UPLOAD_SIZE_BYTES = 20 * 1024 * 1024`) per uploaded spreadsheet.
+4. **Shift Downtime Bound:** `validation_service.py` enforces `0 <= downtime_mins <= 480` per 8-hour shift record.
+5. **Audit Immutability & Privacy:** No `PUT`/`PATCH`/`DELETE` mutations on `system_audit_logs` (`HTTP 403`) and zero client IP address collection.

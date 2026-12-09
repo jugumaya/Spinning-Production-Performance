@@ -8,18 +8,22 @@ Authentication Flow Context:
   or the symmetric `SUPABASE_JWT_SECRET` (`HS256`), verifying expiration, audience, issuer, and role claims.
 """
 
-from __future__ import annotations
-
+# Logging, mutex locking, and monotonic clock for JWKS cache TTL checks
 import logging
 import threading
 import time
+# Type hints for decoded JWT claim payloads and JWK objects
 from typing import Any, Dict, List, Optional
 
+# Synchronous HTTP client fetching Supabase rotating public JWKS keys
 import httpx
+# python-jose JWT verifier handling ES256/RS256/HS256 signatures
 from jose import JWTError, jwt
 
+# Application settings holding SUPABASE_JWKS_URL, ISSUER, AUDIENCE, and JWT_SECRET
 from backend.app.core.config import settings
 
+# Security module logger used for key-fetch warnings and configuration hints
 logger = logging.getLogger("eurobangla.security")
 
 # Only allow standard Supabase asymmetric (JWKS) and symmetric (shared secret) algorithms.
@@ -133,13 +137,14 @@ def verify_supabase_jwt(token: str) -> Optional[Dict[str, Any]]:
     Returns the verified claims dict if valid, or None if malformed, expired,
     untrusted, or signed with an invalid key/algorithm.
     """
-    # Enforce structural JWT check (three Base64URL segments) before inspecting the header.
+    # Reject non-string, blank, or malformed tokens before touching cryptographic libs
     if not isinstance(token, str):
         return None
     clean_token = token.strip()
     if not clean_token or clean_token.count(".") != 2:
         return None
 
+    # Read unverified JOSE header only to determine signing algorithm (`alg`) and key ID (`kid`)
     try:
         header = jwt.get_unverified_header(clean_token)
     except JWTError:
@@ -148,6 +153,7 @@ def verify_supabase_jwt(token: str) -> Optional[Dict[str, Any]]:
     alg = str(header.get("alg") or "").strip().upper()
     kid = str(header.get("kid") or "").strip() or None
 
+    # Build strict verification options locking `algorithms` to the expected key family
     decode_kwargs: Dict[str, Any] = {
         "algorithms": [alg],
         "options": _decode_options(),

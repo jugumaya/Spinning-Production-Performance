@@ -6,6 +6,7 @@ Test Architecture:
   CSV/XLSX staging/upload, Validation Lab edits/revalidation, rules overrides, exceptions,
   immutable audit gates, and PDF/XLSX/CSV report exports against FastAPI `TestClient`.
 """
+# Standard library utilities for JWT encoding, in-memory file buffers, temp dirs, and schemas
 import base64
 import io
 import json
@@ -23,6 +24,7 @@ _PROJECT_ROOT = str(Path(__file__).resolve().parents[2])
 if _PROJECT_ROOT not in sys.path:
     sys.path.insert(0, _PROJECT_ROOT)
 
+# Third-party testing, spreadsheet generation, cryptography, and SQLAlchemy packages
 import openpyxl
 import pandas as pd
 import pytest
@@ -33,6 +35,7 @@ from jose import jwt
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
+# Application modules under test: app instance, DB engine, models, config, and security
 from backend.app.api import health as health_routes
 from backend.app.utils import upload_storage
 from backend.app.core import security as security_module
@@ -43,6 +46,7 @@ from backend.app.main import app
 from backend.app.models import DBAuditEvent, DBConfigRule, DBUser
 from backend.app.utils.constants import DEFAULT_STAGE_WASTAGE_DICT
 
+# Synthetic Supabase Auth issuer, JWKS endpoint, audience, and HS256 secret used only by tests
 _TEST_SUPABASE_ISSUER = "https://test-project.supabase.co/auth/v1"
 _TEST_SUPABASE_JWKS_URL = "https://test-project.supabase.co/auth/v1/.well-known/jwks.json"
 _TEST_SUPABASE_AUDIENCE = "authenticated"
@@ -115,18 +119,19 @@ def _issue_supabase_jwt(
 
 
 @contextmanager
-def _isolated_client(enable_qa_actions: bool = False):
+def _isolated_client():
     """Provides a FastAPI TestClient backed by an isolated PostgreSQL schema and verified Supabase JWT."""
+    # Require a PostgreSQL connection string; skip cleanly when tests run without DB credentials
     raw_pg_url = os.getenv("TEST_DATABASE_URL") or settings.DATABASE_URL
     if not raw_pg_url:
         pytest.skip("PostgreSQL TEST_DATABASE_URL or DATABASE_URL is required for database integration tests.")
 
+    # Normalize DSN and isolate each test run inside a unique schema and temp upload directory
     pg_url = normalize_database_url(raw_pg_url)
     schema_name = f"test_eb_{uuid.uuid4().hex[:12]}"
     tmp_upload_dir = Path(tempfile.mkdtemp(prefix="eb_uploads_test_"))
     orig_upload_dir = upload_storage.UPLOAD_STORAGE_DIR
     orig_health_engine = health_routes.engine
-    orig_qa_flag = settings.ENABLE_QA_IMPORT_TESTS
     orig_db_url = settings.DATABASE_URL
     orig_supabase_url = settings.SUPABASE_URL
     orig_jwks_url = settings.SUPABASE_JWKS_URL
@@ -135,8 +140,8 @@ def _isolated_client(enable_qa_actions: bool = False):
     orig_aud = settings.SUPABASE_JWT_AUDIENCE
     orig_fetch_jwks = security_module._fetch_jwks_keys
 
+    # Override upload folder and JWKS fetcher with deterministic test fixtures
     upload_storage.UPLOAD_STORAGE_DIR = tmp_upload_dir
-    settings.ENABLE_QA_IMPORT_TESTS = enable_qa_actions
     settings.DATABASE_URL = pg_url
     settings.SUPABASE_URL = "https://test-project.supabase.co"
     settings.SUPABASE_JWKS_URL = _TEST_SUPABASE_JWKS_URL
@@ -146,6 +151,7 @@ def _isolated_client(enable_qa_actions: bool = False):
     security_module.clear_jwks_cache()
     security_module._fetch_jwks_keys = lambda _url, force_refresh=False: [_TEST_ES256_JWK]
 
+    # Create ephemeral PostgreSQL schema and build all ORM tables inside search_path
     admin_engine = create_engine(pg_url, connect_args={"prepare_threshold": None})
     with admin_engine.begin() as conn:
         conn.execute(text(f'CREATE SCHEMA "{schema_name}"'))
@@ -207,22 +213,6 @@ def _isolated_client(enable_qa_actions: bool = False):
             )
         )
         db.add(
-            DBUser(
-                id="USR-OP-04",
-                supabase_user_id="44444444-4444-4444-8444-444444444444",
-                username="karim.operator",
-                email="karim.uddin@eurobangla-it.com",
-                full_name="Karim Uddin",
-                role="operator",
-                role_title="Operator (Spinning Frame Mill Operator)",
-                department="Ring Frame Bank #3",
-                avatar_initials="KU",
-                password_hash=None,
-                is_active=True,
-                created_at=datetime.now(timezone.utc),
-            )
-        )
-        db.add(
             DBAuditEvent(
                 id="AUD-INIT-001",
                 timestamp=datetime.now(timezone.utc),
@@ -234,11 +224,11 @@ def _isolated_client(enable_qa_actions: bool = False):
                 details="Isolated test database initialized.",
                 target_resource="Relational Database",
                 status="SUCCESS",
-                ip_address="127.0.0.1",
             )
         )
         db.commit()
 
+    # Override FastAPI DB dependency and issue a default Production Manager bearer token
     def override_get_db():
         db = TempSession()
         try:
@@ -255,12 +245,12 @@ def _isolated_client(enable_qa_actions: bool = False):
     )
     headers = {"Authorization": f"Bearer {pm_token}"}
 
+    # Yield test client and restore global settings/schemas deterministically on teardown
     try:
         yield client, headers
     finally:
         health_routes.engine = orig_health_engine
         upload_storage.UPLOAD_STORAGE_DIR = orig_upload_dir
-        settings.ENABLE_QA_IMPORT_TESTS = orig_qa_flag
         settings.DATABASE_URL = orig_db_url
         settings.SUPABASE_URL = orig_supabase_url
         settings.SUPABASE_JWKS_URL = orig_jwks_url
@@ -308,7 +298,15 @@ def test_empty_initial_erp_state_and_authenticated_endpoints():
         assert "exceptions" in client.get("/api/exceptions", headers=headers).json()
         assert client.get("/api/maintenance", headers=headers).status_code == 404
         assert "notifications" in client.get("/api/notifications", headers=headers).json()
-        assert "events" in client.get("/api/audit-events", headers=headers).json()
+        audit_res = client.get("/api/audit-events", headers=headers)
+        assert audit_res.status_code == 200
+        audit_events = audit_res.json()["events"]
+        assert any(
+            ev["id"] == "AUD-INIT-001"
+            and "ip_address" not in ev
+            and "ipAddress" not in ev
+            for ev in audit_events
+        )
 
         # Audit immutability enforced
         assert client.delete("/api/audit-events/AUD-INIT-001", headers=headers).status_code == 403
@@ -317,6 +315,7 @@ def test_empty_initial_erp_state_and_authenticated_endpoints():
         sess = client.get("/api/auth/session", headers=headers)
         assert sess.status_code == 200
         assert sess.json()["authenticated"] is True
+        assert sess.json()["roles_available"] == ["admin", "production_manager"]
 
 
 def test_kpi_ratio_of_sums_and_dwn_rules():
@@ -325,6 +324,7 @@ def test_kpi_ratio_of_sums_and_dwn_rules():
     from backend.app.services.kpi_service import compute_aggregates_from_records
     from backend.app.services.validation_service import evaluate_raw_records
 
+    # Evaluate rows against default rules and aggregate KPIs via true ratio-of-sums math
     rules = ConfigurableRulesSchema()
     sample = [
         {
@@ -352,6 +352,7 @@ def test_kpi_ratio_of_sums_and_dwn_rules():
     ]
     res = evaluate_raw_records(sample, rules)
     agg = compute_aggregates_from_records(res["records"])["aggregates"]
+    # Confirm ratio-of-sums achievement (1200/1500 = 80%), net wastage, and both DWN rules
     assert agg["average_achievement_pct"] == 80.0
     assert agg["net_wastage_kg"] == 30.0
     assert agg["spinning_yield_pct"] == round((1200.0 / 1230.0) * 100.0, 2)
@@ -536,9 +537,9 @@ def test_validation_date_and_missing_fields():
     assert any(e.code == "INCONSISTENT_WASTAGE" for e in res["records"][1].validation_errors)
 
 
-def test_data_import_staging_xlsx_and_testing_options_isolated():
-    """Verify file staging preserves raw files and isolates QA sandbox actions under BATCH-TEST-*."""
-    with _isolated_client(enable_qa_actions=True) as (client, headers):
+def test_data_import_staging_and_original_file_download():
+    """Verify file staging preserves raw files without mutating active KPIs until validated."""
+    with _isolated_client() as (client, headers):
         csv_payload = (
             "production_order_id,log_date,stage_name,machine_id,shift_name,output_qty_kg,target_qty_kg,input_qty_kg\n"
             "PO-X1,2026-11-12,Ring Spinning,RF-01,Shift A,950,1000,980\n"
@@ -560,31 +561,17 @@ def test_data_import_staging_xlsx_and_testing_options_isolated():
         assert raw_dl.status_code == 200
         assert raw_dl.content == csv_payload
 
-        res_sample = client.post("/api/import/test-action", headers=headers, json={"action": "sample_run", "uploaded_by": "Disha"})
-        assert res_sample.status_code == 200
-        assert res_sample.json()["batch"]["status"] == "validated"
-        assert res_sample.json()["batch"]["batch_scope"] == "sandbox"
-
-        res_err = client.post("/api/import/test-action", headers=headers, json={"action": "test_errors", "uploaded_by": "Disha"})
-        assert res_err.status_code == 200
-        err_batch = res_err.json()["batch"]
-        assert err_batch["status"] == "validation_required"
-
-        res_fail = client.post("/api/import/test-action", headers=headers, json={"action": "failed_upload", "uploaded_by": "Disha"})
-        assert res_fail.status_code == 400
-
         batches = client.get("/api/imports", headers=headers).json()
-        statuses = {b["status"] for b in batches}
-        assert {"uploaded", "validated", "validation_required", "failed"}.issubset(statuses)
+        assert any(b["id"] == staged["staged_batch_id"] and b["status"] == "uploaded" for b in batches)
 
 
 def test_validation_lab_remediation_and_soft_delete():
-    """Verify KPI blocking until errors are fixed or soft-deleted, followed by XLSX export and release."""
+    """Verify KPI blocking until errors are edited or soft-deleted, followed by XLSX export and release."""
     with _isolated_client() as (client, headers):
         csv_bytes = (
             "production_order_id,log_date,stage_name,machine_id,shift_name,output_qty_kg,target_qty_kg,input_qty_kg,downtime_mins\n"
             "PO-DEL-0,2026-11-12,Ring Spinning,RF-01,Shift A,-50,1000,980,10\n"
-            "PO-FIX-1,2026-11-12,Carding,CD-01,Shift B,480,0,500,5\n"
+            "PO-EDIT-1,2026-11-12,Carding,CD-01,Shift B,480,0,500,5\n"
             "PO-OK-2,2026-11-12,Winding,WD-01,Shift C,600,620,615,0\n"
         ).encode("utf-8")
 
@@ -609,7 +596,7 @@ def test_validation_lab_remediation_and_soft_delete():
         assert val_res.status_code == 200
         assert val_res.json()["batch"]["status"] == "validation_required"
 
-        # KPI summary & release block until unresolved invalid records are fixed/deleted
+        # KPI summary & release block until unresolved invalid records are edited or soft-deleted
         assert client.get(f"/api/summary?batch_id={batch_id}", headers=headers).json().get("kpi_blocked") is True
         assert client.post("/api/validation/release-kpi", headers=headers, json={"batch_id": batch_id}).status_code == 400
 
@@ -623,7 +610,7 @@ def test_validation_lab_remediation_and_soft_delete():
         assert del_res.status_code == 200
         assert del_res.json()["soft_deleted"] is True
 
-        # Fix row 1
+        # Edit row 1
         edit_res = client.put(
             "/api/records/edit",
             headers=headers,
@@ -631,7 +618,6 @@ def test_validation_lab_remediation_and_soft_delete():
                 "row_index": 1,
                 "updated_fields": {"target_qty_kg": 500},
                 "audit_note": "Restored verified Carding shift target from production plan",
-                "correction_method": "Fix",
             },
         )
         assert edit_res.status_code == 200
@@ -653,7 +639,7 @@ def test_validation_lab_remediation_and_soft_delete():
 
 
 def test_supabase_dsn_normalization():
-    """Verify PostgreSQL/Supabase key-value and URI DSN normalization plus SQLite rejection."""
+    """Verify PostgreSQL/Supabase key-value and URI DSN normalization plus non-PostgreSQL scheme rejection."""
     kv_dsn = (
         "host=aws-0-ap-northeast-2.pooler.supabase.com "
         "port=5432 "
@@ -678,7 +664,7 @@ def test_supabase_dsn_normalization():
     )
 
     with pytest.raises(ValueError):
-        normalize_database_url("sqlite:///local.db")
+        normalize_database_url("mysql://user:pass@localhost:3306/local_db")
 
     with pytest.raises(ValueError):
         normalize_database_url("")
@@ -833,7 +819,7 @@ def test_validation_visibility_quarantine_log_and_resolve_workflow():
             except StopIteration:
                 pass
 
-        # 4. Resolve guardrail rejects unfixed critical error (HTTP 400)
+        # 4. Resolve guardrail rejects unresolved critical error (HTTP 400)
         crit_err = next(e for e in err_payload["errors"] if e["severity"] == "critical")
         bad_resolve = client.post(
             "/api/validation/resolve-issue",
@@ -872,7 +858,7 @@ def test_validation_visibility_quarantine_log_and_resolve_workflow():
             for e in after_warn_errs
         )
 
-        # 6. Soft-delete row 1 (index 1) and edit rows 2 & 3 to fix all remaining critical errors
+        # 6. Soft-delete row 1 (index 1) and edit rows 2 & 3 to resolve all remaining critical errors
         del_r1 = client.request(
             "DELETE",
             "/api/records/by-index/1",
@@ -881,7 +867,7 @@ def test_validation_visibility_quarantine_log_and_resolve_workflow():
         )
         assert del_r1.status_code == 200
 
-        fix_r2 = client.put(
+        edit_r2 = client.put(
             "/api/records/edit",
             headers=headers,
             json={
@@ -891,10 +877,10 @@ def test_validation_visibility_quarantine_log_and_resolve_workflow():
                 "audit_note": "Corrected missing machine ID, target, and output mass balance",
             },
         )
-        assert fix_r2.status_code == 200
-        assert fix_r2.json()["is_valid"] is True
+        assert edit_r2.status_code == 200
+        assert edit_r2.json()["is_valid"] is True
 
-        fix_r3 = client.put(
+        edit_r3 = client.put(
             "/api/records/edit",
             headers=headers,
             json={
@@ -904,8 +890,8 @@ def test_validation_visibility_quarantine_log_and_resolve_workflow():
                 "audit_note": "Replaced non-numeric output and corrected shift downtime",
             },
         )
-        assert fix_r3.status_code == 200
-        assert fix_r3.json()["is_valid"] is True
+        assert edit_r3.status_code == 200
+        assert edit_r3.json()["is_valid"] is True
 
         # 7. Revalidate -> 0 critical errors, eligible for KPIs, and release to KPIs
         reval = client.post("/api/validation/revalidate", headers=headers, json={"batch_id": batch_id}).json()
@@ -1228,18 +1214,18 @@ def test_e2e_zero_error_and_exception_threshold_recalc_and_zero_carryover():
         assert len(client.get("/api/records", headers=headers).json()["records"]) == 2
         assert client.get("/api/records", headers=headers).json()["records"][0]["production_order_id"].startswith("PO-F1")
 
-        # Fix File 2 invalid row -> deferred replacement archives File 1 cleanly
-        fix2 = client.put(
+        # Edit File 2 invalid row -> deferred replacement archives File 1 cleanly
+        edit2 = client.put(
             "/api/records/edit",
             headers=headers,
             json={
                 "row_index": 1,
                 "batch_id": batch2_id,
                 "updated_fields": {"output_qty_kg": 495.0},
-                "audit_note": "Fixed negative Winding output",
+                "audit_note": "Corrected negative Winding output",
             },
         )
-        assert fix2.status_code == 200 and fix2.json()["is_valid"] is True
+        assert edit2.status_code == 200 and edit2.json()["is_valid"] is True
         client.post("/api/validation/release-kpi", headers=headers, json={"batch_id": batch2_id})
 
         # Verify ZERO carryover from File 1 across Records, Summary, Exceptions, and Reports
@@ -1457,6 +1443,17 @@ def test_dynamic_report_filtering_and_blue_white_pdf_exports():
             # Verify dynamic report title and report-specific section appear in PDF content stream
             assert expected_title.encode("latin-1") in pdf_bytes
             assert expected_section.encode("latin-1") in pdf_bytes
+            if rtype == "audit_tracker":
+                assert b"IP Address" not in pdf_bytes
+                assert all(
+                    "ip_address" not in ev and "ipAddress" not in ev
+                    for ev in prev_json.get("audit_events", [])
+                )
+                audit_csv = client.get(
+                    f"/api/reports/export/audit_tracker?format=csv&batch_id={valid_batch_id}",
+                    headers=headers,
+                ).text
+                assert "IP Address" not in audit_csv
 
         # 2. Verify validation report on a batch with quarantined errors reports error breakdown
         err_df = pd.DataFrame([
@@ -1503,12 +1500,13 @@ def test_dynamic_report_filtering_and_blue_white_pdf_exports():
 
 
 def test_supabase_jwt_verification_and_rbac_authorization():
-    """Verifies Supabase JWT (ES256 JWKS + rotation + HS256), claims validation, and DB-backed 3-role FastAPI RBAC."""
+    """Verifies Supabase JWT (ES256 JWKS + rotation + HS256), strict 2-role RBAC, no auto-provisioning, and Admin /api/users governance."""
     with _isolated_client() as (client, pm_headers):
-        # 1. Unauthenticated /api/auth/session reports authenticated=False and 3 approved roles; protected routes return 401
+        # 1. Unauthenticated /api/auth/session reports authenticated=False and strictly 2 approved roles; protected routes return 401
         session_payload = client.get("/api/auth/session").json()
         assert session_payload["authenticated"] is False
-        assert session_payload["roles_available"] == ["admin", "operator", "production_manager"]
+        assert session_payload["roles_available"] == ["admin", "production_manager"]
+        assert "operator" not in session_payload["roles_available"]
         assert "supervisor" not in session_payload["roles_available"]
         assert client.get("/api/auth/me").status_code == 401
         assert client.post("/api/auth/sync", json={"recordLoginEvent": True}).status_code == 401
@@ -1582,11 +1580,12 @@ def test_supabase_jwt_verification_and_rbac_authorization():
         assert hs_user["userId"] == "USR-QA-01"
         assert hs_user["role"] == "production_manager"
         assert hs_user["permissions"]["isAdmin"] is False
+        assert hs_user["permissions"]["canManageUsers"] is False
         assert hs_user["permissions"]["canConfigureThresholds"] is False
         assert hs_user["permissions"]["canRequestThresholdChanges"] is True
         assert hs_user["permissions"]["canAccessAuditLogs"] is True
 
-        # 5. Pre-seeded Admin linked securely via verified email (without creating duplicate rows)
+        # 5. Pre-authorized Admin linked securely via verified email (without creating duplicate rows)
         admin_sub = "22222222-2222-4222-8222-222222222222"
         admin_tok = _issue_supabase_jwt(sub=admin_sub, email="tariqul.islam@eurobangla-it.com")
         admin_headers = {"Authorization": f"Bearer {admin_tok}"}
@@ -1599,6 +1598,7 @@ def test_supabase_jwt_verification_and_rbac_authorization():
         assert admin_sync.json()["user"]["userId"] == "USR-GM-02"
         assert admin_sync.json()["user"]["role"] == "admin"
         assert admin_sync.json()["user"]["permissions"]["isAdmin"] is True
+        assert admin_sync.json()["user"]["permissions"]["canManageUsers"] is True
         assert admin_sync.json()["user"]["permissions"]["canConfigureThresholds"] is True
 
         # Reject sub hijack on already-bound email
@@ -1608,8 +1608,8 @@ def test_supabase_jwt_verification_and_rbac_authorization():
         )
         assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {hijack_tok}"}).status_code == 401
 
-        # 6. Auto-provisioned unknown Supabase user gets strictly least-privilege 'operator',
-        #    even if JWT metadata or headers falsely claim role='admin'.
+        # 6. Strict zero auto-provisioning: unrecognized valid Supabase JWT returns HTTP 403
+        #    even if metadata or headers falsely claim role='admin'.
         new_sub = "77777777-7777-4777-8777-777777777777"
         new_tok = _issue_supabase_jwt(
             sub=new_sub,
@@ -1618,37 +1618,26 @@ def test_supabase_jwt_verification_and_rbac_authorization():
             user_metadata={"role": "admin", "full_name": "Fresh Viewer"},
         )
         spoofed_headers = {"Authorization": f"Bearer {new_tok}", "x-user-role": "admin"}
-        new_me = client.get("/api/auth/me", headers=spoofed_headers)
-        assert new_me.status_code == 200
-        assert new_me.json()["user"]["role"] == "operator"
-        assert new_me.json()["user"]["permissions"]["canConfigureThresholds"] is False
-        assert new_me.json()["user"]["permissions"]["canRequestThresholdChanges"] is False
-        assert client.get("/api/audit-events", headers=spoofed_headers).status_code == 403
-        assert client.put(
-            "/api/rules",
-            headers=spoofed_headers,
-            json={"min_target_achievement_critical": 10.0},
-        ).status_code == 403
-        assert client.post("/api/auth/simulate-failure", headers=spoofed_headers).status_code == 403
+        assert client.get("/api/auth/me", headers=spoofed_headers).status_code == 403
+        assert client.post("/api/auth/sync", headers=spoofed_headers, json={"recordLoginEvent": True}).status_code == 403
+        assert client.get("/api/summary", headers=spoofed_headers).status_code == 403
 
-        # 7. DB-seeded Operator is restricted; Production Manager can monitor thresholds & submit change requests
-        #    while Admin exclusively configures thresholds and approves/rejects threshold change requests.
-        op_tok = _issue_supabase_jwt(sub="44444444-4444-4444-8444-444444444444", email="karim.uddin@eurobangla-it.com")
-        op_headers = {"Authorization": f"Bearer {op_tok}", "x-user-role": "admin"}
-        assert client.get("/api/summary", headers=op_headers).status_code == 200
-        assert client.get("/api/audit-events", headers=op_headers).status_code == 403
-        assert client.post(
-            "/api/threshold-requests",
-            headers=op_headers,
-            json={"parameter_name": "Stage Wastage", "stage_or_scope": "Carding", "previous_value": 7.5, "proposed_value": 8.0, "justification": "Operator test"},
-        ).status_code == 403
+        # Legacy demo failure simulation endpoint has been removed
+        assert client.post("/api/auth/simulate-failure", headers=admin_headers).status_code == 404
 
+        # 7. Production Manager RBAC restrictions vs Admin threshold & user governance
         assert client.get("/api/audit-events", headers=pm_headers).status_code == 200
         assert client.get("/api/rules", headers=pm_headers).status_code == 200
         assert client.put(
             "/api/rules",
             headers=pm_headers,
             json={"min_target_achievement_critical": 10.0},
+        ).status_code == 403
+        assert client.get("/api/users", headers=pm_headers).status_code == 403
+        assert client.post(
+            "/api/users",
+            headers=pm_headers,
+            json={"email": "blocked@eurobangla-it.com", "full_name": "Blocked", "role": "production_manager"},
         ).status_code == 403
 
         req_res = client.post(
@@ -1674,6 +1663,82 @@ def test_supabase_jwt_verification_and_rbac_authorization():
             headers=admin_headers,
             json={"status": "approved", "review_notes": "Approved by Admin"},
         ).status_code == 200
+
+        # 8. Admin /api/users governance CRUD (strictly 2 roles, self-lockout blocked, deactivation returns 403)
+        users_list = client.get("/api/users", headers=admin_headers)
+        assert users_list.status_code == 200
+        users_data = users_list.json()
+        assert users_data["roles_available"] == ["admin", "production_manager"]
+        assert users_data["total"] == 2
+        assert all("password_hash" not in u for u in users_data["users"])
+
+        # Reject disallowed role 'operator' via schema validation (422)
+        bad_role_res = client.post(
+            "/api/users",
+            headers=admin_headers,
+            json={"email": "op@eurobangla-it.com", "full_name": "Invalid Operator", "role": "operator"},
+        )
+        assert bad_role_res.status_code == 422
+
+        # Admin manually authorizes fresh.viewer@eurobangla-it.com as production_manager
+        create_res = client.post(
+            "/api/users",
+            headers=admin_headers,
+            json={
+                "email": "fresh.viewer@eurobangla-it.com",
+                "full_name": "Fresh Manager",
+                "role": "production_manager",
+            },
+        )
+        assert create_res.status_code == 201
+        created_uid = create_res.json()["user"]["id"]
+
+        # Newly authorized user can now sign in and auto-binds their Supabase UUID
+        authorized_me = client.get("/api/auth/me", headers=spoofed_headers)
+        assert authorized_me.status_code == 200
+        assert authorized_me.json()["user"]["role"] == "production_manager"
+        assert authorized_me.json()["user"]["supabaseUserId"] == new_sub
+
+        # Admin promotes user to admin, then deactivates account (returns HTTP 403 on access)
+        promote_res = client.patch(
+            f"/api/users/{created_uid}",
+            headers=admin_headers,
+            json={"role": "admin"},
+        )
+        assert promote_res.status_code == 200
+        assert promote_res.json()["user"]["role"] == "admin"
+
+        deactivate_res = client.patch(
+            f"/api/users/{created_uid}",
+            headers=admin_headers,
+            json={"is_active": False},
+        )
+        assert deactivate_res.status_code == 200
+        assert client.get("/api/auth/me", headers=spoofed_headers).status_code == 403
+
+        # Admin cannot demote, deactivate, or delete themselves
+        assert client.patch(
+            "/api/users/USR-GM-02",
+            headers=admin_headers,
+            json={"role": "production_manager"},
+        ).status_code == 400
+        assert client.patch(
+            "/api/users/USR-GM-02",
+            headers=admin_headers,
+            json={"is_active": False},
+        ).status_code == 400
+        assert client.delete("/api/users/USR-GM-02", headers=admin_headers).status_code == 400
+
+        # Admin revokes managed user and verifies USER_MANAGEMENT audit entries without ip_address
+        del_res = client.delete(f"/api/users/{created_uid}", headers=admin_headers)
+        assert del_res.status_code == 200
+        assert client.get("/api/auth/me", headers=spoofed_headers).status_code == 403
+
+        mgmt_audit = client.get("/api/audit-events?category=USER_MANAGEMENT", headers=admin_headers)
+        assert mgmt_audit.status_code == 200
+        assert len(mgmt_audit.json()["events"]) >= 4
+        assert all("ip_address" not in ev and "ipAddress" not in ev for ev in mgmt_audit.json()["events"])
+
         assert client.post("/api/auth/logout", headers=pm_headers).status_code == 200
 
 
@@ -1891,17 +1956,25 @@ def test_scoped_threshold_configuration_and_dynamic_stage_machines():
 
 
 def test_legacy_supervisor_role_migration_preserves_users():
-    """Verify safe migration of legacy 'supervisor' users to 'production_manager' without account deletion or admin escalation."""
+    """Verify safe migration of legacy 'supervisor' and 'operator' rows to strict 2-role RBAC without data loss."""
     from sqlalchemy import create_engine, text
     from sqlalchemy.orm import sessionmaker
     import backend.app.database.supabase_client as db_client_mod
     from backend.app.services import bootstrap_service
 
-    tmp_dir = Path(tempfile.mkdtemp(prefix="eb_role_mig_test_"))
-    db_file = tmp_dir / "legacy_roles.db"
+    raw_pg_url = os.getenv("TEST_DATABASE_URL") or settings.DATABASE_URL
+    if not raw_pg_url:
+        pytest.skip("PostgreSQL TEST_DATABASE_URL or DATABASE_URL is required for PostgreSQL role migration tests.")
+
+    pg_url = normalize_database_url(raw_pg_url)
+    schema_name = f"test_eb_mig_{uuid.uuid4().hex[:12]}"
+    admin_engine = create_engine(pg_url, connect_args={"prepare_threshold": None})
+    with admin_engine.begin() as conn:
+        conn.execute(text(f'CREATE SCHEMA "{schema_name}"'))
+
     mig_engine = create_engine(
-        f"sqlite:///{db_file.as_posix()}",
-        connect_args={"check_same_thread": False},
+        pg_url,
+        connect_args={"prepare_threshold": None, "options": f"-csearch_path={schema_name}"},
     )
     MigSession = sessionmaker(autocommit=False, autoflush=False, bind=mig_engine)
 
@@ -1947,9 +2020,10 @@ def test_legacy_supervisor_role_migration_preserves_users():
             """
             INSERT INTO users (id, username, email, full_name, role, role_title, department, avatar_initials, is_active)
             VALUES
-                ('USR-SUP-03', 'rashidul.sup', 'rashidul.hasan@eurobangla-it.com', 'Rashidul Hasan', 'supervisor', 'Supervisor (Spinning Shift Supervisor)', 'Ring Spinning Floor', 'RH', 1),
-                ('USR-GM-02', 'tariqul.gm', 'tariqul.islam@eurobangla-it.com', 'Engr. Tariqul Islam', 'admin', 'Admin (Plant Operations General Manager)', 'Executive Plant Administration', 'TI', 1),
-                ('USR-OP-04', 'karim.op', 'karim.uddin@eurobangla-it.com', 'Karim Uddin', 'operator', 'Operator (Spinning Frame Mill Operator)', 'Ring Frame Bank #3', 'KU', 1)
+                ('USR-DEMO-DISHA', 'disha.demo', 'disha.demo@eurobangla-it.com', 'Demo User', 'production_manager', 'Demo Profile', 'QA', 'DU', true),
+                ('USR-SUP-03', 'rashidul.sup', 'rashidul.hasan@eurobangla-it.com', 'Rashidul Hasan', 'supervisor', 'Supervisor (Spinning Shift Supervisor)', 'Ring Spinning Floor', 'RH', true),
+                ('USR-GM-02', 'tariqul.gm', 'tariqul.islam@eurobangla-it.com', 'Engr. Tariqul Islam', 'admin', 'Admin (Plant Operations General Manager)', 'Executive Plant Administration', 'TI', true),
+                ('USR-OP-04', 'karim.op', 'karim.uddin@eurobangla-it.com', 'Karim Uddin', 'operator', 'Operator (Spinning Frame Mill Operator)', 'Ring Frame Bank #3', 'KU', true)
             """
         ))
         conn.execute(text(
@@ -1973,16 +2047,19 @@ def test_legacy_supervisor_role_migration_preserves_users():
         bootstrap_service.ensure_schema_compatibility()
         with MigSession() as db:
             rows = {
-                r[0]: (r[1], r[2], r[3])
-                for r in db.execute(text("SELECT id, role, role_title, email FROM users")).fetchall()
+                r[0]: (r[1], r[2], r[3], bool(r[4]))
+                for r in db.execute(text("SELECT id, role, role_title, email, is_active FROM users")).fetchall()
             }
             assert set(rows.keys()) == {"USR-SUP-03", "USR-GM-02", "USR-OP-04"}
             assert rows["USR-SUP-03"][0] == "production_manager"
             assert rows["USR-SUP-03"][1] == "Production Manager (Ring Spinning Floor - Shift B)"
             assert rows["USR-SUP-03"][2] == "rashidul.hasan@eurobangla-it.com"
+            assert rows["USR-SUP-03"][3] is True
             assert rows["USR-GM-02"][0] == "admin"
             assert rows["USR-GM-02"][1] == "Admin (Plant Operations Administrator)"
-            assert rows["USR-OP-04"][0] == "operator"
+            assert rows["USR-OP-04"][0] == "production_manager"
+            assert rows["USR-OP-04"][1] == "Production Manager"
+            assert rows["USR-OP-04"][3] is False
 
             notif_rows = dict(db.execute(text("SELECT id, recipient_role FROM app_notifications")).fetchall())
             assert notif_rows["NOTIF-1"] == "Production Managers"
@@ -1998,9 +2075,117 @@ def test_legacy_supervisor_role_migration_preserves_users():
         db_client_mod.get_active_engine = orig_get_active
         bootstrap_service.get_active_engine = orig_bs_get_active
         mig_engine.dispose()
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        try:
+            with admin_engine.begin() as conn:
+                conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema_name}" CASCADE'))
+        finally:
+            admin_engine.dispose()
 
 
+def test_alembic_migrations_to_two_role_no_ip_schema():
+    """Verify single Alembic migration creates the 9-table schema with strictly 2 roles, zero IP columns, and idempotent reconciliation."""
+    from alembic import command
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import inspect as sa_inspect
+
+    versions_dir = Path(_PROJECT_ROOT) / "alembic" / "versions"
+    migration_files = sorted(p.name for p in versions_dir.glob("*.py"))
+    assert migration_files == ["0001_initial_migration.py"]
+
+    alembic_cfg = Config(str(Path(_PROJECT_ROOT) / "alembic.ini"))
+    script = ScriptDirectory.from_config(alembic_cfg)
+    assert script.get_heads() == ["0001_initial_migration"]
+    head_rev = script.get_revision("0001_initial_migration")
+    assert head_rev is not None and head_rev.down_revision is None
+
+    # Create an isolated PostgreSQL schema and run `alembic upgrade head` end-to-end
+    raw_pg_url = os.getenv("TEST_DATABASE_URL") or settings.DATABASE_URL
+    if not raw_pg_url:
+        pytest.skip("PostgreSQL TEST_DATABASE_URL or DATABASE_URL is required to execute Alembic upgrade head.")
+
+    pg_url = normalize_database_url(raw_pg_url)
+    schema_name = f"test_eb_alembic_{uuid.uuid4().hex[:12]}"
+    admin_engine = create_engine(pg_url, connect_args={"prepare_threshold": None})
+    with admin_engine.begin() as conn:
+        conn.execute(text(f'CREATE SCHEMA "{schema_name}"'))
+
+    orig_db_url = settings.DATABASE_URL
+    orig_env_db_url = os.environ.get("DATABASE_URL")
+    schema_engine = create_engine(
+        pg_url,
+        connect_args={"prepare_threshold": None, "options": f"-csearch_path={schema_name}"},
+    )
+    try:
+        sep = "&" if "?" in pg_url else "?"
+        os.environ["DATABASE_URL"] = pg_url
+        settings.DATABASE_URL = f"{pg_url}{sep}options=-csearch_path%3D{schema_name}"
+        command.upgrade(alembic_cfg, "head")
+
+        # Inspect generated tables, indexes, and verify ip_address is completely absent
+        insp = sa_inspect(schema_engine)
+        tables = set(insp.get_table_names(schema=schema_name))
+        expected_tables = {
+            "alembic_version",
+            "users",
+            "threshold_rules",
+            "import_batches",
+            "production_records",
+            "validation_quarantine_log",
+            "performance_exceptions",
+            "threshold_approval_requests",
+            "app_notifications",
+            "system_audit_logs",
+        }
+        assert tables == expected_tables
+        assert "maintenance_incidents" not in tables
+
+        all_indexes = {
+            idx["name"]
+            for tbl in expected_tables - {"alembic_version"}
+            for idx in insp.get_indexes(tbl, schema=schema_name)
+        }
+        assert {
+            "uq_users_supabase_user_id",
+            "idx_prod_rec_batch",
+            "idx_prod_rec_stage_shift_date",
+            "idx_prod_rec_machine",
+            "idx_prod_rec_validity",
+            "idx_validation_batch",
+            "idx_exceptions_status_sev",
+            "idx_exceptions_machine",
+            "idx_exceptions_record",
+            "idx_audit_logs_timestamp",
+            "idx_audit_logs_user",
+            "idx_audit_logs_category",
+            "idx_notifications_read",
+        }.issubset(all_indexes)
+
+        audit_col_names = {c["name"] for c in insp.get_columns("system_audit_logs", schema=schema_name)}
+        assert "ip_address" not in audit_col_names
+
+        role_chk = next(
+            c for c in insp.get_check_constraints("users", schema=schema_name)
+            if c.get("name") == "chk_users_role_allowed"
+        )
+        assert "admin" in role_chk["sqltext"]
+        assert "production_manager" in role_chk["sqltext"]
+        assert "operator" not in role_chk["sqltext"]
+    finally:
+        settings.DATABASE_URL = orig_db_url
+        if orig_env_db_url is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = orig_env_db_url
+        schema_engine.dispose()
+        try:
+            with admin_engine.begin() as conn:
+                conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema_name}" CASCADE'))
+        finally:
+            admin_engine.dispose()
+
+
+# Allow direct standalone test runner execution (`python backend/tests/test_api.py`)
 if __name__ == "__main__":
     test_health_endpoint()
     test_empty_initial_erp_state_and_authenticated_endpoints()
@@ -2019,4 +2204,5 @@ if __name__ == "__main__":
     test_supabase_jwt_verification_and_rbac_authorization()
     test_scoped_threshold_configuration_and_dynamic_stage_machines()
     test_legacy_supervisor_role_migration_preserves_users()
+    test_alembic_migrations_to_two_role_no_ip_schema()
     print("ALL API TESTS PASSED SUCCESSFULLY!")

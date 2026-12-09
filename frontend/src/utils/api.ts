@@ -2,8 +2,10 @@
  * Centralized REST API client for communicating with the FastAPI backend.
  * Injects fresh Supabase Auth Bearer JWTs and retries once after silent token refresh on HTTP 401.
  */
+// Import Supabase token accessor (avoids duplicate session state)
 import { getSupabaseAccessToken } from './supabaseClient.ts';
 
+// Local FastAPI fallback used only during `vite dev` when VITE_API_BASE_URL is unset
 const DEFAULT_LOCAL_API_BASE_URL = 'http://127.0.0.1:8000';
 
 // Use VITE_API_BASE_URL when provided, local FastAPI during Vite dev, or same-origin relative routes in prod.
@@ -21,6 +23,7 @@ export async function getAccessToken(forceRefresh = false): Promise<string | nul
 
 /** Resolve relative API paths against API_BASE_URL while leaving full HTTP(S) URLs intact. */
 export function apiUrl(path: string): string {
+  // Return absolute external URLs untouched
   if (/^https?:\/\//i.test(path)) {
     return path;
   }
@@ -37,6 +40,7 @@ export function apiUrl(path: string): string {
  */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
+  // Respect caller-provided Authorization headers (used during login token verification)
   const hasExplicitAuth = headers.has('Authorization');
   let usedToken: string | null = null;
 
@@ -47,6 +51,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     }
   }
 
+  // Execute initial HTTP request
   const targetUrl = apiUrl(path);
   let response = await fetch(targetUrl, {
     ...init,

@@ -1,0 +1,27 @@
+flowchart TB
+    USR["Admin / Production Manager"]
+    P1["1.0 Auth & RBAC\n(security.py / dependencies.py)"]
+    P2["2.0 Staging & Two-Tier Validation\n(data_import / validation_service)"]
+    P3["3.0 Quarantine Remediation\n(validation_workflow_service)"]
+    P4["4.0 Ratio-of-Sums KPI Engine\n(kpi_service / dashboard_service)"]
+    P5["5.0 Threshold & Exception Engine\n(threshold / exception_service)"]
+    P6["6.0 Report & Audit Engine\n(report_service / audit_service)"]
+
+    D1[("users")]
+    D2[("import_batches &\nproduction_records")]
+    D3[("validation_quarantine_log")]
+    D4[("threshold_rules &\nthreshold_approval_requests")]
+    D5[("performance_exceptions &\napp_notifications")]
+    D6[("system_audit_logs")]
+
+    USR --> P1 --> D1
+    USR --> P2 --> D2
+    P2 --> D3
+    USR --> P3 <--> D3
+    P3 --> D2
+    D2 --> P4 --> USR
+    D2 --> P5
+    D4 <--> P5 --> D5
+    P5 --> P6
+    P4 --> P6 --> USR
+    P1 & P2 & P3 & P5 & P6 --> D6

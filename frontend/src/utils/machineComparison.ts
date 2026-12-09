@@ -1,11 +1,14 @@
 /**
  * Same-stage machine benchmarking utilities and shift-level KPI aggregations.
  */
+// Shared record and exception types used during benchmarking calculations
 import {
   PerformanceException,
   ProductionRecord
 } from '../types/index.ts';
+// Machine identifier guard to filter placeholder IDs like UNKNOWN/N/A
 import { isInvalidMachineId } from './engine.ts';
+// Default plant machine roster per spinning stage
 import { DEFAULT_STAGE_MACHINES } from './spinningConstants.ts';
 
 // Canonical sequential spinning flow order used when sorting machine comparison dropdowns
@@ -18,6 +21,7 @@ export const STAGE_ORDER: Record<string, number> = {
   'Winding': 6
 };
 
+// Ordered three-shift tuple used for shift-breakdown comparison tables
 export const SHIFT_NAMES = ['Shift A', 'Shift B', 'Shift C'] as const;
 export type CanonicalShiftName = typeof SHIFT_NAMES[number];
 
@@ -29,13 +33,6 @@ export interface DateRangeFilter {
 export interface MachineListItem {
   machine_id: string;
   stage_name: string;
-}
-
-export interface SameStagePresetPair {
-  label: string;
-  stage: string;
-  a: string;
-  b: string;
 }
 
 export interface ShiftMetricBreakdown {
@@ -73,23 +70,6 @@ export interface MachineComparisonMetrics {
   activeExceptionCount: number | null;
   exceptions: PerformanceException[];
   shiftMetrics: Record<CanonicalShiftName, ShiftMetricBreakdown>;
-}
-
-export interface MachineComparisonVariances {
-  isSameStage: boolean;
-  bothHaveData: boolean;
-  diffOutput: number | null;
-  diffTargetAch: number | null;
-  diffInput: number | null;
-  diffWastage: number | null;
-  diffWastagePct: number | null;
-  diffDowntime: number | null;
-  diffScheduledDowntime: number | null;
-  diffUnscheduledDowntime: number | null;
-  diffUnclassifiedDowntime: number | null;
-  diffAvgDowntime: number | null;
-  diffYield: number | null;
-  diffExceptions: number | null;
 }
 
 export interface ComputeMachineMetricsOptions {
@@ -174,26 +154,6 @@ export function filterExceptionsByDateRange(
   return exceptions.filter(e => e && isWithinDateRange(e.log_date, dateRange));
 }
 
-export function getAvailableDateBounds(records: ProductionRecord[] = []): {
-  minDate: string;
-  maxDate: string;
-  dates: string[];
-} {
-  const uniqueDates = new Set<string>();
-  records.forEach(r => {
-    if (r && r.is_valid !== false) {
-      const iso = normalizeDateISO(r.log_date);
-      if (iso) uniqueDates.add(iso);
-    }
-  });
-  const sorted = Array.from(uniqueDates).sort();
-  return {
-    minDate: sorted[0] || '',
-    maxDate: sorted[sorted.length - 1] || '',
-    dates: sorted
-  };
-}
-
 /** Build a stage-sorted deduplicated catalog of machines from records, aggregates, and alerts. */
 export function buildMachineList(
   records: ProductionRecord[] = [],
@@ -226,6 +186,7 @@ export function buildMachineList(
     }
   });
 
+  // Merge machine summaries from /api/summary when records haven't hydrated
   machinesData.forEach(m => {
     const id = (m?.machine_id || '').trim();
     if (!isInvalidMachineId(id) && !map.has(id)) {
@@ -236,6 +197,7 @@ export function buildMachineList(
     }
   });
 
+  // Merge any machines referenced on active or historical performance exceptions
   if (Array.isArray(exceptions)) {
     exceptions.forEach(ex => {
       const id = (ex?.machine_id || '').trim();
@@ -248,6 +210,7 @@ export function buildMachineList(
     });
   }
 
+  // Optionally append canonical plant roster machines for empty comparisons
   if (options?.includeCanonical) {
     Object.entries(DEFAULT_STAGE_MACHINES).forEach(([stageName, machineIds]) => {
       machineIds.forEach(id => {
@@ -261,54 +224,13 @@ export function buildMachineList(
     });
   }
 
+  // Sort strictly by canonical spinning stage flow order, then machine ID
   return Array.from(map.values()).sort((a, b) => {
     const orderA = STAGE_ORDER[a.stage_name] || 99;
     const orderB = STAGE_ORDER[b.stage_name] || 99;
     if (orderA !== orderB) return orderA - orderB;
     return a.machine_id.localeCompare(b.machine_id);
   });
-}
-
-/** Generate quick-select comparison pairs strictly between machines operating in the same spinning stage. */
-export function getSameStagePairs(machineList: MachineListItem[]): SameStagePresetPair[] {
-  const byStage = new Map<string, MachineListItem[]>();
-  machineList.forEach(item => {
-    if (!item.stage_name || item.stage_name === 'Unknown Stage') return;
-    const group = byStage.get(item.stage_name) || [];
-    group.push(item);
-    byStage.set(item.stage_name, group);
-  });
-
-  const pairs: SameStagePresetPair[] = [];
-  Array.from(byStage.entries())
-    .sort(([stageA], [stageB]) => (STAGE_ORDER[stageA] || 99) - (STAGE_ORDER[stageB] || 99))
-    .forEach(([stage, machines]) => {
-      if (machines.length < 2) return;
-      const ids = machines.map(m => m.machine_id);
-      if (stage === 'Ring Spinning' && ids.includes('RF-01') && ids.includes('RF-03')) {
-        pairs.push({
-          label: `${stage} (RF-01 vs RF-03)`,
-          stage,
-          a: 'RF-01',
-          b: 'RF-03'
-        });
-      }
-      const first = machines[0].machine_id;
-      for (let i = 1; i < machines.length; i++) {
-        const second = machines[i].machine_id;
-        const alreadyAdded = pairs.some(p => p.a === first && p.b === second);
-        if (!alreadyAdded) {
-          pairs.push({
-            label: `${stage} (${first} vs ${second})`,
-            stage,
-            a: first,
-            b: second
-          });
-        }
-      }
-    });
-
-  return pairs;
 }
 
 function createEmptyShiftMetrics(): Record<CanonicalShiftName, ShiftMetricBreakdown> {
@@ -587,53 +509,5 @@ export function computeMachineMetrics(
     activeExceptionCount,
     exceptions: machExceptions,
     shiftMetrics
-  };
-}
-
-/** Compute (Machine A - Machine B) metric variances only when both belong to the same stage and have data. */
-export function computeComparisonVariances(
-  dataA: MachineComparisonMetrics,
-  dataB: MachineComparisonMetrics
-): MachineComparisonVariances {
-  const isSameStage = Boolean(dataA.stageName && dataB.stageName && dataA.stageName === dataB.stageName);
-  const bothHaveData = isSameStage && dataA.hasData && dataB.hasData;
-
-  const diff = (a: number | null, b: number | null, decimals?: number): number | null => {
-    if (!bothHaveData || a === null || b === null) return null;
-    const raw = a - b;
-    return decimals !== undefined ? Number(raw.toFixed(decimals)) : raw;
-  };
-
-  return {
-    isSameStage,
-    bothHaveData,
-    diffOutput: diff(dataA.output, dataB.output, 2),
-    diffTargetAch: diff(dataA.achievementPct, dataB.achievementPct, 1),
-    diffInput: diff(dataA.input, dataB.input, 2),
-    diffWastage: diff(dataA.wastage, dataB.wastage, 2),
-    diffWastagePct: diff(dataA.wastagePct, dataB.wastagePct, 2),
-    diffDowntime: diff(dataA.downtime, dataB.downtime, 0),
-    diffScheduledDowntime:
-      bothHaveData && dataA.hasDowntimeBreakdown && dataB.hasDowntimeBreakdown
-        ? diff(dataA.scheduledDowntime, dataB.scheduledDowntime, 0)
-        : null,
-    diffUnscheduledDowntime:
-      bothHaveData && dataA.hasDowntimeBreakdown && dataB.hasDowntimeBreakdown
-        ? diff(dataA.unscheduledDowntime, dataB.unscheduledDowntime, 0)
-        : null,
-    diffUnclassifiedDowntime:
-      bothHaveData && dataA.hasDowntimeBreakdown && dataB.hasDowntimeBreakdown
-        ? diff(dataA.unclassifiedDowntime, dataB.unclassifiedDowntime, 0)
-        : null,
-    diffAvgDowntime: diff(dataA.avgDowntime, dataB.avgDowntime, 1),
-    diffYield: diff(dataA.yieldPct, dataB.yieldPct, 1),
-    diffExceptions:
-      bothHaveData &&
-      dataA.hasExceptionData &&
-      dataB.hasExceptionData &&
-      dataA.activeExceptionCount !== null &&
-      dataB.activeExceptionCount !== null
-        ? dataA.activeExceptionCount - dataB.activeExceptionCount
-        : null
   };
 }

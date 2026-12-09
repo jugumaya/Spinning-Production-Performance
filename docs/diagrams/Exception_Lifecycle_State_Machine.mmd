@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> NewAlert : Threshold Breach Detected (PRF/WST/DWN)
+    NewAlert --> UnderInvestigation : PATCH/PUT status + assigned_to
+    UnderInvestigation --> ActionTaken : Corrective Mill Action Logged
+    ActionTaken --> Resolved : Verify Recovery + resolution_summary
+    NewAlert --> Resolved : Bulk or Direct Resolve
+    Resolved --> UnderInvestigation : Reopen (clears resolved_at)

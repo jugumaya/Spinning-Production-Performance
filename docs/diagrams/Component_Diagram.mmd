@@ -1,0 +1,15 @@
+flowchart LR
+    subgraph Frontend["frontend/src/"]
+        APP["App.tsx"]
+        VIEWS["21 Components\n(Dashboard, PerformanceAnalysis, MachineComparison,\nDataImport, DataValidation, Exceptions,\nRulesConfig, Reports, AuditTracker +UserAdmin,\nNotificationModal, LoginPage, PublicLanding)"]
+        UTILS["7 Utils\n(api.ts, supabaseClient.ts, engine.ts,\nmachineComparison.ts, spinningConstants.ts)"]
+        APP --> VIEWS --> UTILS
+    end
+    subgraph Backend["backend/app/"]
+        MAIN["main.py"]
+        RTRS["11 Routers (57 Endpoints)"]
+        SVCS["14 Services\n(kpi, validation, import, workflow,\nthreshold, exception, report, audit, user)"]
+        ORMS["9 ORM Models (163 Cols)\n+ supabase_client.py"]
+        MAIN --> RTRS --> SVCS --> ORMS
+    end
+    UTILS -->|"HTTPS JSON/Stream"| MAIN

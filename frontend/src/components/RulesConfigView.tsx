@@ -2,7 +2,9 @@
  * Threshold Configuration console managing global and scoped stage/shift/machine tolerances,
  * data-integrity flags, and production-manager-to-admin approval request workflows.
  */
+// React hooks for scoped threshold state management, async machine loading, and form validation
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+// Domain types for configurable rules, per-machine/shift overrides, and RBAC permissions
 import {
   ConfigurableRules,
   ProductionRecord,
@@ -10,6 +12,7 @@ import {
   SpinningStage,
   UserSession
 } from '../types/index.ts';
+// Canonical machine-to-stage mapping, factory default thresholds, and stage/shift catalogs
 import {
   CANONICAL_MACHINE_STAGE_MAP,
   DEFAULT_RULES,
@@ -18,8 +21,11 @@ import {
   SPINNING_STAGES,
   formatShiftLabel
 } from '../utils/spinningConstants.ts';
+// Canonical composite key builder (stage||shift||machine) for scoped threshold overrides
 import { buildScopeKey } from '../utils/engine.ts';
+// Authenticated API client used to fetch plant and active-dataset machine rosters
 import { apiFetch } from '../utils/api.ts';
+// UI icons for stage/shift/machine selectors, validation banners, and save/revert controls
 import {
   Sliders,
   RotateCcw,
@@ -39,6 +45,7 @@ import {
   Trash2
 } from 'lucide-react';
 
+// Props supplied by the app shell for threshold rules, active scope context, and approval modals
 interface RulesConfigViewProps {
   rules: ConfigurableRules;
   onSaveRules: (updated: ConfigurableRules) => Promise<void>;
@@ -198,7 +205,7 @@ function resolveScopeDraftValues(
  * Renders the Configurable Exception & Threshold Rules console.
  * Allows authorized Admins to scope warning and critical limits by Production Stage,
  * Shift, and Machine ID, configure physical data-quality flags, and manage scoped overrides,
- * while providing read-only threshold monitoring for Production Managers and Operators.
+ * while providing read-only threshold monitoring for Production Managers.
  */
 export const RulesConfigView: React.FC<RulesConfigViewProps> = ({
   rules,
@@ -211,6 +218,7 @@ export const RulesConfigView: React.FC<RulesConfigViewProps> = ({
   pendingApprovalsCount,
   onNavigateTab
 }) => {
+  // Initialize stage, shift, and machine scope selectors from persisted rules and local records
   const initialStages = normalizeSelectedStagesList(rules);
   const initialShifts =
     Array.isArray(rules.selected_shifts)
@@ -222,6 +230,7 @@ export const RulesConfigView: React.FC<RulesConfigViewProps> = ({
       ? rules.selected_machines.filter(m => initialLocal.machines.includes(m))
       : initialLocal.machines;
 
+  // Multi-select target scope state, dynamic machine catalog, and RBAC editability flags
   const [selectedStages, setSelectedStages] = useState<SpinningStage[]>(initialStages);
   const [selectedShifts, setSelectedShifts] = useState<string[]>(initialShifts);
   const [availableMachines, setAvailableMachines] = useState<string[]>(initialLocal.machines);
@@ -232,6 +241,7 @@ export const RulesConfigView: React.FC<RulesConfigViewProps> = ({
   );
   const [isLoadingMachines, setIsLoadingMachines] = useState<boolean>(false);
 
+  // Draft threshold form state, save status feedback, and async race-guard refs
   const [formData, setFormData] = useState<ConfigurableRules>(() =>
     resolveScopeDraftValues(rules, initialStages, initialShifts, initialSelectedMachines, initialLocal.machineStages)
   );

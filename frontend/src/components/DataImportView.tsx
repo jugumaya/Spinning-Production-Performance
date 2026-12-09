@@ -2,7 +2,9 @@
  * ERP CSV/Excel ingestion workspace supporting multipart file staging, structural header
  * verification, Replace/Append dataset modes, template download, and batch management.
  */
+// React core and hooks for multipart upload progress, staging state, and modal lifecycle
 import React, { useEffect, useRef, useState } from 'react';
+// UI icons for drag-and-drop upload, workflow stepper, and batch action controls
 import {
   AlertTriangle,
   ArrowRight,
@@ -26,6 +28,7 @@ import {
   X,
   XCircle
 } from 'lucide-react';
+// Shared domain interfaces for ERP specs, staged uploads, batch summaries, and RBAC sessions
 import {
   ERPExportFieldSpec,
   ERPFormatReport,
@@ -34,18 +37,23 @@ import {
   StagedImportPayload,
   UserSession
 } from '../types/index.ts';
+// Canonical required and optional ERP column specifications
 import {
   ERP_REQUIRED_FIELD_SPECS,
   EXPECTED_COLUMNS,
   OPTIONAL_COLUMNS
 } from '../utils/spinningConstants.ts';
+// API URL builder, authenticated fetch wrapper, and JWT token accessor for XHR uploads
 import { apiFetch, apiUrl, getAccessToken } from '../utils/api.ts';
+// Shared date range toolbar component and timestamp filter helper
 import { DateRangeFilter, isTimestampInDateRange, useSharedDateRange } from './DateRangeFilter.tsx';
 import { formatFactoryDateTime } from '../utils/dateRange.ts'; // Shared 24-hour factory timestamp formatter
 import { downloadBlobFile, downloadTextFile } from '../utils/download.ts'; // Shared Blob download helper
 
+// Maximum permitted ERP export file size enforced on both client and server (20 MB)
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
 
+// Component callback props and batch state supplied by the parent application shell
 interface DataImportViewProps {
   onIngestRecords: (
     filename: string,
@@ -81,6 +89,7 @@ interface StagedFileResult {
   formatReport: ERPFormatReport;
 }
 
+// Hydrated batch inspection payload combining summary counts, quarantine errors, and audit trail
 interface BatchDetailModalData {
   batch: ImportBatch;
   active_records_count: number;
@@ -111,7 +120,7 @@ function formatFileSize(bytes: number): string {
 
 /**
  * Primary Data Import workspace managing ERP CSV/Excel upload, two-phase multipart staging,
- * structural column verification, optional QA sandbox operations, and batch history actions.
+ * structural column verification, and batch history actions.
  */
 export const DataImportView: React.FC<DataImportViewProps> = ({
   onIngestRecords,
@@ -128,7 +137,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
   onStagedUpload,
   onContinueToKpi
 }) => {
-  const qaImportTestingEnabled = import.meta.env.VITE_ENABLE_QA_IMPORT_TESTS === 'true';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Upload & Staging State
@@ -149,7 +157,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
   // Structural Validation Execution State
   const [isValidating, setIsValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<{
-    source: 'upload' | 'sample_run' | 'test_errors';
     batchId: string;
     filename: string;
     totalRows: number;
@@ -160,14 +167,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
     exceptionsCount: number;
     missingColumns: string[];
     totalOutputKg: number;
-  } | null>(null);
-
-  // Testing Options State
-  const [activeTestAction, setActiveTestAction] = useState<'sample_run' | 'test_errors' | 'failed_upload' | null>(null);
-  const [testActionFeedback, setTestActionFeedback] = useState<{
-    type: 'success' | 'warning' | 'error';
-    title: string;
-    message: string;
   } | null>(null);
 
   // Backend-Synced ERP Export Specification
@@ -187,7 +186,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
   const [showAllBatches, setShowAllBatches] = useState(false);
   const [batchSearch, setBatchSearch] = useState('');
   const [batchStatusFilter, setBatchStatusFilter] = useState<string>('all');
-  const [batchScopeFilter, setBatchScopeFilter] = useState<'all' | 'production' | 'sandbox'>('all');
   const [selectedBatchDetail, setSelectedBatchDetail] = useState<BatchDetailModalData | null>(null);
   const [isLoadingBatchDetail, setIsLoadingBatchDetail] = useState(false);
   const [isResumingStagedBatch, setIsResumingStagedBatch] = useState(false);
@@ -197,6 +195,7 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
   const [deletingBatchId, setDeletingBatchId] = useState<string | null>(null);
   const [batchActionError, setBatchActionError] = useState<string | null>(null);
 
+  // RBAC check restricting dataset deletion to Admins and Production Managers
   const canManageDatasets = currentUser?.role === 'admin' || currentUser?.role === 'production_manager';
 
   // Sync required/optional ERP column definitions and validation rules from backend on mount.
@@ -228,7 +227,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
   // and stores staged payload without mutating live KPIs until validated or released.
   const stageSelectedFile = async (fileObj: File) => {
     setValidationResult(null);
-    setTestActionFeedback(null);
     setShowPreview(false);
 
     const lowerName = fileObj.name.toLowerCase();
@@ -452,7 +450,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
     if (!stagedData || stagedData.records.length === 0) return;
 
     setIsValidating(true);
-    setTestActionFeedback(null);
 
     try {
       const res = await onIngestRecords(
@@ -472,7 +469,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
       const missingCols: string[] = Array.isArray(res?.missing_columns) ? res.missing_columns : stagedData.missingColumns;
 
       setValidationResult({
-        source: 'upload',
         batchId: res?.batch?.id || 'BATCH-LATEST',
         filename: res?.batch?.filename || stagedData.filename,
         totalRows,
@@ -492,113 +488,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
       });
     } finally {
       setIsValidating(false);
-    }
-  };
-
-  // Backend QA Sandbox Testing Options: triggers synthetic benchmark, quarantine error, or rejected-upload tests.
-  const handleExecuteTestOption = async (action: 'sample_run' | 'test_errors' | 'failed_upload') => {
-    setActiveTestAction(action);
-    setTestActionFeedback(null);
-    setUploadFeedback(null);
-
-    try {
-      const res = await apiFetch('/api/import/test-action', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          action,
-          uploaded_by: currentUser?.name || 'Production Manager',
-          uploaded_by_id: currentUser?.userId || 'USR-PM-01',
-          user_role: currentUser?.role || 'production_manager'
-        })
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (action === 'failed_upload') {
-        if (onRefreshData) {
-          await onRefreshData();
-        }
-        setValidationResult(null);
-        setStagedData(null);
-        setUploadPhase('error');
-        setUploadProgress(0);
-        setSelectedFileMeta({ name: 'Corrupted_Spinning_Batch_Error.csv', size: 0 });
-        setTestActionFeedback({
-          type: 'warning',
-          title: 'Failed Upload Test Verified (HTTP 400 Rejected)',
-          message:
-            data?.detail ||
-            'Corrupted/empty payload was rejected by the FastAPI ingestion endpoint. A Failed batch and FAILED audit event were recorded.'
-        });
-        return;
-      }
-
-      if (!res.ok) {
-        if (onRefreshData) {
-          await onRefreshData();
-        }
-        setTestActionFeedback({
-          type: 'error',
-          title: 'Testing Action Rejected',
-          message: data?.detail || `Backend returned HTTP ${res.status}.`
-        });
-        return;
-      }
-
-      if (onRefreshData) {
-        await onRefreshData();
-      }
-
-      const totalRows = data?.processedSummary?.totalRows ?? data?.batch?.total_rows ?? 0;
-      const validRecords = data?.processedSummary?.validRecords ?? data?.batch?.valid_rows ?? 0;
-      const invalidRecords = data?.processedSummary?.invalidRecords ?? data?.batch?.invalid_rows ?? 0;
-      const validPercentage = data?.processedSummary?.validPercentage ?? (totalRows ? Math.round((validRecords / totalRows) * 10000) / 100 : 0);
-      const errorPercentage = data?.processedSummary?.errorPercentage ?? (totalRows ? Math.round((invalidRecords / totalRows) * 10000) / 100 : 0);
-      const exceptionsCount = data?.processedSummary?.exceptionsCount ?? data?.batch?.exceptions_detected ?? 0;
-
-      setStagedData(null);
-      setUploadPhase('idle');
-      setSelectedFileMeta(null);
-      setUploadProgress(0);
-
-      setValidationResult({
-        source: action,
-        batchId: data?.batch?.id || 'BATCH-TEST',
-        filename: data?.batch?.filename || (action === 'sample_run' ? 'EuroBangla_Clean_Production_Benchmark.csv' : 'EuroBangla_Validation_Test_Sample.csv'),
-        totalRows,
-        validRecords,
-        invalidRecords,
-        validPercentage,
-        errorPercentage,
-        exceptionsCount,
-        missingColumns: data?.missing_columns || [],
-        totalOutputKg: data?.aggregates?.total_output_kg ?? 0
-      });
-
-      if (action === 'sample_run') {
-        setTestActionFeedback({
-          type: 'success',
-          title: `Sample Run Executed (${data?.batch?.id || 'Benchmark'})`,
-          message: `Loaded ${totalRows} benchmark rows through live backend validation (${validRecords} valid, ${invalidRecords} invalid, ${exceptionsCount} operational exception alerts).`
-        });
-      } else {
-        setTestActionFeedback({
-          type: 'warning',
-          title: `Validation Error Test Executed (${data?.batch?.id || 'Test Errors'})`,
-          message: `Processed ${totalRows} test rows: ${validRecords} valid and ${invalidRecords} quarantined with structural/mass-balance violations. Open Validation Lab to inspect & repair invalid records.`
-        });
-      }
-    } catch (err: any) {
-      setTestActionFeedback({
-        type: 'error',
-        title: 'Testing Action Error',
-        message: err?.message || 'Unable to execute backend test action.'
-      });
-    } finally {
-      setActiveTestAction(null);
     }
   };
 
@@ -814,11 +703,9 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
     return 'validated';
   };
 
-  // Applies date range, production/sandbox scope, status, and text search filters to batch history.
+  // Applies date range, status, and text search filters to batch history.
   const filteredBatches = importHistory.filter((batch) => {
     if (!isTimestampInDateRange(batch.upload_date, batchDateRange)) return false;
-    const scope = batch.batch_scope || (batch.id.startsWith('BATCH-TEST-') ? 'sandbox' : 'production');
-    if (batchScopeFilter !== 'all' && scope !== batchScopeFilter) return false;
     const norm = getNormalizedBatchStatus(batch);
     if (batchStatusFilter !== 'all' && norm !== batchStatusFilter) return false;
     if (batchSearch.trim() !== '') {
@@ -832,10 +719,10 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
     return true;
   });
 
+  // Tracks whether any batch history filter is active to customize empty-state messaging
   const hasBatchFiltersApplied =
     batchDateRange.preset !== 'all' ||
     Boolean(batchDateRange.fromDate || batchDateRange.toDate) ||
-    batchScopeFilter !== 'all' ||
     batchStatusFilter !== 'all' ||
     batchSearch.trim() !== '';
 
@@ -1383,118 +1270,9 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Testing Options + ERP Export Specification (6 cols) */}
+        {/* RIGHT COLUMN: ERP Export Specification (6 cols) */}
         <div className="lg:col-span-6 space-y-5">
-          {/* Synthetic QA records are hidden unless explicitly enabled for an isolated database. */}
-          {qaImportTestingEnabled && <div className="eb-section-card">
-            <div className="eb-section-header">
-              <div className="flex items-center gap-2.5">
-                <FlaskConical className="w-5 h-5 text-amber-300" />
-                <h2 className="eb-section-title">Testing Options</h2>
-              </div>
-              <span className="text-[11px] font-mono font-semibold bg-white/10 border border-white/15 text-sky-100 px-2.5 py-0.5 rounded-lg">
-                QA Sandbox Operations
-              </span>
-            </div>
-
-            <div className="p-4 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* 1. Load Sample Run */}
-                <button
-                  type="button"
-                  disabled={activeTestAction !== null}
-                  onClick={() => handleExecuteTestOption('sample_run')}
-                  className="group bg-[#f5f8fd] hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl p-4 text-center transition-all cursor-pointer disabled:opacity-60 flex flex-col items-center justify-center"
-                >
-                  <div className="w-9 h-9 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                    {activeTestAction === 'sample_run' ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Play className="w-4 h-4 fill-blue-600" />
-                    )}
-                  </div>
-                  <div className="text-xs sm:text-sm font-bold text-slate-900">Load Sample Run</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Test with sample data</div>
-                </button>
-
-                {/* 2. Load Test Errors */}
-                <button
-                  type="button"
-                  disabled={activeTestAction !== null}
-                  onClick={() => handleExecuteTestOption('test_errors')}
-                  className="group bg-[#f5f8fd] hover:bg-amber-50/70 border border-slate-200 hover:border-amber-300 rounded-xl p-4 text-center transition-all cursor-pointer disabled:opacity-60 flex flex-col items-center justify-center"
-                >
-                  <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
-                    {activeTestAction === 'test_errors' ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <AlertTriangle className="w-4 h-4" />
-                    )}
-                  </div>
-                  <div className="text-xs sm:text-sm font-bold text-slate-900">Load Test Errors</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">See validation errors</div>
-                </button>
-
-                {/* 3. Test Failed Upload */}
-                <button
-                  type="button"
-                  disabled={activeTestAction !== null}
-                  onClick={() => handleExecuteTestOption('failed_upload')}
-                  className="group bg-[#f5f8fd] hover:bg-rose-50/70 border border-slate-200 hover:border-rose-300 rounded-xl p-4 text-center transition-all cursor-pointer disabled:opacity-60 flex flex-col items-center justify-center"
-                >
-                  <div className="w-9 h-9 rounded-full bg-blue-100 group-hover:bg-rose-100 text-blue-600 group-hover:text-rose-600 flex items-center justify-center mb-2 transition-colors">
-                    {activeTestAction === 'failed_upload' ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <UploadCloud className="w-4 h-4" />
-                    )}
-                  </div>
-                  <div className="text-xs sm:text-sm font-bold text-slate-900">Test Failed Upload</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">Try with invalid file</div>
-                </button>
-              </div>
-
-              {testActionFeedback && (
-                <div
-                  className={`p-3 rounded-lg border text-xs flex items-start justify-between gap-2 ${
-                    testActionFeedback.type === 'error'
-                      ? 'bg-rose-50 border-rose-200 text-rose-900'
-                      : testActionFeedback.type === 'warning'
-                      ? 'bg-amber-50 border-amber-200 text-amber-900'
-                      : 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  }`}
-                >
-                  <div className="flex items-start gap-2">
-                    {testActionFeedback.type === 'error' ? (
-                      <XCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    ) : testActionFeedback.type === 'warning' ? (
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    ) : (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    )}
-                    <div>
-                      <span className="font-bold">{testActionFeedback.title}: </span>
-                      <span>{testActionFeedback.message}</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTestActionFeedback(null)}
-                    className="text-slate-500 hover:text-slate-800 cursor-pointer shrink-0"
-                    aria-label="Dismiss test feedback"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-
-              <p className="text-[11px] text-slate-500">
-                Testing operations execute live backend endpoints separately from manual ERP file uploads.
-              </p>
-            </div>
-          </div>}
-
-          {/* Card 2: ERP Export Specification */}
+          {/* Card 1: ERP Export Specification */}
           <div className="eb-section-card">
             <div className="eb-section-header">
               <div className="flex items-center gap-2.5">
@@ -1633,32 +1411,20 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
             )}
             <div className="flex items-center gap-2 flex-wrap">
               {importHistory.length > 0 && (
-                <>
-                  <select
-                    value={batchScopeFilter}
-                    onChange={(e) => setBatchScopeFilter(e.target.value as any)}
-                    className="eb-input cursor-pointer"
-                    aria-label="Filter batches by scope"
-                  >
-                    <option value="all">All Scopes</option>
-                    <option value="production">Production Uploads</option>
-                    <option value="sandbox">QA Sandbox Tests</option>
-                  </select>
-                  <select
-                    value={batchStatusFilter}
-                    onChange={(e) => setBatchStatusFilter(e.target.value)}
-                    className="eb-input cursor-pointer"
-                    aria-label="Filter batches by status"
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="uploaded">Uploaded</option>
-                    <option value="validation_required">Validation Required</option>
-                    <option value="partially_validated">Partially Validated</option>
-                    <option value="validated">Validated</option>
-                    <option value="superseded">Superseded</option>
-                    <option value="failed">Failed</option>
-                  </select>
-                </>
+                <select
+                  value={batchStatusFilter}
+                  onChange={(e) => setBatchStatusFilter(e.target.value)}
+                  className="eb-input cursor-pointer"
+                  aria-label="Filter batches by status"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="uploaded">Uploaded</option>
+                  <option value="validation_required">Validation Required</option>
+                  <option value="partially_validated">Partially Validated</option>
+                  <option value="validated">Validated</option>
+                  <option value="superseded">Superseded</option>
+                  <option value="failed">Failed</option>
+                </select>
               )}
               <DateRangeFilter value={batchDateRange} onChange={setBatchDateRange} />
             </div>
@@ -1710,8 +1476,8 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
             </div>
             <p className="text-xs text-slate-500">
               {importHistory.length === 0 && !hasBatchFiltersApplied
-                ? 'Upload a finalized CSV, XLS, or XLSX ERP export file above, or run a sample batch to inspect ingestion logs.'
-                : 'Adjust your search query, date range, scope, or status filter to view other recorded batches.'}
+                ? 'Upload a finalized CSV, XLS, or XLSX ERP export file above to inspect ingestion logs.'
+                : 'Adjust your search query, date range, or status filter to view other recorded batches.'}
             </p>
           </div>
         ) : (
@@ -1733,12 +1499,10 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-200/70">
                 {displayedBatches.map((batch, index) => {
-                  const isSandbox = batch.batch_scope === 'sandbox' || batch.id.startsWith('BATCH-TEST-');
                   const isActiveDataset =
                     activeBatchId === batch.id || (activeBatchId === undefined && Boolean(batch.is_active_scope));
                   const canActivate =
                     Boolean(onActivateDataset) &&
-                    !isSandbox &&
                     batch.status !== 'failed' &&
                     batch.status !== 'uploaded';
                   return (
@@ -1754,11 +1518,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
                       <td className="px-4 py-3 font-mono font-semibold text-slate-800 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span>{batch.id}</span>
-                          {isSandbox && (
-                            <span className="text-[10px] font-sans font-semibold text-sky-700">
-                              · Sandbox
-                            </span>
-                          )}
                           {isActiveDataset && (
                             <span className="text-[10px] font-sans font-bold text-blue-700">
                               · Active
@@ -1830,7 +1589,7 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
                             <Eye className="w-3.5 h-3.5" />
                             <span>View Details</span>
                           </button>
-                          {canManageDatasets && onDeleteDataset && !isSandbox && (
+                          {canManageDatasets && onDeleteDataset && (
                             confirmDeleteBatchId === batch.id ? (
                               <span className="inline-flex items-center gap-1">
                                 <button
@@ -2031,10 +1790,7 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
                     <span>Download Original File</span>
                   </button>
                 )}
-                {canManageDatasets &&
-                  onDeleteDataset &&
-                  selectedBatchDetail.batch.batch_scope !== 'sandbox' &&
-                  !selectedBatchDetail.batch.id.startsWith('BATCH-TEST-') && (
+                {canManageDatasets && onDeleteDataset && (
                   <button
                     type="button"
                     disabled={deletingBatchId === selectedBatchDetail.batch.id}
@@ -2059,8 +1815,6 @@ export const DataImportView: React.FC<DataImportViewProps> = ({
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 {onActivateDataset &&
-                  selectedBatchDetail.batch.batch_scope !== 'sandbox' &&
-                  !selectedBatchDetail.batch.id.startsWith('BATCH-TEST-') &&
                   selectedBatchDetail.batch.status !== 'failed' &&
                   selectedBatchDetail.batch.status !== 'uploaded' &&
                   activeBatchId !== selectedBatchDetail.batch.id && (

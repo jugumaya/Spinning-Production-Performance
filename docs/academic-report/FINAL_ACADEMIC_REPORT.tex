@@ -1,0 +1,110 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+
+\definecolor{ebnavy}{HTML}{0A1E3F}
+\definecolor{ebblue}{HTML}{2563EB}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=ebnavy,
+    urlcolor=ebblue,
+    pdftitle={Spinning Production Performance Monitoring, Analysis and Exception Detection System},
+    pdfauthor={Jugumaya Saha Disha}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small EuroBangla IT — Spinning Division}
+\rhead{\small Spinning Production Monitoring System}
+\cfoot{\thepage}
+
+\begin{document}
+
+% ----------------------------------------------------------------------
+% Title Page
+% ----------------------------------------------------------------------
+\begin{titlepage}
+    \centering
+    \vspace*{1.2cm}
+    {\Large \bfseries \color{ebnavy} INDEPENDENT UNIVERSITY, BANGLADESH (IUB) \par}
+    \vspace{0.3cm}
+    {\large Department of Computer Science and Engineering (CSE) \par}
+    \vspace{1.8cm}
+    {\LARGE \bfseries \color{ebnavy} Spinning Production Performance Monitoring, Analysis and Exception Detection System \par}
+    \vspace{0.6cm}
+    {\large Final Academic \& Internship Project Defense Report \par}
+    \vspace{1.2cm}
+    {\large \textbf{Host Organization:} EuroBangla IT — Spinning Division \par}
+    \vspace{1.8cm}
+    \begin{tabular}{rl}
+        \textbf{Submitted By:} & Jugumaya Saha Disha \\
+        \textbf{Student ID:} & 2320434 \\
+        \textbf{Email:} & 2320434@iub.edu.bd \\
+        \textbf{API Version:} & v2.2.0 (React 19 + FastAPI + Supabase PostgreSQL) \\
+    \end{tabular}
+    \vfill
+    {\small Verified Directly Against Live Source Code (Single Source of Truth) \par}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% ----------------------------------------------------------------------
+% Abstract & Executive Summary
+% ----------------------------------------------------------------------
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+Textile spinning mills generate large shift-level production records across sequential cotton-processing departments, yet manual analysis of upstream Enterprise Resource Planning (ERP) exports suffers from structural spreadsheet errors, mass-balance defects, and unweighted percentage distortion. This report documents the \textbf{Spinning Production Performance Monitoring, Analysis and Exception Detection System} engineered for \textbf{EuroBangla IT --- Spinning Division}. Strictly honoring a Zero-ERP Mutation Guarantee, the platform pairs a React 19 + TypeScript 7 + Vite 8 + Tailwind CSS v4 Single Page Application with a Python FastAPI REST backend (11 routers, 57 endpoints, 14 domain services) backed by Supabase Auth and Supabase PostgreSQL (9 tables, 163 columns, 13 indexes). Key capabilities include Two-Tier Validation and Quarantine Remediation (audited \texttt{Edit} and \texttt{Soft Delete}), a Pandas/NumPy Ratio-of-Sums KPI Engine across 6 spinning stages and 16 default machines (tracking machine stoppage via \texttt{production\_records.downtime\_mins}), scoped threshold governance, 4-stage exception triage, formula-sanitized \texttt{PDF}/\texttt{XLSX}/\texttt{CSV} exports, strict two-role RBAC (\texttt{admin} and \texttt{production\_manager}) with zero auto-provisioning, and immutable audit logging without client IP collection.
+
+\chapter{Introduction and Organizational Context}
+\section{Spinning Domain Background}
+EuroBangla IT --- Spinning Division processes cotton fiber through six ordered stages across three daily shifts (\textit{Shift A Morning}, \textit{Shift B Evening}, \textit{Shift C Night}): \textbf{Blow Room} (\texttt{BR-01, BR-02}), \textbf{Carding} (\texttt{CD-01..CD-03}), \textbf{Drawing} (\texttt{DR-01, DR-02}), \textbf{Simplex} (\texttt{SX-01, SX-02}), \textbf{Ring Spinning} (\texttt{RF-01..RF-04, RF-08}), and \textbf{Winding} (\texttt{WN-01, WN-02}).
+
+\section{Problem Statement and Objectives}
+Upstream spreadsheets regularly introduce missing cells, invalid calendar dates, placeholder machine IDs, negative quantities, duplicate \texttt{(log\_date, machine\_id, shift\_name, stage\_name)} keys, and physically impossible negative wastage (\texttt{output\_qty\_kg > input\_qty\_kg}). The platform establishes: (1) staged zero-ERP-mutation ingestion ($\le 20\text{ MB}$), (2) Two-Tier quarantine isolation before dashboard release, (3) weighted Ratio-of-Sums KPI math, (4) scoped rule approvals and exception triage, and (5) strict two-role governance without IP tracking.
+
+\chapter{System Architecture and Database Design}
+\section{Three-Tier Architecture}
+\begin{itemize}
+    \item \textbf{Frontend (Vercel):} React 19 SPA (\texttt{frontend/src/App.tsx} with 10 \texttt{VALID\_TABS} / 9 operational views, 21 components, 7 utilities) communicating via \texttt{Authorization: Bearer} JWT headers.
+    \item \textbf{Backend (Render):} FastAPI (\texttt{backend/app/main.py}) orchestrating 11 API routers (57 routes), 14 services, 5 Pydantic modules, and disk staging (\texttt{database/uploads/}).
+    \item \textbf{Data \& Identity (Supabase):} Supabase Auth (\texttt{ES256/RS256} JWKS + optional \texttt{HS256}) and PostgreSQL 15+ via Psycopg 3 with PgBouncer \texttt{prepare\_threshold=None}.
+\end{itemize}
+
+\section{PostgreSQL Schema Summary (9 Tables, 163 Columns, 13 Indexes)}
+A single consolidated Alembic baseline (\texttt{0001\_initial\_migration.py}) defines 9 tables with zero DDL foreign keys and one \texttt{CHECK} constraint (\texttt{chk\_users\_role\_allowed}: \texttt{role IN ('admin', 'production\_manager')}): \texttt{users} (13), \texttt{threshold\_rules} (13), \texttt{import\_batches} (22), \texttt{production\_records} (28, storing \texttt{downtime\_mins}), \texttt{validation\_quarantine\_log} (21), \texttt{performance\_exceptions} (23), \texttt{threshold\_approval\_requests} (14), \texttt{app\_notifications} (14), and \texttt{system\_audit\_logs} (15, zero IP columns). No \texttt{maintenance\_incidents} table exists.
+
+\chapter{Core Computational Algorithms}
+\section{Two-Tier Validation and Quarantine}
+Tier 1 checks structural completeness (\texttt{MISSING\_FIELD}), calendar dates (\texttt{INVALID\_DATE}), canonical stages/shifts and placeholder machine rejection (\texttt{INVALID\_CATEGORY}), and numeric types (\texttt{INVALID\_TYPE}). Tier 2 verifies non-negative quantities (\texttt{NEGATIVE\_QTY}), positive targets (\texttt{INVALID\_TARGET}), shift downtime bounds $\le 480\text{ mins}$ (\texttt{OUT\_OF\_RANGE}), mass balance $\text{output} \le \text{input}$ (\texttt{INCONSISTENT\_WASTAGE}), and composite duplicate keys (\texttt{DUPLICATE\_RECORD}). Dirty batches trigger \texttt{kpi\_blocked=true} and \texttt{HTTP 409} on clean export attempts until remediated via audited \texttt{Edit}/\texttt{Soft Delete} and released via \texttt{POST /api/validation/release-kpi}.
+
+\section{Ratio-of-Sums KPI Formulas}
+Evaluated in \texttt{kpi\_service.py} solely across \texttt{is\_valid=True AND is\_deleted=False} rows (with zero-denominator guards returning \texttt{0.0}):
+\begin{align}
+    \text{Target Achievement (\%)} &= \frac{\sum \text{output\_qty\_kg}}{\sum \text{target\_qty\_kg}} \times 100 \\
+    \text{Net Wastage (kg)} &= \sum \text{input\_qty\_kg} - \sum \text{output\_qty\_kg} \\
+    \text{Wastage (\%)} &= \frac{\sum \text{input\_qty\_kg} - \sum \text{output\_qty\_kg}}{\sum \text{input\_qty\_kg}} \times 100 \\
+    \text{Spinning Yield (\%)} &= \frac{\sum \text{output\_qty\_kg}}{\sum \text{input\_qty\_kg}} \times 100 \\
+    \text{Total Downtime (mins)} &= \sum \text{downtime\_mins}
+\end{align}
+
+\section{Threshold Precedence and Exception Scoring}
+Scoped rules resolve via \texttt{stage||shift||machine} $\rightarrow$ wildcard scopes $\rightarrow$ stage wastage + global achievement (\texttt{<85\%} warning, \texttt{<75\%} critical) and downtime (\texttt{>45m} warning, \texttt{>75m} critical). Breaches create \texttt{PRF-01/02}, \texttt{WST-01/02}, and \texttt{DWN-01/02} incidents triaged through \texttt{New Alert}, \texttt{Under Investigation}, \texttt{Action Taken}, and \texttt{Resolved}.
+
+\chapter{Security, Reporting, and Verification Status}
+\section{Security and Audit Immutability}
+Authentication enforces zero auto-provisioning (\texttt{HTTP 403} for unrecognized Supabase emails). \texttt{PUT/PATCH/DELETE /api/audit-events/\{id\}} unconditionally return \texttt{HTTP 403 AUDIT\_IMMUTABILITY\_ENFORCED}, reinforced by optional PostgreSQL trigger \texttt{trg\_prevent\_mutation\_system\_audit\_logs}. No client IP addresses are collected or stored. Multi-format exports across 10 \texttt{report\_type} channels sanitize CSV/XLSX formula prefixes and build zero-dependency \texttt{\%PDF-1.4} documents.
+
+\section{Honest Verification Summary}
+Static TypeScript compilation (\texttt{npm run lint}), Vite production bundling (\texttt{npm run build}), and Python bytecode checks (\texttt{compileall}) passed with zero errors. The 18 end-to-end tests in \texttt{backend/tests/test\_api.py} (\texttt{TC-01}--\texttt{TC-18}) remain \textbf{NOT EXECUTED} in the offline sandbox due to the absence of a live PostgreSQL instance and Python runtime packages.
+
+\end{document}

@@ -1,0 +1,8 @@
+flowchart LR
+    PM["Production Manager"] -->|"POST /api/threshold-requests\n(parameter, previous, proposed, justification)"| REQ[("threshold_approval_requests\nstatus='pending'")]
+    REQ --> NOTIF["app_notifications\n(Notify Admins)"]
+    NOTIF --> ADM["Admin Review in RulesConfigView"]
+    ADM --> DEC{"PATCH/PUT Decision"}
+    DEC -->|rejected| REJ["status='rejected' + review_notes\nNotify Submitter"]
+    DEC -->|approved| APP["Update threshold_rules +\nrecalculate_exceptions_for_records()"]
+    APP --> AUD["Log THRESHOLD_CHANGE in system_audit_logs"]

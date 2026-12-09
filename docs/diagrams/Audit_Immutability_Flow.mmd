@@ -1,0 +1,6 @@
+flowchart TD
+    EVT["Domain Event\n(Auth, User Gov, Upload, Validation,\nThreshold, Exception, Report)"] --> WRITE["audit_service.py\nServer-Attributed (zero IP tracking)"]
+    WRITE --> DB[("system_audit_logs\n15 Columns, No ip_address")]
+    READ["GET /api/audit-events\n(require_audit_reader)"] --> DB
+    MUT["PUT / PATCH / DELETE\n/api/audit-events/{id}"] --> GATE["HTTP 403\nAUDIT_IMMUTABILITY_ENFORCED"]
+    SQL["Optional DB Console Mutation"] -.-> TRG["trg_prevent_mutation_system_audit_logs\n(supabase_schema.sql Sec 11)"]

@@ -1,113 +1,73 @@
 # EuroBangla IT — Spinning Production Performance Monitoring, Analysis & Exception Detection System
 
-An external, non-invasive analytical governance platform engineered for cotton ring spinning operations. Operating under a strict **Zero-ERP Mutation Guarantee**, the system ingests finalized ERP production exports (`.csv`, `.xls`, `.xlsx`), enforces Two-Tier structural and physical mass-balance validation, isolates defective rows inside an interactive Validation Lab, computes safe-math ratio-of-sums KPIs, detects stage/shift/machine exceptions, monitors production downtime, manages in-app alerts, and exports multi-sheet Excel (`.xlsx`), CSV, and PDF reports backed by **Supabase Auth** and **Supabase PostgreSQL**.
+An industrial analytical governance, data validation, KPI monitoring, and operational exception-tracking web platform built for cotton ring-spinning manufacturing operations under a strict **Zero-ERP Mutation Guarantee**.
 
 ---
 
-## Core Architecture & Technology Stack
+## Core Architecture & Stack
 
-| Layer | Technologies Used | Purpose |
-| :--- | :--- | :--- |
-| **Frontend SPA** | React 19, TypeScript, Vite 8, Tailwind CSS v4 | Interactive dashboards, multi-stage filters, Validation Lab, Machine Analysis, and responsive navigation |
-| **Client Visualization & Exports** | Chart.js 4, `react-chartjs-2`, SheetJS (`xlsx`), jsPDF, `jspdf-autotable`, `lucide-react` | Stage/shift charts, trend analytics, and client-side PDF/Excel helper generation |
-| **Authentication & Client SDK** | `@supabase/supabase-js` | Email/password login, Remember Me persistence, silent token refresh, and password recovery |
-| **Backend REST API** | Python 3.11+, FastAPI, Pydantic v2, Uvicorn | JWT verification, DB-backed RBAC, Two-Tier validation, CRUD endpoints, and OpenAPI docs (`/docs`) |
-| **Analytical & Export Engine** | Pandas, NumPy, OpenPyXL, `xlrd` | Vectorized ratio-of-sums KPI computation, `.csv`/`.xls`/`.xlsx` ingestion, and styled PDF/XLSX/CSV streaming |
-| **Database & Migrations** | Supabase PostgreSQL 15+, SQLAlchemy 2.x, Psycopg 3 (`psycopg[binary]`), Alembic | Hosted PostgreSQL persistence (`sslmode=require`, PgBouncer `prepare_threshold=None`) across 9 active operational tables |
+- **Frontend SPA (`/frontend/src/`):** React 19 + TypeScript 7 + Vite 8 (`port 3000`) + Tailwind CSS v4 + Chart.js 4 + `@supabase/supabase-js` + jsPDF + SheetJS (outbound trend `.xlsx` writer).
+- **Backend REST API (`/backend/app/`):** Python 3.11+ FastAPI (`v2.2.0`) + Pydantic v2 + Pandas + NumPy + OpenPyXL + pure-Python `%PDF-1.4` generator (`_BlueWhitePdfDocument`), structured into **11 routers (57 route handlers)**, **14 service modules (+ `__init__.py`)**, **8 ORM model modules (9 tables)**, **5 schema modules**, and **7 utilities**.
+- **Authentication & Two-Role RBAC:** **Supabase Auth** (`ES256`/`RS256` JWKS and optional `HS256` JWT verification) combined with strict server-side **PostgreSQL RBAC** restricted exclusively to two roles (`admin`, `production_manager`) with zero auto-provisioning (unrecognized/inactive accounts receive HTTP `403`). Admins manage authorized users and roles via `/api/users` and the **Audit Tracker -> User & Role Governance** UI.
+- **Database & Migrations:** **Supabase PostgreSQL 15+ ONLY** (SQLAlchemy 2.x + Psycopg 3 with `sslmode=require` & PgBouncer `prepare_threshold=None`), governed by a single initial Alembic migration (`0001_initial_migration`) matching **9 tables**, **163 columns**, **13 indexes**, and **0 DDL foreign keys**.
+- **Immutable Audit Trail (Zero IP Tracking):** Append-only `system_audit_logs` ledger backed by HTTP `403 AUDIT_IMMUTABILITY_ENFORCED` protection (`PUT`/`PATCH`/`DELETE` disabled), with all IP address collection, storage, and export completely removed.
 
 ---
 
-## Key Capabilities & Operational Modules
+## Key Capabilities
 
-1. **Public Landing & Authenticated Portal (`PublicLandingView.tsx`, `LoginPage.tsx`)**: Branded EuroBangla IT introduction portal and Supabase Auth login gateway with password recovery and session persistence.
-2. **ERP Data Import (`DataImportView.tsx`)**: Non-mutating multipart staging (`/api/upload-file/stage`) preserving untouched raw ERP files on disk (`database/uploads/`), explicit structural validation (`/api/upload`), **Replace** vs. **Append** dataset modes, QA Sandbox testing (`BATCH-TEST-*`), and batch provenance tracking.
-3. **Two-Tier Validation & Validation Lab (`DataValidationView.tsx`)**:
-   - **Tier 1 (Structural)**: Allowed extensions (`.csv`, `.xls`, `.xlsx`), 20 MB ceiling, 8 mandatory ERP columns, strict `YYYY-MM-DD` date syntax, non-empty mandatory attributes, and numeric parsing.
-   - **Tier 2 (Physical & Uniqueness)**: Non-negative quantities (`output >= 0`, `input >= 0`, `downtime >= 0`), positive targets (`target > 0`), composite key uniqueness, and physical mass balance (`output_qty_kg <= input_qty_kg`).
-   - **Remediation**: Cell-level guided **Fix**, full **Edit**, soft **Delete** (all requiring mandatory justification), batch **Revalidation**, and KPI Release Gate.
-4. **KPI Calculation Engine (`PerformanceAnalysisView.tsx`, `kpi_service.py`)**: Ratio-of-sums formulas guarded against zero denominators (`No Data Available` when denominator `<= 0`):
-   - `Target Achievement % = (Sum(Output) / Sum(Target)) * 100`
-   - `Net Fiber Wastage (kg) = Sum(Input) - Sum(Output)`
-   - `Fiber Wastage % = (Net Wastage / Sum(Input)) * 100`
-   - `Spinning Yield % = (Sum(Output) / Sum(Input)) * 100`
-   - `Total Downtime (mins)` aggregated directly from validated production shift records (`downtime_mins`)
-5. **Dynamic Thresholds & Admin Approval (`RulesConfigView.tsx`, `NotificationModal.tsx`)**: Configurable stage-specific wastage tolerances (`Blow Room`, `Carding`, `Drawing`, `Simplex`, `Ring Spinning`, `Winding`), achievement bounds, downtime ceilings, Admin threshold configuration, and Production-Manager-to-Admin approval requests.
-6. **Exception Detection & Triage (`ExceptionTrackerView.tsx`, `ExceptionDetailModal.tsx`)**: 5 exception categories evaluated across a 4-stage lifecycle (`New Alert → Under Investigation → Action Taken → Resolved`) plus bulk status updates.
-7. **Machine Analysis (`MachineComparisonSection.tsx`)**: Same-stage multi-machine benchmarking across 16 canonical plant machines (`BR-01..WN-02`) and dynamically discovered production IDs, comparing output, achievement, wastage, yield, production downtime, and active exceptions.
-8. **Integrated Shift Governance**: Preserves canonical ERP codes (`Shift A`, `Shift B`, `Shift C`) while displaying human-readable labels everywhere (`Shift A (Morning Shift)`, `Shift B (Evening Shift)`, `Shift C (Night Shift)`).
-9. **Audit Tracker & In-App Notification Hub (`AuditTrackerView.tsx`, `NotificationModal.tsx`)**: Append-only `system_audit_logs` ledger protected by FastAPI HTTP 403 immutability gates (`PUT`/`PATCH`/`DELETE` blocked; optional `plpgsql` defense-in-depth trigger included in `database/supabase_schema.sql`), live unread counters, alert acknowledgments, and PostgreSQL-persisted notification settings.
-10. **Reports & Export (`ReportsView.tsx`, `report_service.py`)**: Dynamic previews and downloads across 10 report types in CSV, multi-sheet Excel (`.xlsx`), and PDF formats plus browser Print support.
+- **Non-Invasive ERP Data Import (`DataImportView.tsx`):** Multi-step `.csv`, `.xls`, and `.xlsx` (`<= 20 MB`) staging, header alias detection, interactive column mapping, and batch scope isolation (`ALL`, single batch, or empty deactivated context).
+- **Two-Tier Validation & Quarantine Lab (`DataValidationView.tsx`):** Tier 1 structural schema checks and Tier 2 physical mass-balance (`output_qty_kg <= input_qty_kg`) + duplicate key checks with cell-level quarantine logging, audited **Edit**, audited **Soft Delete**, revalidation, KPI release gating, and `409 Conflict` clean-export protection.
+- **Ratio-of-Sums KPI Engine (`DashboardView.tsx`, `PerformanceAnalysisView.tsx`, `MachineComparisonSection.tsx`):** Defensive Pandas/NumPy KPI math across all **6 spinning stages** (`Blow Room`, `Carding`, `Drawing`, `Simplex`, `Ring Spinning`, `Winding`), **3 shifts**, and **16 plant machines**.
+- **Thresholds, Approvals & Exception Triage (`RulesConfigView.tsx`, `ExceptionTrackerView.tsx`, `NotificationModal.tsx`):** Global and `(stage, shift, machine)` scoped overrides (`Admin` save vs. `Production Manager` approval requests), 4-stage alert triage (`New Alert → Under Investigation → Action Taken → Resolved`), and in-app alert acknowledgment.
+- **Multi-Format Reporting (`ReportsView.tsx`):** Filtered previews and downloadable **PDF**, **Excel (`.xlsx`)**, and **CSV** reports with spreadsheet formula-injection neutralization and client print styles.
 
 ---
 
-## Database Schema Summary (9 Active Application Tables · 13 Active Indexes)
+## Canonical Documentation Suite
 
-1. `users` — DB RBAC profiles (`admin`, `operator`, `production_manager`) mapped via `supabase_user_id`
-2. `threshold_rules` — Active factory thresholds, scoped rule overrides, and persisted `notification_settings_json`
-3. `import_batches` — ERP upload metadata, column mapping, parent-child version lineage, and `is_active_scope`
-4. `production_records` — Active, quarantined (`is_valid`), and soft-deleted (`is_deleted`) shift rows
-5. `validation_quarantine_log` — Cell-level errors, original/corrected values, and resolution tracking
-6. `performance_exceptions` — Detected anomalies with status transitions and JSON review notes
-7. `threshold_approval_requests` — Pending/reviewed Production Manager threshold change requests
-8. `app_notifications` — In-app alerts, read state, and acknowledgment metadata
-9. `system_audit_logs` — Append-only operational & security audit ledger
+### Root Guides
+| Document | Purpose |
+| :--- | :--- |
+| [`COMMANDS.md`](./COMMANDS.md) | Step-by-step setup, Supabase PostgreSQL configuration, Alembic `0001` migration runbook, and verification commands |
+| [`AGENTS.md`](./AGENTS.md) | Repository architecture rules, conventions, and verification commands for AI coding agents |
 
----
-
-## Quick Start
-
-For complete Windows PowerShell (VS Code) and Linux/macOS setup, migration, authentication, testing, and troubleshooting commands, see **[COMMANDS.md](./COMMANDS.md)**, **[docs/VS_CODE.md](./docs/VS_CODE.md)**, and **[docs/INSTALLATION_GUIDE.md](./docs/INSTALLATION_GUIDE.md)**.
-
-```powershell
-# 1. Configure environment variables
-Copy-Item .env.example .env
-
-# 2. Terminal 1: Backend setup, migration & FastAPI server (port 8000)
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r backend\requirements.txt
-alembic upgrade head
-uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
-
-# 3. Terminal 2: Frontend setup & Vite dev server (port 3000)
-npm install
-npm run dev
-```
-
----
-
-## Project Documentation Index
-
-Canonical audit, schema, API, and structure deliverables live at the repository root alongside detailed architecture, academic, and operations guides in **[docs/](./docs/)** (index at **[docs/README.md](./docs/README.md)**):
+### Centralized Engineering, Governance & Academic Documentation (`docs/`)
+All documentation lives centrally under [`docs/`](./docs/README.md):
 
 | Document | Purpose |
 | :--- | :--- |
-| **[README.md](./README.md)** | System overview, tech stack, features, schema summary, and quick start |
-| **[COMMANDS.md](./COMMANDS.md)** | Authoritative setup, build, Alembic migration, JWT/RBAC testing, and troubleshooting runbook |
-| **[PROJECT_CODE_AUDIT.md](./PROJECT_CODE_AUDIT.md)** | Complete code-level audit report: bugs/hooks fixed, security hardening, and verification evidence |
-| **[FILE_STRUCTURE_DOCUMENTATION.md](./FILE_STRUCTURE_DOCUMENTATION.md)** | Complete verified directory tree and layer/MVC responsibilities across backend, frontend, and SQL |
-| **[DATABASE_TECHNICAL_DOCUMENTATION.md](./DATABASE_TECHNICAL_DOCUMENTATION.md)** | Verified PostgreSQL 9 active application tables / 164 columns / 13 active indexes schema and Alembic docs |
-| **[API_DOCUMENTATION.md](./API_DOCUMENTATION.md)** | Complete REST endpoint catalog across all 10 FastAPI routers (52 handlers / 57 bindings) |
-| **[CLEANUP_CHANGELOG.md](./CLEANUP_CHANGELOG.md)** | Record of obsolete/duplicate markdown files and stale artifacts deleted during cleanup |
-| **[CODE_CLEANUP_CHANGELOG.md](./CODE_CLEANUP_CHANGELOG.md)** | File-by-file record of dead code, unused imports/props, duplicate logic, and error fixes |
-| **[walkthrough.md](./walkthrough.md)** | End-to-end engineering walkthrough, Security Summary, and verification PoC record |
-| **[MVC.md](./MVC.md)** | Mapping of existing FastAPI + React layers to Model-View-Controller principles |
-| **[frontend.md](./frontend.md)** | Detailed React SPA architecture and page-by-page component documentation |
-| **[docs/README.md](./docs/README.md)** | Centralized documentation navigation index |
-| **[docs/WEBSITE_DOCUMENTATION.md](./docs/WEBSITE_DOCUMENTATION.md)** | Frontend shell, RBAC UI behavior, module workflows, charts, and exports |
-| **[docs/DESIGN.md](./docs/DESIGN.md)** | 4-part design specification: Frontend, Backend, Database, and Full-Stack integration |
-| **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** | System/Auth/Pipeline architecture, Mermaid diagrams, and implemented vs. future roadmap |
-| **[docs/TECH_STACK_AND_SYSTEM_WORKFLOW.md](./docs/TECH_STACK_AND_SYSTEM_WORKFLOW.md)** | Verified tech stack inventory and end-to-end system workflow diagram |
-| **[docs/SUPABASE.md](./docs/SUPABASE.md)** | Supabase Auth JWT/JWKS flow, PgBouncer pooler config, DB RBAC, RLS boundary & SQL queries |
-| **[docs/SRS.md](./docs/SRS.md)** | ISO/IEC/IEEE 29148:2018 Software Requirements Specification (`FR-001..FR-020`, `NFR-001..NFR-012`) |
-| **[docs/PRD.md](./docs/PRD.md)** | Product Requirements Document, target personas, capabilities, and explicit non-goals |
-| **[docs/FEATURES.md](./docs/FEATURES.md)** | Complete capability catalog across all workspace views and components |
-| **[docs/PROJECT_PROPOSAL.md](./docs/PROJECT_PROPOSAL.md)** | Academic capstone proposal (`Jugumaya Saha Disha`, IUB) with architecture synchronization notes |
-| **[docs/PRESENTATION.md](./docs/PRESENTATION.md)** | Faculty presentation script, live demo targets, and anticipated Q&A |
-| **[docs/INSTALLATION_GUIDE.md](./docs/INSTALLATION_GUIDE.md)** | Step-by-step local setup guide for Windows PowerShell and macOS/Linux |
-| **[docs/VS_CODE.md](./docs/VS_CODE.md)** | Windows VS Code two-terminal launch guide, `.venv`, and Tailwind CSS `files.associations` fix |
-| **[docs/DEPLOYMENT_GUIDE.md](./docs/DEPLOYMENT_GUIDE.md)** | Production deployment guide for Vercel (`vercel.json`), Render (`render.yaml`) & Supabase |
-| **[docs/AUTHORIZATION_SECURITY.md](./docs/AUTHORIZATION_SECURITY.md)** | Cryptographic JWT verification, DB RBAC matrix, and audit immutability architecture |
-| **[docs/INTEGRATION.md](./docs/INTEGRATION.md)** | External & internal integrations (ERP imports, Supabase Auth/PostgreSQL, Render, Vercel) |
-| **[docs/TESTING_DOCUMENTATION.md](./docs/TESTING_DOCUMENTATION.md)** | Automated `pytest` suite (`17` tests in `test_api.py`), manual UI QA flows, and test coverage notes |
-| **[docs/DEBUGGING.md](./docs/DEBUGGING.md)** | Troubleshooting playbook for DB, Auth, Validation Lab, CORS, and VS Code CSS warnings |
+| [`docs/README.md`](./docs/README.md) | Master Documentation Hub (Architecture, API, DB, QA, Deployment, Manual, Diagrams, Academic Reports) |
+| [`docs/PROJECT_OVERVIEW.md`](./docs/PROJECT_OVERVIEW.md) | Project overview, problem statement, objectives, scope, Zero-ERP boundary, and implementation status matrix |
+| [`docs/SRS.md`](./docs/SRS.md) | Software Requirements Specification (`FR-01`–`FR-15`, `NFR-01`–`NFR-05`), 2-role permissions, and use cases |
+| [`docs/SYSTEM_ARCHITECTURE.md`](./docs/SYSTEM_ARCHITECTURE.md) | Three-tier architecture, component relationships, repository file tree, and SDD design rationale |
+| [`docs/SYSTEM_WORKFLOW.md`](./docs/SYSTEM_WORKFLOW.md) | End-to-end Workflows A–F (Auth/User Governance, Staging, Remediation, KPIs, Reports, Audit) |
+| [`docs/FRONTEND_IMPLEMENTATION.md`](./docs/FRONTEND_IMPLEMENTATION.md) | React 19 + TypeScript SPA shell (`10 VALID_TABS`), 21 components, and utilities |
+| [`docs/BACKEND_IMPLEMENTATION.md`](./docs/BACKEND_IMPLEMENTATION.md) | FastAPI 4-layer architecture (11 routers / 57 endpoints, 14 services, 9 ORM models, 5 schema modules) |
+| [`docs/DATABASE_ERD.md`](./docs/DATABASE_ERD.md) & [`docs/DATABASE_ERD.drawio`](./docs/DATABASE_ERD.drawio) | Mermaid `erDiagram`, Draw.io XML ERD, logical relationships (`0` DDL FKs), 13 indexes, and PgBouncer/Alembic governance |
+| [`docs/DATA_DICTIONARY.md`](./docs/DATA_DICTIONARY.md) | Full column-by-column specification covering all 9 tables and 163 columns |
+| [`docs/API_REFERENCE.md`](./docs/API_REFERENCE.md) | Verified REST endpoint reference covering all 11 FastAPI routers, 57 route handlers, and HTTP status taxonomy |
+| [`docs/SECURITY_AND_ACCESS_CONTROL.md`](./docs/SECURITY_AND_ACCESS_CONTROL.md) | Supabase Auth JWT/JWKS, strict 2-role PostgreSQL RBAC matrix, Admin user management, and export security |
+| [`docs/BUSINESS_LOGIC_AND_VALIDATION.md`](./docs/BUSINESS_LOGIC_AND_VALIDATION.md) | Import staging, Two-Tier Quarantine validation, Ratio-of-Sums KPI math, machine analysis, thresholds, alerts & exports |
+| [`docs/CODE_ANALYSIS.md`](./docs/CODE_ANALYSIS.md) & [`docs/TESTING_AND_QA.md`](./docs/TESTING_AND_QA.md) | Static code/unused-symbol audit, test cases (`ST-01`–`ST-03`, `TC-01`–`TC-18`), RTM, and known limitations |
+| [`docs/DEPLOYMENT_GUIDE.md`](./docs/DEPLOYMENT_GUIDE.md) & [`docs/USER_MANUAL.md`](./docs/USER_MANUAL.md) | Installation, environment variables, Vercel/Render/Supabase deployment, troubleshooting, and user manual |
+| [`docs/DIAGRAMS.md`](./docs/DIAGRAMS.md) | Index of 18 system/UML diagrams ([`docs/diagrams/`](./docs/diagrams/)) |
+| [`docs/FINAL_ACADEMIC_REPORT.md`](./docs/FINAL_ACADEMIC_REPORT.md) & [`docs/DEFENSE_PRESENTATION.md`](./docs/DEFENSE_PRESENTATION.md) | Final academic defense report (with appendices/references) and 23-slide presentation deck with speaker notes |
+
+---
+
+## Quick Verification
+
+```bash
+# 1. Frontend TypeScript check & production build
+npm run lint
+npm run build
+
+# 2. Backend syntax check
+python3 -m compileall -q backend alembic
+
+# 3. Full PostgreSQL + FastAPI integration suite (18 tests; requires DATABASE_URL / TEST_DATABASE_URL)
+pytest backend/tests/test_api.py -v
+```
+
+> **Setup & Environment:** Copy [`.env.example`](./.env.example) to `.env` (and configure your Supabase PostgreSQL connection and Supabase Auth project settings) before starting Uvicorn (`uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000`) and Vite (`npm run dev`). See [`COMMANDS.md`](./COMMANDS.md) for detailed instructions.

@@ -6,18 +6,23 @@ Architectural Role (API Layer — Data Validation Workflows):
   `backend.app.services.validation_workflow_service`.
 """
 
+# Date query filtering and JSON body typing
 from datetime import date
 from typing import Any, Dict, Optional
 
+# FastAPI routing and binary download Response helper
 from fastapi import APIRouter, Body, Depends, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+# Auth & RBAC dependencies restricting record edits/deletes/releases to Production Managers and Admins
 from backend.app.core.dependencies import get_current_user, get_db, require_production_manager_or_admin
 from backend.app.models import DBUser
 from backend.app.services import validation_workflow_service
+# Download filename sanitizer
 from backend.app.utils.upload_storage import sanitize_download_filename
 
+# Validation Lab router enforcing authentication on every endpoint
 router = APIRouter(
     tags=["Data Validation"],
     dependencies=[Depends(get_current_user)],
@@ -34,7 +39,7 @@ def edit_record(
     """Edit Quarantined or Active Production Row & Revalidate.
 
     - Endpoint: `PUT /api/records/edit` (`require_production_manager_or_admin`)
-    - Request Source: `frontend/src/App.tsx` (`handleEditRecord`) invoked by `DataValidationView` inline Fix / Edit modal
+    - Request Source: `frontend/src/App.tsx` (`handleEditRecord`) invoked by `DataValidationView` Edit modal
     - Parameters / Payload: JSON `{ row_index?, record_id?, batch_id?, audit_note, updates: { ...field changes } }`
     - Router / Service: `validation.py:edit_record()` -> `validation_workflow_service.edit_production_record()`
     - Database Interaction: Updates `production_records`, syncs `validation_quarantine_log` & `import_batches`, recomputes `performance_exceptions`, and inserts diff into `system_audit_logs`
@@ -124,6 +129,7 @@ def revalidate_batch_records(
     - Response: `200 OK` `{ success: true, batch_summary, resolved_count, remaining_errors }`
     - Error Responses: `401 Unauthorized`, `403 Forbidden`, `404 Not Found`
     """
+    # Re-run full Tier-1/Tier-2 validation engine across all active rows of the target batch
     _ = authorized
     return validation_workflow_service.revalidate_batch_records(db, payload, current_user)
 
@@ -145,6 +151,7 @@ def resolve_validation_issue(
     - Response: `200 OK` `{ success: true, resolved_issue, batch_summary }`
     - Error Responses: `400 Bad Request` (row still invalid), `401 Unauthorized`, `403 Forbidden`, `404 Not Found`
     """
+    # Confirm live record passes the rule before marking its quarantine log entry resolved
     _ = authorized
     return validation_workflow_service.resolve_validation_issue(db, payload, current_user)
 
@@ -166,6 +173,7 @@ def release_batch_to_kpi(
     - Response: `200 OK` `{ success: true, eligible_for_kpi: true, batch }`
     - Error Responses: `400 Bad Request` (blocking critical errors), `401 Unauthorized`, `403 Forbidden`, `404 Not Found`
     """
+    # Enforce zero unresolved critical defects before activating batch on executive KPI dashboards
     _ = authorized
     return validation_workflow_service.release_batch_to_kpi(db, payload, current_user)
 
@@ -203,7 +211,7 @@ def export_clean_xlsx(
     )
 
 
-@router.post("/api/export/clean-csv")
+@router.get("/api/export-clean")
 def export_clean_csv(
     batch_id: Optional[str] = Query(None),
     start_date: Optional[date] = Query(None),
@@ -213,8 +221,8 @@ def export_clean_csv(
 ):
     """Export Validated Production Rows as Clean CSV.
 
-    - Endpoint: `POST /api/export/clean-csv` (`get_current_user`)
-    - Request Source: `frontend/src/components/DataValidationView.tsx` / `test_api.py`
+    - Endpoint: `GET /api/export-clean` (`get_current_user`)
+    - Request Source: `frontend/src/components/DataValidationView.tsx` (`handleDownloadCleanCsv`)
     - Parameters: Query `batch_id`, `start_date`, `end_date`
     - Router / Service: `validation.py:export_clean_csv()` -> `validation_workflow_service.export_clean_csv_text()`
     - Database Interaction: Queries valid non-deleted `production_records`, writes audit event `CLEAN_CSV_EXPORTED`
@@ -233,27 +241,4 @@ def export_clean_csv(
         content=csv_text,
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{safe_fname}"'},
-    )
-
-
-@router.get("/api/export-clean")
-def export_clean_csv_get(
-    batch_id: Optional[str] = Query(None),
-    start_date: Optional[date] = Query(None),
-    end_date: Optional[date] = Query(None),
-    db: Session = Depends(get_db),
-    current_user: DBUser = Depends(get_current_user),
-):
-    """GET Convenience Alias for Clean CSV Export.
-
-    - Endpoint: `GET /api/export-clean` (`get_current_user`)
-    - Request Source: `frontend/src/components/DataValidationView.tsx` (`handleDownloadCleanCsv`)
-    - Delegates directly to `export_clean_csv(...)` with identical scoping and sanitization.
-    """
-    return export_clean_csv(
-        batch_id=batch_id,
-        start_date=start_date,
-        end_date=end_date,
-        db=db,
-        current_user=current_user,
     )
