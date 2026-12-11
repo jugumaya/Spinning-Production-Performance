@@ -1,0 +1,11 @@
+production_order_id,log_date,stage_name,machine_id,shift_name,output_qty_kg,target_qty_kg,input_qty_kg,downtime_mins,batch_no,operator_name,yarn_count
+PO-2026-1042,2026-11-22,Blow Room,BR-01,Shift A,950,1000,1050,15,BT-001,Rahim,30
+PO-2026-1043,2026-11-22,Carding,CD-02,Shift A,480,500,520,10,BT-002,Karim,30
+PO-2026-1044,2026-11-22,Drawing,DR-01,Shift B,720,750,780,20,BT-003,Hasan,30
+PO-2026-1045,2026-11-22,Simplex,SX-01,Shift B,ABC,600,620,12,BT-004,Jamal,30
+PO-2026-1046,2026-11-22,Ring Spinning,RF-01,Shift A,850,900,920,25,BT-005,Sohel,30
+PO-2026-1047,2026-11-22,Ring Spinning,RF-02,Shift B,920,950,980,18,BT-006,Rakib,30
+PO-2026-1048,2026-11-22,Winding,WD-01,Shift C,640,650,670,8,BT-007,Nahid,30
+PO-2026-1049,22-11-2026,Winding,WD-02,Shift A,700,720,740,14,BT-008,Imran,30
+PO-2026-1050,2026-11-22,Carding,CD-03,Shift C,510,530,550,16,BT-009,Arif,30
+PO-2026-1051,2026-11-22,Blow Room,BR-02,Shift B,980,1000,1030,22,BT-010,Tanvir,30
