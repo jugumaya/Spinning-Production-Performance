@@ -112,7 +112,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // -------------------------------------------------------------
   // 1. Core KPIs (calculated strictly from validated records)
-  // -------------------------------------------------------------
+  // Finally, this frontend component displays the dashboard information.So, this is the main code flow from file upload to dashboard analysis.
+
   const kpiSummary = useMemo(() => {
     const useRecords = validCompRecords.length > 0;
     if (useRecords) {

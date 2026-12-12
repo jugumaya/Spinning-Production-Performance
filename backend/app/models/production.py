@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 # Shared declarative Base and UTC timestamp converter
 from backend.app.models.base import Base, FlexibleUTCDateTime
 
+#This file defines the production record model and its database fields.
 
 class DBProductionRecord(Base):
     """Stores validated and quarantined spinning floor production log rows, KPIs, and soft-delete flags."""

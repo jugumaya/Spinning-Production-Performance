@@ -24,6 +24,7 @@ router = APIRouter(
     dependencies=[Depends(get_current_user)],
 )
 
+#This file provides the /api/summary endpoint for dashboard data.
 
 @router.get("/api/summary")
 def get_summary(

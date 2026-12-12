@@ -76,6 +76,8 @@ def compute_aggregates_from_records(records: List[ProductionRecordSchema]) -> Di
     valid_machine_df = df[df["machine_id"].apply(is_valid_machine_id)]
     unique_machines = int(valid_machine_df["machine_id"].astype(str).str.strip().nunique())
 
+
+    #Here, the function compute_aggregates_from_records() calculates the production KPIs using the Ratio-of-Sums method.
     # Group breakdowns (each slice recalculates ratio-of-sums independently)
     shifts = {}
     for shift, group in df.groupby("shift_name"):

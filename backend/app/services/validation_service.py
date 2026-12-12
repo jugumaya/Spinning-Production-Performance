@@ -9,6 +9,9 @@ Architectural Role (Domain / Service Layer):
   * Tier 2 (Operational): Checks non-negative output/input, positive target (> 0), composite duplicate keys,
     mass balance (output <= input), and evaluates KPI thresholds to generate `PerformanceExceptionSchema` alerts.
 """
+
+
+#This file handles production data validation. The function validate_single_raw_record() checks individual records.
 # Standard library math, regex, date/time handling, and typing utilities
 import math
 import re
@@ -144,6 +147,8 @@ def build_composite_key(r: Dict[str, Any]) -> Tuple[str, bool]:
     comp_key = f"{l_date}_{m_id}_{shf}_{stg}"
     return comp_key, bool(l_date and m_id and shf)
 
+
+#This file handles production data validation. The function validate_single_raw_record() checks individual records.
 
 def validate_single_raw_record(
     r: Dict[str, Any],
