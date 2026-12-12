@@ -1,7 +1,7 @@
 /**
  * ERP CSV/Excel ingestion workspace supporting multipart file staging, structural header
  * verification, Replace/Append dataset modes, template download, and batch management.
-
+ */
 // React core and hooks for multipart upload progress, staging state, and modal lifecycle
 import React, { useEffect, useRef, useState } from 'react';
 // UI icons for drag-and-drop upload, workflow stepper, and batch action controls
