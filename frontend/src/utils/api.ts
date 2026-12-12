@@ -38,6 +38,9 @@ export function apiUrl(path: string): string {
  * Wrapper around fetch() that attaches the Supabase Bearer token and retries once
  * with a refreshed token if the backend responds with HTTP 401 Unauthorized.
  */
+
+//This file handles communication between the frontend and backend through REST APIs. The main function is apiFetch().
+
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   // Respect caller-provided Authorization headers (used during login token verification)
